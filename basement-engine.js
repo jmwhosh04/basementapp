@@ -1,0 +1,333 @@
+// Basement Lab · Shared Pure Coaching & Programming Engine (basement-engine.js)
+// Single authoritative source for circuit synthesis, effort/deload gameplan,
+// cardio prescriptions, redline guards, and directive normalization across modules.
+(function (global) {
+  'use strict';
+
+  const LIFT_NAME_ALIASES = {
+    'Weighted Wall Tibialis Raise': 'Wall Tibialis Raise',
+    'Dumbbell Romanian Deadlift (RDL)': 'Dumbbell Romanian Deadlift'
+  };
+
+  function resolveCanonicalLiftName(name) {
+    const clean = String(name || '').trim();
+    return LIFT_NAME_ALIASES[clean] || clean;
+  }
+
+  function normalizeMesocyclePhase(rawPhase) {
+    const rawStr = typeof rawPhase === 'string'
+      ? rawPhase.toLowerCase()
+      : String(rawPhase?.id || rawPhase?.label || 'accumulation').toLowerCase();
+    if (rawStr.includes('deload')) {
+      return { id: 'deload', shortLabel: 'Deload Week', label: 'Deload Phase', rounds: 2, targetRpe: '7.0' };
+    }
+    if (rawStr.includes('intensif') || rawStr.includes('push')) {
+      return { id: 'intensification', shortLabel: 'Wk 4-7: Push', label: 'Intensification Phase', rounds: 3, targetRpe: '8.0–8.5' };
+    }
+    return { id: 'accumulation', shortLabel: 'Wk 1-3: Base', label: 'Accumulation Phase', rounds: 3, targetRpe: '7.5–8.0' };
+  }
+
+  function parseTrainerDirectives(rawDirectives) {
+    const parsed = rawDirectives && typeof rawDirectives === 'object' ? rawDirectives : {};
+    const prose = parsed.coachTakeSummary || parsed.coachTake || '';
+    const storedCap = typeof parsed.targetRpeCap === 'number' && !Number.isNaN(parsed.targetRpeCap)
+      ? Number(parsed.targetRpeCap)
+      : (typeof parsed.targetRpe === 'number' && !Number.isNaN(parsed.targetRpe) ? Number(parsed.targetRpe) : null);
+    return {
+      ...parsed,
+      targetRpeCap: storedCap,
+      hasActiveRpeCap: storedCap !== null && storedCap < 8.0,
+      coachTakeSummary: prose,
+      recoveryFocus: parsed.recoveryFocus || '',
+      cardioSwapDirective: parsed.cardioSwapDirective || '',
+      autoInjectLifts: Array.isArray(parsed.autoInjectLifts) ? parsed.autoInjectLifts : []
+    };
+  }
+
+  function getZoneSorenessLevel(ctx, zoneKey) {
+    const map = (ctx && ctx.sorenessMap) || {};
+    const labelMap = {
+      quads: 'Quads',
+      posterior: 'Hamstrings & Glutes',
+      calves: 'Calves & Shins',
+      chest: 'Chest & Front Delts',
+      back: 'Lats & Upper Back',
+      shoulders_arms: 'Side Delts & Arms'
+    };
+    const raw = map[zoneKey] !== undefined ? map[zoneKey] : map[labelMap[zoneKey]];
+    if (raw === 2 || raw === 'Sore ⊘') return 2;
+    if (raw === 1 || raw === 'Tight') return 1;
+    return 0;
+  }
+
+  function buildSessionEffortGameplan({ ctx, directives, compiledModel, recent7dSetsCount = 0 }) {
+    const phase = normalizeMesocyclePhase(ctx?.mesocyclePhase);
+    const sleep = ctx?.sleepHours != null ? Number(ctx.sleepHours) : Number(ctx?.dailyBiometrics?.sleepHours ?? 7.5);
+    const highStress = (ctx?.externalLifeLoads || []).some((x) => /stress|exhaust|poor sleep/i.test(String(x)));
+    const avgRpe7 = Number(compiledModel?.fatigue?.avgRpe7d ?? 8.0);
+    const trainerCap = directives?.targetRpeCap != null && Number(directives.targetRpeCap) < 8.0
+      ? Number(directives.targetRpeCap)
+      : null;
+    const trainerFocus = directives?.recoveryFocus || '';
+    const forceDeload = Boolean(compiledModel?.fatigue?.shouldAutoDeload) || phase.id === 'deload';
+
+    if (trainerCap !== null && !forceDeload) {
+      const capStr = trainerCap.toFixed(1);
+      const rirStr = trainerCap <= 7.0 ? 'Leave ~3 Reps in Tank' : 'Leave ~2–3 Reps in Tank';
+      const focusSuffix = trainerFocus ? ` (${trainerFocus})` : '';
+      return {
+        baseRpe: capStr,
+        headlineRpe: `RPE ${capStr}`,
+        shortRir: rirStr,
+        coachingDirective: `Pro Trainer Recovery Cap Active${focusSuffix}: Strictly cap all lifts at RPE ${capStr} this week—focus on crisp 3s lowering tempo and clean mechanics rather than pushing toward failure.`
+      };
+    }
+
+    if (forceDeload) {
+      const reasonText = compiledModel?.fatigue?.deloadReasonSummary
+        ? `Auto-Deload (${compiledModel.fatigue.deloadReasonSummary}): `
+        : 'Deload Week Active: ';
+      return {
+        baseRpe: '7.0',
+        headlineRpe: 'RPE 7.0',
+        shortRir: 'Leave ~3 Reps in Tank',
+        coachingDirective: `${reasonText}2 rounds & RPE 7.0 cap—stop every set with ~3 crisp reps in reserve to flush joints and restore readiness.`
+      };
+    }
+
+    if (sleep < 6.5 || highStress || (recent7dSetsCount >= 4 && avgRpe7 >= 8.9)) {
+      return {
+        baseRpe: '7.5',
+        headlineRpe: 'RPE 7.5',
+        shortRir: 'Leave ~2–3 Reps in Tank',
+        coachingDirective: avgRpe7 >= 8.9
+          ? `Pro Trainer Recovery Guard (7d Avg RPE ${avgRpe7}): Capped today at RPE 7.5 so your tendons and CNS recover and supercompensate.`
+          : 'Recovery Cap Active: Focus on crisp 3s lowering tempo and stop 2–3 reps shy of failure to protect your CNS.'
+      };
+    }
+
+    if (phase.id === 'intensification' || (recent7dSetsCount >= 4 && avgRpe7 < 7.4)) {
+      return {
+        baseRpe: '8.5',
+        headlineRpe: 'RPE 8.5',
+        shortRir: 'Leave ~1–2 Reps in Tank',
+        coachingDirective: avgRpe7 < 7.4
+          ? `Pro Trainer Stimulus Boost (7d Avg RPE ${avgRpe7} was light): Push today's sets to RPE 8.5 with a strict 3s lower + 2s pause to spark growth.`
+          : 'Intensification Push: Push sets to 1–2 reps in reserve with strict 3-second negatives and a 2-second bottom pause.'
+      };
+    }
+
+    return {
+      baseRpe: '8.0',
+      headlineRpe: 'RPE 8.0',
+      shortRir: 'Leave ~2 Reps in Tank',
+      coachingDirective: 'Base Accumulation: Aim for RPE 8.0 (stop when you could do ~2 more clean reps with zero form breakdown).'
+    };
+  }
+
+  function getStationEffortProfile(station, baseRpeStr) {
+    const base = baseRpeStr || '8.0';
+    const isIsoOrBand = station?.equipment === 'Band' || station?.category === 'Core';
+    return {
+      targetRpe: base,
+      rirText: base === '7.0' ? '3 RIR' : (base === '8.5' ? '1–2 RIR' : '2 RIR'),
+      shortTempo: isIsoOrBand ? '2s Peak Squeeze' : '3s Lower + 2s Pause',
+      effortDirective: isIsoOrBand
+        ? `Shoot for RPE ${base}: Hold every peak contraction for a full 2 seconds without momentum.`
+        : `Shoot for RPE ${base}: Control the lowering phase for 3 seconds and pause 2 seconds in the stretch.`
+    };
+  }
+
+  function buildCardioPrescription({
+    modality,
+    durationMins,
+    ctx,
+    directives,
+    compiledModel,
+    ranYesterday = false,
+    preventBackToBackRuns = false,
+    todayIso = ''
+  }) {
+    const dur = Math.max(10, Number(durationMins) || 30);
+    const warmupMins = 3;
+    const cooldownMins = 5;
+    const mainMins = Math.max(5, dur - warmupMins - cooldownMins);
+    const trainerCap = directives?.targetRpeCap != null && Number(directives.targetRpeCap) < 8.0
+      ? Number(directives.targetRpeCap)
+      : null;
+    const hasSwap = Boolean(directives?.cardioSwapDirective);
+    const activeInjs = (ctx?.activeTemporaryInjuries || []).filter((i) => !i.expiresAt || i.expiresAt >= todayIso);
+    const hasBackOrLowerInj = activeInjs.some((i) => ['lower_back', 'ankle', 'knee', 'hip'].includes(i.region));
+    const calvesOrLegsSore = getZoneSorenessLevel(ctx, 'calves') >= 2 || getZoneSorenessLevel(ctx, 'quads') >= 2 || getZoneSorenessLevel(ctx, 'posterior') >= 2;
+    const avgRpe7 = Number(compiledModel?.fatigue?.avgRpe7d ?? 8.0);
+    const forceDeload = Boolean(compiledModel?.fatigue?.shouldAutoDeload);
+
+    if (modality === 'row') {
+      const isRecoveryRow = hasSwap || forceDeload || (trainerCap !== null && trainerCap <= 7.0) || avgRpe7 >= 8.8;
+      const rpeLabel = isRecoveryRow ? 'RPE 6.5–7.0' : 'RPE 7.5–8.0';
+      return {
+        intentMode: isRecoveryRow ? 'recovery_row' : 'steady_row',
+        durationMins: dur,
+        targetRpe: rpeLabel,
+        sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN ${isRecoveryRow ? 'LOW-STRESS RECOVERY ROW' : 'AEROBIC POWER ROW'}`,
+        paceIntentGuidance: isRecoveryRow
+          ? `Spend ${dur} minutes at a smooth, relaxed stroke rate (18–20 SPM, ${rpeLabel}) to flush soreness and boost blood flow without taxing your nervous system.`
+          : `Spend ${dur} minutes building aerobic capacity (${rpeLabel})—let stroke power and duration drive the stimulus rather than chasing a fixed distance.`,
+        blocks: [
+          { phase: '1. Step 0 Mobility Warm-Up', mins: `${warmupMins} min`, cue: 'Hip Flexor + Thoracic Lat Opener before sitting on erg.' },
+          { phase: '2. Pick-Drill & Easy Cruise', mins: '5 min', cue: '18–20 SPM focusing on Legs → Body → Arms sequence.' },
+          { phase: isRecoveryRow ? '3. Steady Zone-2 Flush' : '3. Main Aerobic Power Pyramids', mins: `${Math.max(5, mainMins - 5)} min`, cue: isRecoveryRow ? `Smooth 20 SPM conversational rhythm at ${rpeLabel}.` : 'Alternate 3 min @ 22 SPM (RPE 7.5) with 2 min @ 24–26 SPM (RPE 8.0).' },
+          { phase: '4. Easy Cooldown & Breath Flush', mins: `${cooldownMins} min`, cue: 'Light 18 SPM paddle; let heart rate drop below 120 bpm.' }
+        ]
+      };
+    }
+
+    const shouldWalk = hasSwap || forceDeload || hasBackOrLowerInj || calvesOrLegsSore || (ranYesterday && preventBackToBackRuns) || (trainerCap !== null && trainerCap <= 7.0);
+    const isTempoRun = !shouldWalk && avgRpe7 < 7.6 && (Number(ctx?.readinessScore) || 90) >= 85;
+
+    if (shouldWalk) {
+      const safeIncline = activeInjs.some((i) => i.region === 'lower_back') ? '0.5–1.0%' : '1.5–2.5%';
+      return {
+        intentMode: 'walk',
+        durationMins: dur,
+        targetRpe: 'RPE 6.0–6.5',
+        sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN RECOVERY WALK (ZERO RUNNING IMPACT)`,
+        paceIntentGuidance: `Because you have active fatigue, soreness, or a recovery cap, spend ${dur} minutes on a brisk, controlled walk (${safeIncline} incline, RPE 6.0–6.5). Focus on time on feet and rhythmic breathing—no need to hit a mileage target.`,
+        blocks: [
+          { phase: '1. Step 0 Tibialis & Hip Prep', mins: `${warmupMins} min`, cue: 'Gentle ankle circles & hip flexor opener before stepping on belt.' },
+          { phase: '2. Easy Settling Walk', mins: '5 min', cue: 'Relaxed posture, smooth heel-to-toe roll at 0.5% incline.' },
+          { phase: '3. Brisk Aerobic Walk', mins: `${Math.max(5, mainMins - 5)} min`, cue: `Steady brisk walking cadence at ${safeIncline} incline (RPE 6.0–6.5, nasal breathing).` },
+          { phase: '4. Easy Cooldown', mins: `${cooldownMins} min`, cue: 'Gradual pace drop + calf and hip decompression.' }
+        ]
+      };
+    }
+
+    if (isTempoRun) {
+      return {
+        intentMode: 'tempo_run',
+        durationMins: dur,
+        targetRpe: 'RPE 8.0–8.5',
+        sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN TEMPO / PROGRESSION RUN`,
+        paceIntentGuidance: `Your readiness is high and recent RPE has room to push—use your ${dur}-minute window for a faster tempo effort (RPE 8.0–8.5 at ≤1.5% incline). Cover whatever distance your tempo pace yields in ${dur} minutes.`,
+        blocks: [
+          { phase: '1. Step 0 Tibialis & Ankle Prep', mins: `${warmupMins} min`, cue: 'Wall Tibialis raises + ankle glides before stepping on belt.' },
+          { phase: '2. Progressive Warm-Up Jog', mins: '5 min', cue: 'Easy conversational jog building into rhythm at 1.0% incline.' },
+          { phase: '3. Tempo Cruise Intervals', mins: `${Math.max(5, mainMins - 5)} min`, cue: 'Alternate 4 min brisk tempo effort (RPE 8.0–8.5) with 1 min steady jog recovery.' },
+          { phase: '4. Walk / Slow Jog Cooldown', mins: `${cooldownMins} min`, cue: 'Gradual pace drop + calf/hip flexor decompression.' }
+        ]
+      };
+    }
+
+    return {
+      intentMode: 'steady_run',
+      durationMins: dur,
+      targetRpe: 'RPE 7.5',
+      sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN STEADY AEROBIC RUN / WALK`,
+      paceIntentGuidance: `Use your ${dur}-minute window for a steady Zone-2 aerobic effort (RPE 7.5, ≤1.5% incline)—run at a smooth ~170 SPM cadence or mix walk breaks as needed so your effort stays controlled for the full ${dur} minutes.`,
+      blocks: [
+        { phase: '1. Step 0 Tibialis & Ankle Prep', mins: `${warmupMins} min`, cue: 'Wall Tibialis raises + ankle glides before stepping on belt.' },
+        { phase: '2. Progressive Warm-Up Jog', mins: '5 min', cue: 'Easy conversational pace at 0.5%–1.0% incline.' },
+        { phase: '3. Main Aerobic Cruise (≤1.5% Incline)', mins: `${Math.max(5, mainMins - 5)} min`, cue: 'Steady rhythmic cadence (~170 SPM) keeping incline ≤1.5% to protect Achilles/shins.' },
+        { phase: '4. Walk / Slow Jog Cooldown', mins: `${cooldownMins} min`, cue: 'Gradual pace drop + calf/hip flexor decompression.' }
+      ]
+    };
+  }
+
+  function evaluateRedlineAlert({
+    ctx,
+    directives,
+    compiledModel,
+    recent7dSetsCount = 0,
+    avgRpe7 = 8.0,
+    recommendedCardioDurationMins = 30,
+    todayCheckInText = '',
+    todayIso = ''
+  }) {
+    const trainerCap = directives?.targetRpeCap != null && Number(directives.targetRpeCap) < 8.0
+      ? Number(directives.targetRpeCap)
+      : null;
+    const baselines = ctx?.tissueToleranceBaselines || {};
+    const warnTokens = Array.isArray(directives?.earlyWarningKeywords) ? directives.earlyWarningKeywords : [];
+    const todayLow = String(todayCheckInText || '').toLowerCase();
+    const matchedEarlyWarn = warnTokens.filter((tok) => todayLow.includes(String(tok).toLowerCase()));
+
+    if (trainerCap !== null && trainerCap <= 7.0) {
+      return {
+        shouldWarn: true,
+        severity: 'high',
+        headline: `🛑 Redline & Injury-Trajectory Guard Active (Capped at RPE ${trainerCap.toFixed(1)})`,
+        detail: `${directives?.recoveryFocus ? `Protecting ${directives.recoveryFocus}. ` : ''}Your Pro Trainer flagged elevated strain—all lifts today are capped at RPE ${trainerCap.toFixed(1)} with controlled 3s tempo, or switch to a ${recommendedCardioDurationMins}m recovery walk/row.`
+      };
+    }
+
+    if (recent7dSetsCount >= 6 && avgRpe7 >= 8.8) {
+      return {
+        shouldWarn: true,
+        severity: 'high',
+        headline: `🛑 High Redline Strain Alert (7-Day Avg RPE ${avgRpe7})`,
+        detail: `You've been pushing near max effort across ${recent7dSetsCount} sets this week. Ease back to RPE 7.5 today so tendons and CNS recover before an overuse strain occurs.`
+      };
+    }
+
+    const model = compiledModel || {};
+    if (model.fatigue && model.fatigue.shouldAutoDeload) {
+      return {
+        shouldWarn: true,
+        severity: 'high',
+        headline: `🛑 Auto-Deload Active (Fatigue ${model.fatigue.score}/100 — 2 Rounds & RPE 7.0 Cap)`,
+        detail: `${model.fatigue.deloadReasonSummary ? `Triggered by ${model.fatigue.deloadReasonSummary}. ` : ''}Session volume is lightened to 2 rounds and effort capped at RPE 7.0 to restore readiness.`
+      };
+    }
+
+    if (model.acwr && model.acwr.status !== 'insufficient_history' && model.acwr.peakAcwr >= 1.5) {
+      return {
+        shouldWarn: true,
+        severity: 'high',
+        headline: `⚠️ Workload Spike Guard (ACWR ${model.acwr.peakAcwr}x — Above 1.5x Sweet Spot)`,
+        detail: `Your 7-day load jumped well above your 6-week baseline (Strength ${model.acwr.strengthAcwr}x, Impact ${model.acwr.impactAcwr}x). Keep effort capped at RPE 7.5 today to prevent overuse strain.`
+      };
+    }
+
+    if (model.fatigue && (model.fatigue.velocityDecayCount >= 2 || model.fatigue.rpeDriftCount >= 2)) {
+      return {
+        shouldWarn: true,
+        severity: 'moderate',
+        headline: '⚠️ Neuromuscular Fatigue Detected (Rep Speed Slowing / RPE Drift)',
+        detail: `Rep speed or effort at matched weights has drifted across ${Math.max(model.fatigue.velocityDecayCount, model.fatigue.rpeDriftCount)} lifts—prioritizing fresh muscle groups and controlled tempo today.`
+      };
+    }
+
+    if (matchedEarlyWarn.length > 0) {
+      return {
+        shouldWarn: true,
+        severity: 'moderate',
+        headline: `⚠️ Early Warning Signal Detected ("${matchedEarlyWarn.join(', ')}")`,
+        detail: "Similar check-in cues preceded a past setback—today's circuit has been adjusted to protect joint load."
+      };
+    }
+
+    const activeInj = (ctx?.activeTemporaryInjuries || []).filter((i) => !i.expiresAt || i.expiresAt >= todayIso);
+    if (activeInj.length > 0 && Object.keys(baselines).length > 0) {
+      return {
+        shouldWarn: true,
+        severity: 'moderate',
+        headline: `⚠️ Active Injury Guard (${activeInj[0].name})`,
+        detail: `Protecting ${String(activeInj[0].region || 'affected area').replace('_', ' ')} while tracking your adaptive tolerance baseline.`
+      };
+    }
+
+    return { shouldWarn: false, severity: 'none', headline: '', detail: '' };
+  }
+
+  global.BasementEngine = {
+    LIFT_NAME_ALIASES,
+    resolveCanonicalLiftName,
+    normalizeMesocyclePhase,
+    parseTrainerDirectives,
+    getZoneSorenessLevel,
+    buildSessionEffortGameplan,
+    getStationEffortProfile,
+    buildCardioPrescription,
+    evaluateRedlineAlert
+  };
+})(window);

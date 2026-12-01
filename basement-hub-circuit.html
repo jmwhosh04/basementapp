@@ -14,6 +14,7 @@
     };
   </script>
   <script src="basement-db.js"></script>
+  <script src="basement-engine.js"></script>
   <script src="basement-ai.js"></script>
   <script src="basement-exercises.js"></script>
   <script src="module-auth-guard.js"></script>
@@ -2016,18 +2017,11 @@
       return base;
     };
 
-    const normalizeMesocyclePhaseObj = (rawPhase) => {
-      const rawStr = typeof rawPhase === 'string'
-        ? rawPhase.toLowerCase()
-        : String(rawPhase?.id || rawPhase?.label || 'accumulation').toLowerCase();
-      if (rawStr.includes('deload')) {
-        return { id: 'deload', shortLabel: 'Deload Week', label: 'Deload Phase', rounds: 2, targetRpe: '7.0' };
-      }
-      if (rawStr.includes('intensif') || rawStr.includes('push')) {
-        return { id: 'intensification', shortLabel: 'Wk 4-7: Push', label: 'Intensification Phase', rounds: 3, targetRpe: '8.0–8.5' };
-      }
-      return { id: 'accumulation', shortLabel: 'Wk 1-3: Base', label: 'Accumulation Phase', rounds: 3, targetRpe: '7.5–8.0' };
-    };
+    const normalizeMesocyclePhaseObj = (rawPhase) => (
+      window.BasementEngine
+        ? window.BasementEngine.normalizeMesocyclePhase(rawPhase)
+        : { id: 'accumulation', shortLabel: 'Wk 1-3: Base', label: 'Accumulation Phase', rounds: 3, targetRpe: '7.5–8.0' }
+    );
 
     createApp({
       setup() {
@@ -2066,7 +2060,7 @@
         const saunaTiming = ref('Post-Lift');
         const postWorkoutSaunaLogged = ref(false);
 
-        const LIFT_NAME_ALIASES = {
+        const LIFT_NAME_ALIASES = (window.BasementEngine && window.BasementEngine.LIFT_NAME_ALIASES) || {
           'Weighted Wall Tibialis Raise': 'Wall Tibialis Raise',
           'Dumbbell Romanian Deadlift (RDL)': 'Dumbbell Romanian Deadlift'
         };
@@ -2180,19 +2174,9 @@
           try {
             const raw = localStorage.getItem('basement_trainer_directives');
             const parsed = raw ? JSON.parse(raw) : {};
-            const prose = parsed.coachTakeSummary || parsed.coachTake || '';
-            const storedCap = typeof parsed.targetRpeCap === 'number' && !Number.isNaN(parsed.targetRpeCap)
-              ? Number(parsed.targetRpeCap)
-              : (typeof parsed.targetRpe === 'number' && !Number.isNaN(parsed.targetRpe) ? Number(parsed.targetRpe) : null);
-            trainerDirectivesState.value = {
-              ...parsed,
-              targetRpeCap: storedCap,
-              hasActiveRpeCap: storedCap !== null && storedCap < 8.0,
-              coachTakeSummary: prose,
-              recoveryFocus: parsed.recoveryFocus || '',
-              cardioSwapDirective: parsed.cardioSwapDirective || '',
-              autoInjectLifts: Array.isArray(parsed.autoInjectLifts) ? parsed.autoInjectLifts : []
-            };
+            trainerDirectivesState.value = window.BasementEngine
+              ? window.BasementEngine.parseTrainerDirectives(parsed)
+              : parsed;
           } catch (_e) {
             trainerDirectivesState.value = {};
           }
@@ -2991,72 +2975,22 @@
 
         // Effort & RPE Coaching Engine
         const sessionEffortGameplan = computed(() => {
-          const phase = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase);
-          const sleep = coachCtx.value.sleepHours != null ? Number(coachCtx.value.sleepHours) : Number(coachCtx.value.dailyBiometrics?.sleepHours ?? 7.5);
-          const highStress = (coachCtx.value.externalLifeLoads || []).some(x => /stress|exhaust|poor sleep/i.test(String(x)));
-          const audit = liveTrainerAuditSummary.value;
-          const trainerCap = activeTrainerRpeCap.value;
-          const trainerFocus = trainerDirectivesState.value?.recoveryFocus;
-
-          if (trainerCap !== null) {
-            const capStr = trainerCap.toFixed(1);
-            const rirStr = trainerCap <= 7.0 ? 'Leave ~3 Reps in Tank' : 'Leave ~2–3 Reps in Tank';
-            const focusSuffix = trainerFocus ? ` (${trainerFocus})` : '';
-            return {
-              baseRpe: capStr,
-              headlineRpe: `RPE ${capStr}`,
-              shortRir: rirStr,
-              coachingDirective: `Pro Trainer Recovery Cap Active${focusSuffix}: Strictly cap all lifts at RPE ${capStr} this week—focus on crisp 3s lowering tempo and clean mechanics rather than pushing toward failure.`
-            };
+          if (window.BasementEngine && typeof window.BasementEngine.buildSessionEffortGameplan === 'function') {
+            return window.BasementEngine.buildSessionEffortGameplan({
+              ctx: coachCtx.value,
+              directives: trainerDirectivesState.value,
+              compiledModel: compiledAthleteModel.value,
+              recent7dSetsCount: liveTrainerAuditSummary.value.recentSetCount7d
+            });
           }
-
-          if (phase.id === 'deload' || phase === 'Deload' || compiledAthleteModel.value?.fatigue?.shouldAutoDeload) {
-            return {
-              baseRpe: '7.0',
-              headlineRpe: 'RPE 7.0',
-              shortRir: 'Leave ~3 Reps in Tank',
-              coachingDirective: 'Deload Week Active: Stop every set with 3 crisp reps in reserve (3 RIR) to flush joints and supercompensate tendons.'
-            };
-          }
-          if (sleep < 6.5 || highStress || audit.avgRpe7 >= 8.9) {
-            return {
-              baseRpe: '7.5',
-              headlineRpe: 'RPE 7.5',
-              shortRir: 'Leave ~2–3 Reps in Tank',
-              coachingDirective: audit.avgRpe7 >= 8.9
-                ? `Pro Trainer Recovery Guard (7d Avg RPE ${audit.avgRpe7}): Capped today at RPE 7.5 so your tendons and CNS recover and supercompensate.`
-                : 'Recovery Cap Active: Focus on crisp 3s lowering tempo and stop 2–3 reps shy of failure to protect your CNS.'
-            };
-          }
-          if (phase.id === 'intensification' || phase === 'Intensification' || audit.avgRpe7 < 7.4) {
-            return {
-              baseRpe: '8.5',
-              headlineRpe: 'RPE 8.5',
-              shortRir: 'Leave ~1–2 Reps in Tank',
-              coachingDirective: audit.avgRpe7 < 7.4
-                ? `Pro Trainer Stimulus Boost (7d Avg RPE ${audit.avgRpe7} was light): Push today's sets to RPE 8.5 with a strict 3s lower + 2s pause to spark growth.`
-                : 'Intensification Push: Push sets to 1–2 reps in reserve with strict 3-second negatives and a 2-second bottom pause.'
-            };
-          }
-          return {
-            baseRpe: '8.0',
-            headlineRpe: 'RPE 8.0',
-            shortRir: 'Leave ~2 Reps in Tank',
-            coachingDirective: 'Base Accumulation: Aim for RPE 8.0 (stop when you could do ~2 more clean reps with zero form breakdown).'
-          };
+          return { baseRpe: '8.0', headlineRpe: 'RPE 8.0', shortRir: 'Leave ~2 Reps in Tank', coachingDirective: 'Aim for RPE 8.0.' };
         });
 
         const getStationEffortProfile = (st) => {
-          const base = sessionEffortGameplan.value.baseRpe;
-          const isIsoOrBand = st?.equipment === 'Band' || st?.category === 'Core';
-          return {
-            targetRpe: base,
-            rirText: base === '7.0' ? '3 RIR' : (base === '8.5' ? '1–2 RIR' : '2 RIR'),
-            shortTempo: isIsoOrBand ? '2s Peak Squeeze' : '3s Lower + 2s Pause',
-            effortDirective: isIsoOrBand
-              ? `Shoot for RPE ${base}: Hold every peak contraction for a full 2 seconds without momentum.`
-              : `Shoot for RPE ${base} (${sessionEffortGameplan.value.shortRir}): Control the lowering phase for 3 seconds and pause 2 seconds in the stretch.`
-          };
+          if (window.BasementEngine && typeof window.BasementEngine.getStationEffortProfile === 'function') {
+            return window.BasementEngine.getStationEffortProfile(st, sessionEffortGameplan.value.baseRpe);
+          }
+          return { targetRpe: sessionEffortGameplan.value.baseRpe, rirText: '2 RIR', shortTempo: '3s Lower + 2s Pause', effortDirective: '' };
         };
 
         const buildDynamicAthleteDescriptor = () => {
