@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Basement Lab · Module 1: Daily Hub &amp; Circuit Coach</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
   <script>
     window.BASEMENT_SUPABASE_CONFIG = window.BASEMENT_SUPABASE_CONFIG || {
       url: 'https://flroxptovfxuzwpoyisf.supabase.co',
@@ -1987,48 +1987,46 @@
       Object.assign(LIFT_DB, window.BasementExercises.mergeIntoLiftDb(LIFT_DB));
     }
 
-    const DEFAULT_COACH_CONTEXT = {
-      readinessScore: 95,
-      athleteProfile: { birthDate: null, ageYears: null, heightFeet: null, heightInches: null, weightLbs: null, bmi: null },
-      activeGoal: {
-        id: 'goal-general-strength',
-        title: 'Strength & Conditioning',
-        shortTag: 'Strength & Conditioning',
-        focusArea: 'dynamic_strength',
-        primaryLifts: [],
-        secondaryLifts: []
-      },
-      secondaryGoal: null,
-      mesocyclePhase: {
-        id: 'accumulation',
-        shortLabel: 'Wk 1-3: Base',
-        label: 'Accumulation Phase',
-        rounds: 3,
-        targetRpe: '7.5–8.0'
-      },
-      capProgressionMode: 'tempo_pause',
-      exercisePreferences: { favorites: [], banned: [] },
-      sorenessMap: {},
-      externalLifeLoads: [],
-      activeTemporaryInjuries: [],
-      tissueToleranceBaselines: {},
-      chronicGuardrails: [],
-      dailyBiometrics: {
-        sleepHours: 7.5,
-        sessionMinutesCap: 35,
-        targetDurationMin: 25,
-        targetDurationMax: 40
-      },
-      targetDurationMin: 25,
-      targetDurationMax: 40,
-      modalityPreferences: {
-        maxConsecutiveLiftDays: null,
-        preventBackToBackRuns: false,
-        cardioOptions: ['treadmill', 'rower'],
-        targetDurationMin: 25,
-        targetDurationMax: 40
-      },
-      stepZeroPrimers: []
+    const getSharedDefaultContext = () => {
+      const base = (window.BasementDB && window.BasementDB.DEFAULT_COACH_CONTEXT)
+        ? JSON.parse(JSON.stringify(window.BasementDB.DEFAULT_COACH_CONTEXT))
+        : {
+            birthDate: null,
+            heightFeet: null,
+            heightInches: null,
+            weightLbs: null,
+            readinessScore: 95,
+            primaryGoal: { title: 'Strength & Conditioning', allocation: 100, focusArea: 'dynamic_strength', durationWeeks: 6, currentWeek: 1, weeklyTargetSets: 45, targetMuscleGroups: ['Lower', 'Upper Push', 'Upper Pull', 'Shoulders', 'Core'], primaryLifts: [], secondaryLifts: [] },
+            secondaryGoal: null,
+            mesocyclePhase: 'Accumulation',
+            dumbbellCapMode: 'tempo_pause',
+            preferences: { favorites: [], banned: [] },
+            exercisePreferences: { favorites: [], banned: [] },
+            sorenessMap: {},
+            externalLifeLoads: [],
+            activeTemporaryInjuries: [],
+            tissueToleranceBaselines: {},
+            chronicGuardrails: [],
+            trainingPreferences: [],
+            sleepHours: null,
+            targetDurationMin: 25,
+            targetDurationMax: 40,
+            modalityPreferences: { targetDaysPerWeek: 5, maxConsecutiveLiftDays: null, preventBackToBackRuns: false, cardioOptions: ['treadmill', 'rower'] }
+          };
+      return base;
+    };
+
+    const normalizeMesocyclePhaseObj = (rawPhase) => {
+      const rawStr = typeof rawPhase === 'string'
+        ? rawPhase.toLowerCase()
+        : String(rawPhase?.id || rawPhase?.label || 'accumulation').toLowerCase();
+      if (rawStr.includes('deload')) {
+        return { id: 'deload', shortLabel: 'Deload Week', label: 'Deload Phase', rounds: 2, targetRpe: '7.0' };
+      }
+      if (rawStr.includes('intensif') || rawStr.includes('push')) {
+        return { id: 'intensification', shortLabel: 'Wk 4-7: Push', label: 'Intensification Phase', rounds: 3, targetRpe: '8.0–8.5' };
+      }
+      return { id: 'accumulation', shortLabel: 'Wk 1-3: Base', label: 'Accumulation Phase', rounds: 3, targetRpe: '7.5–8.0' };
     };
 
     createApp({
@@ -2040,7 +2038,7 @@
         const showWhyWorkoutDrawer = ref(false);
         const builderCategoryFilter = ref('All');
         const activeFormModalLift = ref(null);
-        const coachCtx = ref({ ...DEFAULT_COACH_CONTEXT });
+        const coachCtx = ref({ ...getSharedDefaultContext(), mesocyclePhase: normalizeMesocyclePhaseObj("Accumulation") });
 
         const showToast = (msg) => {
           toast.value = msg;
@@ -2068,7 +2066,14 @@
         const saunaTiming = ref('Post-Lift');
         const postWorkoutSaunaLogged = ref(false);
 
-        const getLiftMeta = (name) => LIFT_DB[name] || LIFT_DB['Goblet Squat'];
+        const LIFT_NAME_ALIASES = {
+          'Weighted Wall Tibialis Raise': 'Wall Tibialis Raise',
+          'Dumbbell Romanian Deadlift (RDL)': 'Dumbbell Romanian Deadlift'
+        };
+        const getLiftMeta = (name) => {
+          const canonical = LIFT_NAME_ALIASES[name] || name;
+          return LIFT_DB[canonical] || LIFT_DB[name] || LIFT_DB['Goblet Squat'];
+        };
 
         const getExercisePhoto = (name, stage = 'top') => {
           const _v = customCatalogVersion.value;
@@ -2176,34 +2181,17 @@
             const raw = localStorage.getItem('basement_trainer_directives');
             const parsed = raw ? JSON.parse(raw) : {};
             const prose = parsed.coachTakeSummary || parsed.coachTake || '';
-            let proseCap = null;
-            if (prose) {
-              const rxList = [
-                /(?:cap(?:ping|ped)?|strict|limit(?:ed|ing)?|ceiling|below|under|max(?:imum)?|no\s+more\s+than|nothing\s+above)\s+(?:a\s+|an\s+|at\s+|to\s+)?(?:RPE\s*)?(\d(?:\.\d)?)(?:\s*RPE)?/i,
-                /RPE\s*(\d(?:\.\d)?)\s*(?:cap|ceiling|max|limit)/i
-              ];
-              for (const rx of rxList) {
-                const m = prose.match(rx);
-                if (m && m[1]) {
-                  const val = parseFloat(m[1]);
-                  if (!Number.isNaN(val) && val >= 5.0 && val <= 9.5) {
-                    proseCap = val;
-                    break;
-                  }
-                }
-              }
-            }
-            const storedCap = typeof parsed.targetRpeCap === 'number'
-              ? parsed.targetRpeCap
-              : (typeof parsed.targetRpe === 'number' ? parsed.targetRpe : null);
-            const effectiveRpeCap = proseCap !== null ? proseCap : storedCap;
+            const storedCap = typeof parsed.targetRpeCap === 'number' && !Number.isNaN(parsed.targetRpeCap)
+              ? Number(parsed.targetRpeCap)
+              : (typeof parsed.targetRpe === 'number' && !Number.isNaN(parsed.targetRpe) ? Number(parsed.targetRpe) : null);
             trainerDirectivesState.value = {
               ...parsed,
-              targetRpeCap: effectiveRpeCap,
-              hasActiveRpeCap: effectiveRpeCap !== null && effectiveRpeCap < 8.0,
+              targetRpeCap: storedCap,
+              hasActiveRpeCap: storedCap !== null && storedCap < 8.0,
               coachTakeSummary: prose,
               recoveryFocus: parsed.recoveryFocus || '',
-              cardioSwapDirective: parsed.cardioSwapDirective || (/swap(?:ping)?\s+(?:your\s+)?(?:next\s+)?(?:scheduled\s+)?run|low-impact\s+incline\s+walk|recovery\s+walk|offload\s+your\s+hip|skip\s+running|avoid\s+running/i.test(prose) ? 'Swap high-impact run for low-impact recovery walk or row to offload hip/lower back' : '')
+              cardioSwapDirective: parsed.cardioSwapDirective || '',
+              autoInjectLifts: Array.isArray(parsed.autoInjectLifts) ? parsed.autoInjectLifts : []
             };
           } catch (_e) {
             trainerDirectivesState.value = {};
@@ -2593,7 +2581,7 @@
         };
 
         const saunaTodayAdvisory = computed(() => {
-          const sleep = Number(coachCtx.value.dailyBiometrics?.sleepHours ?? 7.5);
+          const sleep = coachCtx.value.sleepHours != null ? Number(coachCtx.value.sleepHours) : Number(coachCtx.value.dailyBiometrics?.sleepHours ?? 7.5);
           const recentAcuteInjury = (coachCtx.value.activeTemporaryInjuries || []).find(i => i.createdAt >= getLocalIsoDate(-3));
           if (recentAcuteInjury) {
             return {
@@ -2822,6 +2810,16 @@
             coachCtx.value.sorenessMap.shoulders_arms = 2;
             adaptations.push('Swapped overhead/lateral raises for Side-Lying External Rotation & scapular-safe pressing');
           }
+          const sleepMatch = lower.match(/(?:slept|sleep)\s*(?:only\s*|about\s*)?(\d(?:\.\d)?)\s*(?:h|hr|hrs|hours?)/);
+          if (sleepMatch) {
+            const hrs = parseFloat(sleepMatch[1]);
+            if (!Number.isNaN(hrs) && hrs >= 2 && hrs <= 14) {
+              coachCtx.value.sleepHours = hrs;
+              if (hrs < 6.5) {
+                adaptations.push(`Noted low sleep (${hrs}h)—activated recovery effort cap & sauna caution`);
+              }
+            }
+          }
           if (lower.includes('commute') || lower.includes('drive') || lower.includes('sat') || lower.includes('desk')) {
             adaptations.push('Prioritized Half-Kneeling Hip Flexor & Thoracic openers in Step 0 to undo your long commute');
           }
@@ -2960,8 +2958,8 @@
 
         // Effort & RPE Coaching Engine
         const sessionEffortGameplan = computed(() => {
-          const phase = coachCtx.value.mesocyclePhase || DEFAULT_COACH_CONTEXT.mesocyclePhase;
-          const sleep = Number(coachCtx.value.dailyBiometrics?.sleepHours ?? 7.5);
+          const phase = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase);
+          const sleep = coachCtx.value.sleepHours != null ? Number(coachCtx.value.sleepHours) : Number(coachCtx.value.dailyBiometrics?.sleepHours ?? 7.5);
           const highStress = (coachCtx.value.externalLifeLoads || []).some(x => /stress|exhaust|poor sleep/i.test(String(x)));
           const audit = liveTrainerAuditSummary.value;
           const trainerCap = activeTrainerRpeCap.value;
@@ -3029,7 +3027,7 @@
         };
 
         const buildDynamicAthleteDescriptor = () => {
-          const w = Number(coachCtx.value.weightLbs || coachCtx.value.athleteProfile?.weightLbs);
+          const w = Number(coachCtx.value.weightLbs || coachCtx.value.athleteProfile?.weightLbs || 0);
           const ft = Number(coachCtx.value.heightFeet || coachCtx.value.athleteProfile?.heightFeet);
           const inch = Number(coachCtx.value.heightInches ?? coachCtx.value.athleteProfile?.heightInches ?? 0);
           const parts = [];
@@ -3413,8 +3411,14 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
 
         const synthesizeCoachedCircuit = (notify = false) => {
           if (isGuidedCircuitLocked()) return;
-          const bannedSet = new Set(coachCtx.value.exercisePreferences?.banned || []);
-          const favSet = new Set(coachCtx.value.exercisePreferences?.favorites || []);
+          const bannedSet = new Set([
+            ...(coachCtx.value.exercisePreferences?.banned || []),
+            ...(coachCtx.value.preferences?.banned || [])
+          ]);
+          const favSet = new Set([
+            ...(coachCtx.value.exercisePreferences?.favorites || []),
+            ...(coachCtx.value.preferences?.favorites || [])
+          ]);
           const activeInjuries = (coachCtx.value.activeTemporaryInjuries || []).filter(i => i && (!i.expiresAt || i.expiresAt >= todayIso.value));
           const hasLowerBackInj = activeInjuries.some(i => i.region === 'lower_back');
 
@@ -3441,8 +3445,28 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
           const s5 = pickBestFromPool(byCategory('Shoulders'), 'Dumbbell Lateral Raise', 'Scapular-plane shoulder stability.');
           const s6 = pickBestFromPool(byCategory('Core'), 'Dead Bug', 'Deep core anti-extension & spine stability.', true, '1° GOAL');
 
-          activeCircuitStations.value = [s1, s2, s3, s4, s5, s6];
-          if (notify) showToast('Recalculated circuit from multi-day history, soreness & injury context.');
+          const stations = [s1, s2, s3, s4, s5, s6];
+
+          // Close the Module 4 -> Module 1 directive loop: honor autoInjectLifts from trainer_directives
+          const queuedDirectives = Array.isArray(trainerDirectivesState.value?.autoInjectLifts)
+            ? trainerDirectivesState.value.autoInjectLifts
+            : [];
+          queuedDirectives.forEach((rawLiftName) => {
+            const canonicalName = LIFT_NAME_ALIASES[rawLiftName] || rawLiftName;
+            if (!canonicalName || bannedSet.has(canonicalName)) return;
+            if (!stations.some(st => st.name.toLowerCase() === canonicalName.toLowerCase()) && stations.length < 7) {
+              stations.push(makeStationObj(
+                canonicalName,
+                'Pro Trainer Auto-Directive: Queued to close stabilizer/imbalance gap.',
+                true,
+                'TRAINER AUTO-ADD'
+              ));
+            }
+          });
+
+          activeCircuitStations.value = stations;
+          aiCircuitSourceTag.value = '⚙️ SMART RULES';
+          if (notify) showToast('Recalculated circuit from multi-day history, soreness, directives & injury context.');
         };
 
         const allCatalogLiftNames = computed(() => Object.keys(LIFT_DB).filter(k => LIFT_DB[k].category !== 'Mobility'));
@@ -3529,6 +3553,74 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
         const requestTrainerSwapAlternatives = async (idx, st, mode = 'all') => {
           swapReasonMode.value = mode;
           activeSwapAlternatives.value = buildLocalSameMuscleAlternatives(st, mode);
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) return;
+
+          swapAlternativesLoading.value = true;
+          try {
+            const bannedSet = new Set([
+              ...(coachCtx.value.exercisePreferences?.banned || []),
+              ...(coachCtx.value.preferences?.banned || [])
+            ]);
+            const activeNames = activeCircuitStations.value.map((s) => s.name);
+            const meta = getLiftMeta(st.name);
+            const modeInstruction = mode === 'missing_equipment'
+              ? 'The user does NOT have the equipment for this lift (e.g., no resistance bands)—ONLY suggest Dumbbell (<=50 lb) or Bodyweight alternatives.'
+              : mode === 'easier_variation'
+              ? 'The user wants an easier, lower-fatigue, or more joint-friendly exercise that still trains the same target muscles today.'
+              : 'Suggest 3 smart same-muscle alternatives (including at least 1 Dumbbell/Bodyweight option in case they lack bands, and 1 joint-friendly/easier option).';
+
+            const aiRes = await window.BasementAI.generateText({
+              jsonMode: true,
+              timeoutMs: 12000,
+              prompt: `You are an expert home-gym personal trainer. The user wants to swap out "${st.name}" (Category: ${meta.category}, Target Muscles: ${meta.muscles}, Equipment: ${st.equipment}) before starting today's circuit.
+${modeInstruction}
+Available home-gym gear: Dumbbells (max 50 lb), Resistance Bands, Adjustable Bench, Bodyweight.
+Already in today's circuit (do NOT duplicate): ${JSON.stringify(activeNames)}.
+Banned lifts (never suggest): ${JSON.stringify([...bannedSet])}.
+Active soreness: ${JSON.stringify(coachCtx.value.sorenessMap || {})}.
+Return ONLY valid JSON:
+{
+  "alternatives": [
+    {
+      "name": "Exact Exercise Name",
+      "equipment": "Dumbbell" | "Band" | "Bodyweight",
+      "whyFit": "1 short sentence explaining why this hits the same muscle group and fits their request"
+    }
+  ]
+}`
+            });
+
+            if (aiRes.ok && aiRes.text) {
+              const parsed = JSON.parse(aiRes.text);
+              if (Array.isArray(parsed.alternatives) && parsed.alternatives.length > 0) {
+                const resolvedList = [];
+                for (const alt of parsed.alternatives.slice(0, 3)) {
+                  const rawClean = String(alt.name || '').trim();
+                  const clean = LIFT_NAME_ALIASES[rawClean] || rawClean;
+                  if (!clean || bannedSet.has(clean) || activeNames.includes(clean)) continue;
+                  if (!LIFT_DB[clean] && window.BasementExercises && typeof window.BasementExercises.resolveExerciseAsync === 'function') {
+                    const resolved = await window.BasementExercises.resolveExerciseAsync(clean, alt.equipment || 'Dumbbell');
+                    if (resolved) {
+                      LIFT_DB[resolved.name] = { ...resolved, isCustom: true };
+                      customCatalogVersion.value++;
+                    }
+                  }
+                  const m = getLiftMeta(clean);
+                  resolvedList.push({
+                    name: clean,
+                    equipment: m.equipment || alt.equipment || 'Dumbbell',
+                    whyFit: alt.whyFit || `Trains ${m.muscles}`
+                  });
+                }
+                if (resolvedList.length > 0 && swappingStationIdx.value === idx) {
+                  activeSwapAlternatives.value = resolvedList;
+                }
+              }
+            }
+          } catch (_e) {
+          } finally {
+            swapAlternativesLoading.value = false;
+          }
         };
 
         const openStationSwapDrawer = (idx, st) => {
@@ -3586,10 +3678,10 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
             gapReason: 'Strengthening the front shin muscle absorbs foot-strike impact and stops shin splints.'
           },
           {
-            name: 'Side Plank',
+            name: 'Copenhagen Side-Plank Hip Adduction',
             gapId: 'adductors',
-            gapBadge: 'GAP: LATERAL HIP & CORE',
-            gapReason: 'Builds frontal-plane hip and oblique stability with zero spinal compression.'
+            gapBadge: 'GAP: INNER-THIGH ADDUCTORS',
+            gapReason: 'Balances lateral hip strength with medial adductor stability to protect the groin and medial knee.'
           },
           {
             name: 'Dumbbell External Rotation',
@@ -3620,10 +3712,223 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
         const aiCircuitGenerating = ref(false);
         const aiCircuitSourceTag = ref('');
 
+        const getAiCircuitCacheKey = () => {
+          const gTitle = coachCtx.value.primaryGoal?.title || '';
+          const phaseId = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase).id;
+          const domsStr = JSON.stringify(coachCtx.value.sorenessMap || {});
+          const noteStr = todayPreWorkoutNoteObj.value?.transcript || '';
+          const dirStr = JSON.stringify(trainerDirectivesState.value?.autoInjectLifts || []);
+          return `basement_ai_circuit_${todayIso.value}_${gTitle}_${phaseId}_${domsStr}_${noteStr}_${dirStr}`;
+        };
+
         const generateAiCircuitAndBlindSpots = async (forceRefresh = false) => {
           if (isGuidedCircuitLocked()) return;
+          // Always build deterministic baseline first so UI is immediately valid and safe
           synthesizeCoachedCircuit(false);
-          if (forceRefresh) showToast('Updated circuit from multi-day history, soreness, injuries & goals.');
+
+          const cacheKey = getAiCircuitCacheKey();
+          if (!forceRefresh) {
+            try {
+              const cachedRaw = localStorage.getItem(cacheKey);
+              if (cachedRaw) {
+                const cached = JSON.parse(cachedRaw);
+                if (Array.isArray(cached.stations) && cached.stations.length >= 4) {
+                  const capVal = activeTrainerRpeCap.value;
+                  activeCircuitStations.value = cached.stations.map(st => ({
+                    ...st,
+                    prescribedRpe: capVal !== null ? Math.min(Number(st.prescribedRpe) || capVal, capVal) : st.prescribedRpe
+                  }));
+                  if (Array.isArray(cached.blindSpots) && cached.blindSpots.length > 0) {
+                    discoveryExercises.value = cached.blindSpots;
+                  }
+                  aiCircuitSourceTag.value = '✨ AI COACHED';
+                  return;
+                }
+              }
+            } catch (_e) {}
+          }
+
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) {
+            if (forceRefresh) showToast('Recalculated circuit using local smart rules (add Gemini key for live AI synthesis).');
+            return;
+          }
+
+          aiCircuitGenerating.value = true;
+          aiDiscoveryLoading.value = true;
+          try {
+            const bannedSet = new Set([
+              ...(coachCtx.value.exercisePreferences?.banned || []),
+              ...(coachCtx.value.preferences?.banned || [])
+            ]);
+            const favList = [
+              ...(coachCtx.value.exercisePreferences?.favorites || []),
+              ...(coachCtx.value.preferences?.favorites || [])
+            ];
+            const validCatalogNames = allCatalogLiftNames.value.filter((n) => !bannedSet.has(n));
+            const recent7dLogs = workoutLogs.value
+              .filter((l) => l.date >= getLocalIsoDate(-7))
+              .slice(0, 24)
+              .map((l) => `${l.date}: ${l.exercise} ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}`);
+            const recentCardio = cardioLogs.value
+              .filter((c) => c.date >= getLocalIsoDate(-5))
+              .map((c) => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`);
+            const activeGuards = (coachCtx.value.chronicGuardrails || [])
+              .filter((g) => (typeof g === 'string' ? true : g.active !== false))
+              .map((g) => (typeof g === 'string' ? g : g.label));
+            const activeInjs = (coachCtx.value.activeTemporaryInjuries || [])
+              .filter((i) => !i.expiresAt || i.expiresAt >= todayIso.value)
+              .map((i) => `${i.name} (${i.region})`);
+            const queuedDirectives = Array.isArray(trainerDirectivesState.value?.autoInjectLifts)
+              ? trainerDirectivesState.value.autoInjectLifts.map(x => LIFT_NAME_ALIASES[x] || x)
+              : [];
+            const phaseMeta = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase);
+
+            const aiRes = await window.BasementAI.generateText({
+              jsonMode: true,
+              timeoutMs: 16000,
+              prompt: `You are an elite home-gym personal trainer designing today's 6-station circuit (${phaseMeta.rounds} rounds, ${phaseMeta.label}) and auditing missing muscle blind spots.
+STRICT CONSTRAINTS:
+- Equipment available: Dumbbells (MAX 50 lb), Resistance Bands, Adjustable Weight Bench, Bodyweight.
+- Never include banned lifts: ${JSON.stringify([...bannedSet])}.
+- Favorites to favor when appropriate: ${JSON.stringify(favList)}.
+- Pro Trainer Queued Directives (MUST include if safe): ${JSON.stringify(queuedDirectives)}.
+- Active Primary Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}" (Target RPE: ${sessionEffortGameplan.value.baseRpe}).
+- Latest Pro Trainer Coaching Note: "${trainerDirectivesState.value?.coachTakeSummary || 'None'}".
+- Active Chronic Guardrails: ${JSON.stringify(activeGuards)}.
+- Active Temporary Injuries: ${JSON.stringify(activeInjs)}.
+- Adaptive Tissue Tolerance Baselines: ${JSON.stringify(coachCtx.value.tissueToleranceBaselines || {})}.
+- Today's Soreness Map: ${JSON.stringify(coachCtx.value.sorenessMap || {})}.
+- Today's Check-In Note: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}".
+- Past 7 Days Strength Logs: ${JSON.stringify(recent7dLogs)}.
+- Recent Cardio Logs: ${JSON.stringify(recentCardio)}.
+
+Choose primarily from this catalog: ${JSON.stringify(validCatalogNames)}.
+You MAY introduce 1 new home-gym exercise outside the catalog if biomechanically superior (set "isNewExercise": true).
+Return ONLY valid JSON:
+{
+  "stations": [
+    {
+      "name": "Exact Exercise Name",
+      "equipment": "Dumbbell" | "Band" | "Bodyweight",
+      "isNewExercise": boolean,
+      "plannedWeight": number,
+      "plannedReps": number,
+      "restSeconds": number,
+      "tempoPrescription": "string",
+      "goalBadge": "1° GOAL" | "2° GOAL" | "",
+      "reason": "1 concise sentence explaining why this lift, load, and rest interval were chosen"
+    }
+  ],
+  "blindSpots": [
+    {
+      "name": "Exercise Name",
+      "gapId": "abductors" | "tibialis" | "adductors" | "cuff" | "ql_core",
+      "gapBadge": "GAP: SHORT LABEL",
+      "gapReason": "1-2 sentences citing their recent workout history and why this fills a blind spot"
+    }
+  ]
+}`
+            });
+
+            if (aiRes.ok && aiRes.text) {
+              const parsed = JSON.parse(aiRes.text);
+              if (Array.isArray(parsed.stations) && parsed.stations.length >= 4) {
+                const resolvedStations = [];
+                for (const rawSt of parsed.stations.slice(0, 7)) {
+                  const rawName = String(rawSt.name || '').trim();
+                  const cleanName = LIFT_NAME_ALIASES[rawName] || rawName;
+                  if (!cleanName || bannedSet.has(cleanName)) continue;
+                  let isAiNew = false;
+                  if (!LIFT_DB[cleanName]) {
+                    if (window.BasementExercises && typeof window.BasementExercises.resolveExerciseAsync === 'function') {
+                      const resolved = await window.BasementExercises.resolveExerciseAsync(cleanName, rawSt.equipment || 'Dumbbell');
+                      if (resolved) {
+                        LIFT_DB[resolved.name] = { ...resolved, isCustom: true };
+                        customCatalogVersion.value++;
+                      }
+                    }
+                    isAiNew = true;
+                  }
+                  const meta = getLiftMeta(cleanName);
+                  const maxCap = getMaxAllowedWeightForLift(cleanName);
+                  const clampedWeight = meta.equipment === 'Dumbbell'
+                    ? Math.max(0, Math.min(maxCap, Math.round((Number(rawSt.plannedWeight) || meta.weight || 25) / 2.5) * 2.5))
+                    : 0;
+                  const clampedReps = Math.max(5, Math.min(30, Math.round(Number(rawSt.plannedReps) || meta.reps || 10)));
+                  const clampedRest = Math.max(25, Math.min(90, Math.round(Number(rawSt.restSeconds) || 45)));
+                  const targetRpeNum = Number(sessionEffortGameplan.value.baseRpe) || 8.0;
+
+                  resolvedStations.push({
+                    name: cleanName,
+                    category: meta.category,
+                    equipment: meta.equipment,
+                    selectionSource: 'ai_circuit',
+                    prescribedWeight: clampedWeight,
+                    prescribedReps: clampedReps,
+                    prescribedRpe: targetRpeNum,
+                    prescribedRestSec: clampedRest,
+                    weight: clampedWeight,
+                    plannedWeight: clampedWeight,
+                    plannedReps: clampedReps,
+                    restSeconds: clampedRest,
+                    bandLevelLabel: selectedBandLevel.value.label,
+                    tempoPrescription: rawSt.tempoPrescription || (meta.equipment === 'Band' ? '2s Peak Hold + 3s Return' : '3s Lower + 2s Pause'),
+                    reason: rawSt.reason || 'AI-tailored for your current recovery and goal block.',
+                    isGoalFocus: Boolean(rawSt.goalBadge),
+                    goalBadge: rawSt.goalBadge || '',
+                    isAiNew
+                  });
+                }
+
+                if (resolvedStations.length >= 4 && !isGuidedCircuitLocked()) {
+                  activeCircuitStations.value = resolvedStations;
+                  aiCircuitSourceTag.value = `✨ AI COACHED (${aiRes.model})`;
+                }
+
+                if (Array.isArray(parsed.blindSpots) && parsed.blindSpots.length > 0) {
+                  const resolvedGaps = [];
+                  for (const gItem of parsed.blindSpots.slice(0, 5)) {
+                    const gRaw = String(gItem.name || '').trim();
+                    const gName = LIFT_NAME_ALIASES[gRaw] || gRaw;
+                    if (!gName) continue;
+                    if (!LIFT_DB[gName] && window.BasementExercises && typeof window.BasementExercises.resolveExerciseAsync === 'function') {
+                      const resEx = await window.BasementExercises.resolveExerciseAsync(gName, 'Dumbbell');
+                      if (resEx) {
+                        LIFT_DB[resEx.name] = { ...resEx, isCustom: true };
+                        customCatalogVersion.value++;
+                      }
+                    }
+                    resolvedGaps.push({
+                      name: gName,
+                      gapId: ['abductors', 'tibialis', 'adductors', 'cuff', 'ql_core'].includes(gItem.gapId) ? gItem.gapId : 'abductors',
+                      gapBadge: gItem.gapBadge || 'GAP: AI DETECTED',
+                      gapReason: gItem.gapReason || 'Identified from your recent training balance.'
+                    });
+                  }
+                  if (resolvedGaps.length > 0) {
+                    discoveryExercises.value = resolvedGaps;
+                    selectedGapFilter.value = 'all';
+                  }
+                }
+
+                try {
+                  localStorage.setItem(cacheKey, JSON.stringify({
+                    stations: activeCircuitStations.value,
+                    blindSpots: discoveryExercises.value
+                  }));
+                } catch (_e) {}
+
+                if (forceRefresh) {
+                  showToast(`✨ AI rebuilt today's circuit & blind spots (${aiRes.model})!`);
+                }
+              }
+            }
+          } catch (_e) {
+            if (forceRefresh) showToast('Updated circuit using local smart rules.');
+          } finally {
+            aiCircuitGenerating.value = false;
+            aiDiscoveryLoading.value = false;
+          }
         };
 
         const generateAiDiscoverySuggestion = () => {
@@ -4146,33 +4451,10 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
         };
 
         const computeDynamicReadinessScore = (ctxObj) => {
-          let score = 95;
-          const ctx = ctxObj || coachCtx.value || {};
-          if (Number(ctx.dailyBiometrics?.sleepHours ?? 7.5) < 6.5) score -= 12;
-          const activeInj = (ctx.activeTemporaryInjuries || []).filter(i => i.active !== false && (!i.expiresAt || i.expiresAt >= todayIso.value));
-          score -= 4 * activeInj.length;
-          score -= 3 * (ctx.externalLifeLoads || []).length;
-          Object.values(ctx.sorenessMap || {}).forEach(v => {
-            if (v === 1 || v === 'Tight') score -= 2;
-            else if (v === 2 || v === 'Sore ⊘') score -= 5;
-          });
-          const twoDaysAgoIso = getLocalIsoDate(-2);
-          const todayW = workoutLogs.value.filter(l => l.date === todayIso.value);
-          const yestW = workoutLogs.value.filter(l => l.date === yesterdayIso.value);
-          const twoDaysW = workoutLogs.value.filter(l => l.date === twoDaysAgoIso);
-          const todayC = cardioLogs.value.filter(c => c.date === todayIso.value);
-          const yestC = cardioLogs.value.filter(c => c.date === yesterdayIso.value);
-          if (todayW.length > 0 || todayC.length > 0) score -= 6;
-          if (yestW.length > 0 || yestC.length > 0) score -= 4;
-          if ((yestW.length > 0 || yestC.length > 0) && (twoDaysW.length > 0 || cardioLogs.value.some(c => c.date === twoDaysAgoIso))) score -= 5;
-          const recent48 = [...todayW, ...yestW];
-          if (recent48.length > 0) {
-            const avgRpe = recent48.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / recent48.length;
-            if (avgRpe >= 8.8) score -= 4;
-            else if (avgRpe >= 8.3) score -= 2;
+          if (window.BasementDB && typeof window.BasementDB.computeReadinessScore === 'function') {
+            return window.BasementDB.computeReadinessScore(ctxObj || coachCtx.value, workoutLogs.value, cardioLogs.value, saunaLogs.value, todayIso.value);
           }
-          if (saunaLogs.value.some(s => s.date === yesterdayIso.value)) score += 2;
-          return Math.max(45, Math.min(100, Math.round(score)));
+          return 95;
         };
 
         const saveLogsToStorage = async (awaitCloud = false) => {
@@ -4215,19 +4497,21 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
 
         const reloadCoachContext = (notify = false) => {
           try {
+            const base = getSharedDefaultContext();
             const raw = localStorage.getItem('basement_coach_context');
             if (raw) {
               const parsed = JSON.parse(raw);
               coachCtx.value = {
-                ...DEFAULT_COACH_CONTEXT,
+                ...base,
                 ...parsed,
-                athleteProfile: { ...DEFAULT_COACH_CONTEXT.athleteProfile, ...(parsed.athleteProfile || {}) },
-                activeGoal: { ...DEFAULT_COACH_CONTEXT.activeGoal, ...(parsed.activeGoal || {}) },
-                secondaryGoal: { ...DEFAULT_COACH_CONTEXT.secondaryGoal, ...(parsed.secondaryGoal || {}) },
-                mesocyclePhase: { ...DEFAULT_COACH_CONTEXT.mesocyclePhase, ...(parsed.mesocyclePhase || {}) },
-                dailyBiometrics: { ...DEFAULT_COACH_CONTEXT.dailyBiometrics, ...(parsed.dailyBiometrics || {}) },
-                modalityPreferences: { ...DEFAULT_COACH_CONTEXT.modalityPreferences, ...(parsed.modalityPreferences || {}) }
+                primaryGoal: { ...base.primaryGoal, ...(parsed.primaryGoal || {}) },
+                activeGoal: { ...base.primaryGoal, ...(parsed.primaryGoal || parsed.activeGoal || {}) },
+                secondaryGoal: parsed.secondaryGoal ? { ...parsed.secondaryGoal } : null,
+                mesocyclePhase: normalizeMesocyclePhaseObj(parsed.mesocyclePhase),
+                modalityPreferences: { ...base.modalityPreferences, ...(parsed.modalityPreferences || {}) }
               };
+            } else {
+              coachCtx.value = { ...base, mesocyclePhase: normalizeMesocyclePhaseObj(base.mesocyclePhase) };
             }
           } catch (e) {}
           coachCtx.value.readinessScore = computeDynamicReadinessScore(coachCtx.value);

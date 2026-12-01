@@ -1,4 +1,4 @@
-// Basement Lab Data Bus, Auth Gate & Supabase Cloud Sync (basement-db.js)
+// Basement Lab Data Bus, Auth Gate, Unified Readiness Engine & Supabase Cloud Sync (basement-db.js)
 // Enforces exact public table schemas & composite PKs:
 // - strength_logs (user_id, id)
 // - cardio_logs (user_id, id)
@@ -32,6 +32,7 @@
     heightFeet: null,
     heightInches: null,
     weightLbs: null,
+    readinessScore: 95,
     primaryGoal: {
       title: 'Strength & Conditioning',
       allocation: 100,
@@ -47,6 +48,7 @@
     mesocyclePhase: 'Accumulation',
     dumbbellCapMode: 'tempo_pause',
     preferences: { favorites: [], banned: [] },
+    exercisePreferences: { favorites: [], banned: [] },
     customCoachingVariables: [],
     sorenessMap: {},
     externalLifeLoads: [],
@@ -73,9 +75,61 @@
   let _hydratedUserId = null;
   const _authListeners = new Set();
 
-  function _localTodayIso() {
+  function _localTodayIso(offsetDays = 0) {
     const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Single unified /100 readiness calculation used across Module 1, Module 2, and Module 4
+  function computeReadinessScore(ctxObj, strengthLogsArr, cardioLogsArr, saunaLogsArr, todayIsoOverride) {
+    const todayIso = todayIsoOverride || _localTodayIso(0);
+    const yesterdayIso = _localTodayIso(-1);
+    const twoDaysAgoIso = _localTodayIso(-2);
+    const ctx = ctxObj || {};
+    const wLogs = Array.isArray(strengthLogsArr) ? strengthLogsArr : readJson(STORAGE_KEYS.LOGS, []);
+    const cLogs = Array.isArray(cardioLogsArr) ? cardioLogsArr : readJson(STORAGE_KEYS.CARDIO_LOGS, []);
+    const sLogs = Array.isArray(saunaLogsArr) ? saunaLogsArr : readJson(STORAGE_KEYS.SAUNA_LOGS, []);
+
+    let score = 95;
+    const sleepVal = ctx.sleepHours != null ? Number(ctx.sleepHours) : null;
+    if (sleepVal !== null && !Number.isNaN(sleepVal) && sleepVal > 0 && sleepVal < 6.5) {
+      score -= 12;
+    }
+
+    const activeInj = (Array.isArray(ctx.activeTemporaryInjuries) ? ctx.activeTemporaryInjuries : [])
+      .filter((i) => i && i.active !== false && (!i.expiresAt || i.expiresAt >= todayIso));
+    score -= 4 * activeInj.length;
+
+    const lifeCount = Array.isArray(ctx.externalLifeLoads) ? ctx.externalLifeLoads.length : 0;
+    score -= 3 * lifeCount;
+
+    Object.values(ctx.sorenessMap || {}).forEach((v) => {
+      if (v === 1 || v === 'Tight') score -= 2;
+      else if (v === 2 || v === 'Sore ⊘') score -= 5;
+    });
+
+    const todayW = wLogs.filter((l) => l.date === todayIso);
+    const yestW = wLogs.filter((l) => l.date === yesterdayIso);
+    const twoDaysW = wLogs.filter((l) => l.date === twoDaysAgoIso);
+    const todayC = cLogs.filter((c) => c.date === todayIso);
+    const yestC = cLogs.filter((c) => c.date === yesterdayIso);
+
+    if (todayW.length > 0 || todayC.length > 0) score -= 6;
+    if (yestW.length > 0 || yestC.length > 0) score -= 4;
+    if ((yestW.length > 0 || yestC.length > 0) && (twoDaysW.length > 0 || cLogs.some((c) => c.date === twoDaysAgoIso))) {
+      score -= 5;
+    }
+
+    const recent48 = [...todayW, ...yestW];
+    if (recent48.length > 0) {
+      const avgRpe = recent48.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / recent48.length;
+      if (avgRpe >= 8.8) score -= 4;
+      else if (avgRpe >= 8.3) score -= 2;
+    }
+
+    if (sLogs.some((s) => s.date === yesterdayIso)) score += 2;
+    return Math.max(45, Math.min(100, Math.round(score)));
   }
 
   function _resolveConfig() {
@@ -405,7 +459,6 @@
       try {
         const tombstones = _readTombstones();
 
-        // 1. public.user_state (PK: user_id, key)
         const stateRows = await _fetchRowsByUserId(client, 'user_state', userId);
         const ctxRow = stateRows.find((r) => r.key === 'coach_context');
         if (ctxRow && ctxRow.value && typeof ctxRow.value === 'object') {
@@ -421,7 +474,6 @@
           writeJson(STORAGE_KEYS.CORRELATION_CACHE, corrRow.value);
         }
 
-        // 2. public.strength_logs (PK: user_id, id)
         const strengthRows = await _fetchRowsByUserId(client, 'strength_logs', userId);
         const cloudLogs = strengthRows.map(_normalizeStrengthRow).filter(Boolean);
         const localLogs = readJson(STORAGE_KEYS.LOGS, []);
@@ -429,7 +481,6 @@
           writeJson(STORAGE_KEYS.LOGS, _mergeById(cloudLogs, localLogs, tombstones.strength_logs));
         }
 
-        // 3. public.cardio_logs (PK: user_id, id)
         const cardioRows = await _fetchRowsByUserId(client, 'cardio_logs', userId);
         const cloudCardio = cardioRows.map(_normalizeCardioRow).filter(Boolean);
         const localCardio = readJson(STORAGE_KEYS.CARDIO_LOGS, []);
@@ -437,7 +488,6 @@
           writeJson(STORAGE_KEYS.CARDIO_LOGS, _mergeById(cloudCardio, localCardio, tombstones.cardio_logs));
         }
 
-        // 4. public.sauna_logs (PK: user_id, id)
         const saunaRows = await _fetchRowsByUserId(client, 'sauna_logs', userId);
         const cloudSauna = saunaRows.map(_normalizeSaunaRow).filter(Boolean);
         const localSauna = readJson(STORAGE_KEYS.SAUNA_LOGS, []);
@@ -445,7 +495,6 @@
           writeJson(STORAGE_KEYS.SAUNA_LOGS, _mergeById(cloudSauna, localSauna, tombstones.sauna_logs));
         }
 
-        // 5. public.trainer_notes (PK: user_id, id)
         const noteRows = await _fetchRowsByUserId(client, 'trainer_notes', userId);
         const cloudNotes = noteRows.map(_normalizeTrainerNoteRow).filter(Boolean);
         const localNotes = readJson(STORAGE_KEYS.TRAINER_NOTES, []);
@@ -453,7 +502,6 @@
           writeJson(STORAGE_KEYS.TRAINER_NOTES, _mergeById(cloudNotes, localNotes, tombstones.trainer_notes));
         }
 
-        // 6. public.custom_catalog (PK: owner_id, id) — shared or owned rows
         try {
           const { data: catalogRows, error: catErr } = await client
             .from('custom_catalog')
@@ -586,7 +634,7 @@
     if (!client) return { ok: false, reason: 'no_client' };
 
     const errors = [];
-    const fallbackDate = _localTodayIso();
+    const fallbackDate = _localTodayIso(0);
     const tombstones = _readTombstones();
 
     if (Array.isArray(logsArr)) {
@@ -921,6 +969,7 @@
   global.BasementDB = {
     STORAGE_KEYS,
     DEFAULT_COACH_CONTEXT,
+    computeReadinessScore,
     getSupabaseClient,
     initAuth,
     getSession,

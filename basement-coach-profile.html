@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Coach Context &amp; Goals Engine</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
   <script src="./basement-db.js"></script>
   <script src="./basement-ai.js"></script>
   <script src="./basement-exercises.js"></script>
@@ -610,18 +610,22 @@
           </span>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-4 gap-1.5">
           <label class="text-[10px] text-slate-400 font-bold">
-            Days / Week
-            <input v-model.number="context.modalityPreferences.targetDaysPerWeek" @change="recalibrateGoalTargetFromSchedule(); saveContext(true)" type="number" min="2" max="7" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
+            Days / Wk
+            <input v-model.number="context.modalityPreferences.targetDaysPerWeek" @change="recalibrateGoalTargetFromSchedule(); saveContext(true)" type="number" min="2" max="7" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
           </label>
           <label class="text-[10px] text-slate-400 font-bold">
-            Min Window (m)
-            <input v-model.number="context.targetDurationMin" @change="saveContext()" type="number" min="15" max="90" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
+            Min (m)
+            <input v-model.number="context.targetDurationMin" @change="saveContext()" type="number" min="15" max="90" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
           </label>
           <label class="text-[10px] text-slate-400 font-bold">
-            Max Window (m)
-            <input v-model.number="context.targetDurationMax" @change="saveContext()" type="number" min="20" max="120" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
+            Max (m)
+            <input v-model.number="context.targetDurationMax" @change="saveContext()" type="number" min="20" max="120" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
+          </label>
+          <label class="text-[10px] text-slate-400 font-bold">
+            Sleep (h)
+            <input v-model.number="context.sleepHours" @change="saveContext()" type="number" min="3" max="12" step="0.5" placeholder="7.5" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
           </label>
         </div>
 
@@ -801,7 +805,7 @@
           try {
             const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
             if (apiKey) {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -864,7 +868,7 @@
           'Goblet Squat', 'Dumbbell Bulgarian Split Squat', 'Dumbbell Romanian Deadlift',
           'Flat Dumbbell Bench Press', 'Incline Dumbbell Bench Press', 'Single-Arm Dumbbell Row',
           'Chest-Supported Incline Row', 'Dumbbell Pullover', 'Dumbbell Lateral Raise',
-          'Seated Calf Raise', 'Banded Clamshell', 'Weighted Wall Tibialis Raise'
+          'Seated Calf Raise', 'Banded Clamshell', 'Wall Tibialis Raise'
         ];
 
         const simScenarios = [
@@ -1030,15 +1034,10 @@
         const activeInjuryCount = computed(() => normalizedInjuries.value.filter((i) => !i.expired).length);
 
         const readinessScore = computed(() => {
-          let score = 94;
-          const soreness = context.value.sorenessMap || {};
-          Object.values(soreness).forEach((v) => {
-            if (v === 'Tight') score -= 2;
-            if (v === 'Sore ⊘') score -= 5;
-          });
-          score -= activeInjuryCount.value * 4;
-          score -= (context.value.externalLifeLoads || []).length * 3;
-          return Math.max(45, Math.min(100, score));
+          if (window.BasementDB && typeof window.BasementDB.computeReadinessScore === 'function') {
+            return window.BasementDB.computeReadinessScore(context.value, logs.value, cardioLogs.value, null, todayIso.value);
+          }
+          return 95;
         });
 
         const favCount = computed(() => (context.value.preferences?.favorites || context.value.exercisePreferences?.favorites || []).length);
@@ -1446,7 +1445,7 @@
               const minM = Number(context.value.targetDurationMin) || 25;
               const maxM = Number(context.value.targetDurationMax) || 40;
               const secTitle = context.value.secondaryGoal?.title || 'None';
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -1647,7 +1646,7 @@
           try {
             const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
             if (apiKey) {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

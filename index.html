@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Basement Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
   <script>
     window.BASEMENT_SUPABASE_CONFIG = {
       url: window.BASEMENT_SUPABASE_URL || 'https://flroxptovfxuzwpoyisf.supabase.co',
@@ -57,7 +57,7 @@
       <p class="text-sm font-medium text-slate-300">Checking session...</p>
     </div>
 
-    <!-- Mandatory Login Gate (Blocks Hub & Modules Until Signed In) -->
+    <!-- Mandatory Login Gate -->
     <section
       v-else-if="!isAuthenticated"
       aria-label="Sign in to Basement Lab"
@@ -133,7 +133,7 @@
           <button
             type="button"
             @click="openApiKeyModal"
-            title="Configure Gemini AI Key"
+            title="Configure & Test Gemini AI Key"
             class="text-xs px-2 py-1 rounded-lg border font-medium transition flex items-center gap-1"
             :class="hasGeminiKey ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25' : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'"
           >
@@ -181,7 +181,7 @@
         </div>
       </nav>
 
-      <!-- Gemini API Key Settings Modal -->
+      <!-- Gemini API Key Settings & Live Ping Diagnostic Modal -->
       <div
         v-if="showApiKeyModal"
         @click.self="showApiKeyModal = false"
@@ -196,7 +196,7 @@
             <button type="button" @click="showApiKeyModal = false" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Stored locally in your browser (<code class="text-indigo-300">localStorage</code>) and never uploaded to public repos. Enables live AI circuit generation, voice TTS, and 2-stage exercise photo generation. Without a key, Basement Lab falls back automatically to deterministic coaching rules.
+            Stored locally in your browser (<code class="text-indigo-300">localStorage</code>) and never uploaded to public repos. Automatically uses <code class="text-emerald-300">gemini-3-flash-preview</code> with fallback to <code class="text-emerald-300">gemini-2.5-flash</code>.
           </p>
           <div class="space-y-1.5">
             <label class="block text-[10px] font-bold uppercase text-slate-400">API Key</label>
@@ -207,15 +207,34 @@
               class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-indigo-400"
             />
           </div>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <button
-              v-if="hasGeminiKey"
-              type="button"
-              @click="clearGeminiKey"
-              class="px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold"
-            >
-              Clear Key
-            </button>
+
+          <div
+            v-if="keyTestStatus"
+            class="p-2.5 rounded-xl border text-xs font-mono"
+            :class="keyTestOk ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-300' : 'bg-rose-950/50 border-rose-500/50 text-rose-300'"
+          >
+            {{ keyTestStatus }}
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+            <div class="flex gap-1.5">
+              <button
+                type="button"
+                @click="testGeminiKey"
+                :disabled="keyTesting || !geminiKeyDraft.trim()"
+                class="px-3 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 text-xs font-bold disabled:opacity-40"
+              >
+                {{ keyTesting ? 'Testing...' : '⚡ Test Key' }}
+              </button>
+              <button
+                v-if="hasGeminiKey"
+                type="button"
+                @click="clearGeminiKey"
+                class="px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold"
+              >
+                Clear
+              </button>
+            </div>
             <div class="flex gap-2 ml-auto">
               <button
                 type="button"
@@ -255,6 +274,9 @@
         const showApiKeyModal = ref(false);
         const geminiKeyDraft = ref('');
         const hasGeminiKey = ref(false);
+        const keyTesting = ref(false);
+        const keyTestStatus = ref('');
+        const keyTestOk = ref(false);
 
         const tabs = [
           { id: 'hub', icon: '🏋️', label: '1. Hub', src: './basement-hub-circuit.html' },
@@ -279,6 +301,7 @@
 
         function openApiKeyModal() {
           geminiKeyDraft.value = window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '');
+          keyTestStatus.value = '';
           showApiKeyModal.value = true;
         }
 
@@ -290,6 +313,25 @@
           }
           refreshApiKeyStatus();
           showApiKeyModal.value = false;
+        }
+
+        async function testGeminiKey() {
+          if (keyTesting.value) return;
+          keyTesting.value = true;
+          keyTestStatus.value = '';
+          if (window.BasementAI) {
+            window.BasementAI.setApiKey(geminiKeyDraft.value);
+            refreshApiKeyStatus();
+            const res = await window.BasementAI.pingTest();
+            if (res.ok) {
+              keyTestOk.value = true;
+              keyTestStatus.value = `✓ Connected! Active model: ${res.model}`;
+            } else {
+              keyTestOk.value = false;
+              keyTestStatus.value = `✗ Failed (${res.reason}${res.model ? ' on ' + res.model : ''}). Check API key permissions.`;
+            }
+          }
+          keyTesting.value = false;
         }
 
         function clearGeminiKey() {
@@ -369,8 +411,12 @@
           showApiKeyModal,
           geminiKeyDraft,
           hasGeminiKey,
+          keyTesting,
+          keyTestStatus,
+          keyTestOk,
           openApiKeyModal,
           saveGeminiKey,
+          testGeminiKey,
           clearGeminiKey,
           handleGoogleSignIn,
           handleEmailSignIn,

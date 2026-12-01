@@ -1,12 +1,14 @@
-// Basement Lab · Shared AI, Gemini API Key, Voice Recognition & TTS Helper (basement-ai.js)
+// Basement Lab · Shared AI, Gemini API Key, Model Fallback Chains, Voice & TTS Helper (basement-ai.js)
 (function (global) {
   'use strict';
 
   const GEMINI_KEY_STORAGE = 'basement_gemini_api_key';
   const MODELS = {
     TEXT: 'gemini-3-flash-preview',
+    TEXT_FALLBACK: 'gemini-2.5-flash',
     TTS: 'gemini-2.5-flash-preview-tts',
-    IMAGE: 'gemini-3.1-flash-image'
+    IMAGE: 'gemini-3.1-flash-image',
+    IMAGE_FALLBACK: 'gemini-2.5-flash-image'
   };
 
   const DEFAULT_SILENCE_MS = 3000;
@@ -44,73 +46,86 @@
     return Boolean(getApiKey());
   }
 
-  async function generateText({ prompt, systemPrompt = '', jsonMode = false, timeoutMs = 15000 }) {
+  async function _callGenerateContentWithFallback(modelCandidates, body, timeoutMs) {
     const apiKey = getApiKey();
-    if (!apiKey) return { ok: false, reason: 'missing_api_key', text: '' };
+    if (!apiKey) return { ok: false, reason: 'missing_api_key', status: 0, model: '', data: null };
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const body = {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }]
-      };
-      if (systemPrompt) {
-        body.systemInstruction = { parts: [{ text: systemPrompt }] };
+    let lastFailure = { ok: false, reason: 'network_error', status: 0, model: '', data: null };
+    for (const modelId of modelCandidates) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          return { ok: true, reason: 'ok', status: res.status, model: modelId, data };
+        }
+        lastFailure = { ok: false, reason: `http_${res.status}`, status: res.status, model: modelId, data: null };
+        // Retry next model on 404 (not found) or 400 (unsupported model/feature)
+        if (res.status !== 404 && res.status !== 400) {
+          break;
+        }
+      } catch (err) {
+        clearTimeout(timer);
+        lastFailure = {
+          ok: false,
+          reason: err && err.name === 'AbortError' ? 'timeout' : 'network_error',
+          status: 0,
+          model: modelId,
+          data: null
+        };
       }
-      if (jsonMode) {
-        body.generationConfig = { responseMimeType: 'application/json' };
-      }
-
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.TEXT}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        return { ok: false, reason: `http_${res.status}`, text: '' };
-      }
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-      return { ok: Boolean(text), text };
-    } catch (err) {
-      clearTimeout(timer);
-      return { ok: false, reason: err && err.name === 'AbortError' ? 'timeout' : 'network_error', text: '' };
     }
+    return lastFailure;
+  }
+
+  async function generateText({ prompt, systemPrompt = '', jsonMode = false, timeoutMs = 15000 }) {
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }]
+    };
+    if (systemPrompt) {
+      body.systemInstruction = { parts: [{ text: systemPrompt }] };
+    }
+    if (jsonMode) {
+      body.generationConfig = { responseMimeType: 'application/json' };
+    }
+    const res = await _callGenerateContentWithFallback([MODELS.TEXT, MODELS.TEXT_FALLBACK], body, timeoutMs);
+    if (!res.ok) {
+      return { ok: false, reason: res.reason, status: res.status, model: res.model, text: '' };
+    }
+    const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    return { ok: Boolean(text), reason: text ? 'ok' : 'empty_response', status: res.status, model: res.model, text };
+  }
+
+  async function pingTest() {
+    return generateText({
+      prompt: 'Reply with the single word OK.',
+      timeoutMs: 8000
+    });
   }
 
   async function generateImage({ prompt, timeoutMs = 25000 }) {
-    const apiKey = getApiKey();
-    if (!apiKey) return { ok: false, reason: 'missing_api_key', dataUrl: '' };
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.IMAGE}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseModalities: ['IMAGE'] }
-        })
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        return { ok: false, reason: `http_${res.status}`, dataUrl: '' };
-      }
-      const data = await res.json();
-      const part = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData && p.inlineData.data);
-      if (!part) return { ok: false, reason: 'no_image_part', dataUrl: '' };
-      const mime = part.inlineData.mimeType || 'image/png';
-      return { ok: true, dataUrl: `data:${mime};base64,${part.inlineData.data}` };
-    } catch (err) {
-      clearTimeout(timer);
-      return { ok: false, reason: err && err.name === 'AbortError' ? 'timeout' : 'network_error', dataUrl: '' };
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ['IMAGE'] }
+    };
+    const res = await _callGenerateContentWithFallback([MODELS.IMAGE, MODELS.IMAGE_FALLBACK], body, timeoutMs);
+    if (!res.ok) {
+      return { ok: false, reason: res.reason, status: res.status, model: res.model, dataUrl: '' };
     }
+    const part = res.data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData && p.inlineData.data);
+    if (!part) {
+      return { ok: false, reason: 'no_image_part', status: res.status, model: res.model, dataUrl: '' };
+    }
+    const mime = part.inlineData.mimeType || 'image/png';
+    return { ok: true, reason: 'ok', status: res.status, model: res.model, dataUrl: `data:${mime};base64,${part.inlineData.data}` };
   }
 
   function compressDataUrlToJpeg(rawDataUrl, maxWidth = 640, quality = 0.82) {
@@ -356,6 +371,7 @@
     setApiKey,
     hasApiKey,
     generateText,
+    pingTest,
     generateImage,
     compressDataUrlToJpeg,
     DEFAULT_SILENCE_MS,

@@ -147,6 +147,16 @@
       science: 'Isolates posterior gluteus medius fibers.'
     },
     {
+      name: 'Copenhagen Side-Plank Hip Adduction', slug: 'Side_Bridge', category: 'Calves & Hips', equipment: 'Bodyweight', weight: 0, reps: 10,
+      muscles: 'Inner-Thigh Adductors & Obliques',
+      topCue: 'Side-plank on forearm with top inner knee resting on bench pad.',
+      bottomCue: 'Press down through top knee on bench to lift hips into a straight line.',
+      quickCue: 'Remember to rest your inner knee on the bench pad and drive down through your top knee to lift your hips straight up without twisting.',
+      cue: '1. Prop on bottom forearm facing bench and rest top inner knee on bench pad.\n2. Press top knee down into bench to lift hips into straight line.\n3. Hold 2s at top.',
+      trap: '• The "Twisted Hip" Trap: Letting top shoulder and hip sag forward.',
+      science: 'Balances lateral hip strength with medial adductor stability to protect the groin and medial knee.'
+    },
+    {
       name: 'Wall Tibialis Raise', slug: 'Standing_Toe_Touches', category: 'Calves & Hips', equipment: 'Bodyweight', weight: 0, reps: 20,
       muscles: 'Tibialis Anterior',
       topCue: 'Lean butt and shoulders flat against wall with heels 14–18 inches out in front.',
