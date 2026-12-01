@@ -966,10 +966,333 @@
     return _session;
   }
 
+
+  // =========================================================================
+  // COMPILED ATHLETE PHYSIOLOGICAL & PROGRAMMING MODEL (compileAthleteAnalytics)
+  // =========================================================================
+  function _getExerciseMovers(exName) {
+    const clean = String(exName || '').trim();
+    const low = clean.toLowerCase();
+    if (global.BasementExercises) {
+      const baseList = Array.isArray(global.BasementExercises.BASE_EXERCISES) ? global.BasementExercises.BASE_EXERCISES : [];
+      const found = baseList.find((e) => e && e.name && e.name.toLowerCase() === low);
+      if (found && Array.isArray(found.primaryMovers)) {
+        return {
+          primaryMovers: found.primaryMovers,
+          secondaryMovers: Array.isArray(found.secondaryMovers) ? found.secondaryMovers : [],
+          equipment: found.equipment || 'Dumbbell',
+          defaultWeight: Number(found.weight) || 0,
+          defaultReps: Number(found.reps) || 12
+        };
+      }
+      if (typeof global.BasementExercises.inferMoversFromText === 'function') {
+        const inf = global.BasementExercises.inferMoversFromText(clean);
+        return { primaryMovers: inf.primaryMovers, secondaryMovers: inf.secondaryMovers, equipment: 'Dumbbell', defaultWeight: 25, defaultReps: 12 };
+      }
+    }
+    return { primaryMovers: ['core'], secondaryMovers: [], equipment: 'Dumbbell', defaultWeight: 25, defaultReps: 12 };
+  }
+
+  function _sorenessZoneForMuscle(muscleKey) {
+    if (muscleKey === 'quads') return 'quads';
+    if (muscleKey === 'hamstrings' || muscleKey === 'glutes') return 'posterior';
+    if (muscleKey === 'calves' || muscleKey === 'tibialis') return 'calves';
+    if (muscleKey === 'chest' || muscleKey === 'front_delts') return 'chest';
+    if (muscleKey === 'lats' || muscleKey === 'upper_back') return 'back';
+    if (muscleKey === 'side_delts' || muscleKey === 'rear_delts') return 'shoulders_arms';
+    return null;
+  }
+
+  function _getSorenessLevelForKey(sorenessMap, zoneKey) {
+    if (!sorenessMap || !zoneKey) return 0;
+    const labelMap = {
+      quads: 'Quads',
+      posterior: 'Hamstrings & Glutes',
+      calves: 'Calves & Shins',
+      chest: 'Chest & Front Delts',
+      back: 'Lats & Upper Back',
+      shoulders_arms: 'Side Delts & Arms'
+    };
+    const raw = sorenessMap[zoneKey] !== undefined ? sorenessMap[zoneKey] : sorenessMap[labelMap[zoneKey]];
+    if (raw === 2 || raw === 'Sore ⊘') return 2;
+    if (raw === 1 || raw === 'Tight') return 1;
+    return 0;
+  }
+
+  function compileAthleteAnalytics(ctxObj, strengthLogsArr, cardioLogsArr, saunaLogsArr, todayIsoOverride) {
+    const todayIso = todayIsoOverride || _localTodayIso(0);
+    const cut7Iso = _localTodayIso(-7);
+    const cut14Iso = _localTodayIso(-14);
+    const cut42Iso = _localTodayIso(-42);
+
+    const ctx = ctxObj || readJson(STORAGE_KEYS.COACH_CONTEXT, DEFAULT_COACH_CONTEXT);
+    const wLogs = Array.isArray(strengthLogsArr) ? strengthLogsArr : readJson(STORAGE_KEYS.LOGS, []);
+    const cLogs = Array.isArray(cardioLogsArr) ? cardioLogsArr : readJson(STORAGE_KEYS.CARDIO_LOGS, []);
+    const sLogs = Array.isArray(saunaLogsArr) ? saunaLogsArr : readJson(STORAGE_KEYS.SAUNA_LOGS, []);
+
+    const logs7d = wLogs.filter((l) => (l.date || '') >= cut7Iso);
+    const logs14d = wLogs.filter((l) => (l.date || '') >= cut14Iso);
+    const logs42d = wLogs.filter((l) => (l.date || '') >= cut42Iso);
+    const cardio7d = cLogs.filter((c) => (c.date || '') >= cut7Iso);
+    const cardio42d = cLogs.filter((c) => (c.date || '') >= cut42Iso);
+
+    // 1. Fractional Per-Muscle Weekly Volume Ledger (calibrated to home-gym 25-40m circuits)
+    const ALL_MUSCLES = ['quads', 'hamstrings', 'glutes', 'lats', 'upper_back', 'chest', 'front_delts', 'side_delts', 'rear_delts', 'calves', 'tibialis', 'adductors', 'abductors', 'core'];
+    const completedByMuscle = {};
+    ALL_MUSCLES.forEach((m) => { completedByMuscle[m] = 0; });
+
+    logs7d.forEach((l) => {
+      const movers = _getExerciseMovers(l.exercise);
+      movers.primaryMovers.forEach((m) => {
+        if (completedByMuscle[m] !== undefined) completedByMuscle[m] += 1.0;
+      });
+      movers.secondaryMovers.forEach((m) => {
+        if (completedByMuscle[m] !== undefined) completedByMuscle[m] += 0.5;
+      });
+    });
+
+    const goalTitle = `${ctx.primaryGoal?.title || ''} ${ctx.secondaryGoal?.title || ''}`.toLowerCase();
+    const daysPerWk = Number(ctx.modalityPreferences?.targetDaysPerWeek) || 5;
+    const scaleFactor = Math.max(0.6, Math.min(1.3, daysPerWk / 5));
+    const targetsByMuscle = {
+      quads: Math.round(9 * scaleFactor),
+      hamstrings: Math.round(8 * scaleFactor),
+      glutes: Math.round(9 * scaleFactor),
+      lats: Math.round(9 * scaleFactor),
+      upper_back: Math.round(9 * scaleFactor),
+      chest: Math.round(8 * scaleFactor),
+      front_delts: Math.round(6 * scaleFactor),
+      side_delts: Math.round(8 * scaleFactor),
+      rear_delts: Math.round(8 * scaleFactor),
+      calves: Math.round(6 * scaleFactor),
+      tibialis: Math.round(4 * scaleFactor),
+      adductors: Math.round(4 * scaleFactor),
+      abductors: Math.round(6 * scaleFactor),
+      core: Math.round(8 * scaleFactor)
+    };
+
+    if (/v-taper|back|lat|posture|pull/.test(goalTitle)) {
+      targetsByMuscle.lats += 4;
+      targetsByMuscle.upper_back += 3;
+      targetsByMuscle.side_delts += 3;
+      targetsByMuscle.rear_delts += 3;
+    }
+    if (/calf|shin|ankle|running armor/.test(goalTitle)) {
+      targetsByMuscle.calves += 4;
+      targetsByMuscle.tibialis += 4;
+      targetsByMuscle.abductors += 3;
+    }
+    if (/chest|push|bench/.test(goalTitle)) {
+      targetsByMuscle.chest += 4;
+      targetsByMuscle.front_delts += 2;
+      targetsByMuscle.side_delts += 2;
+    }
+    if (/leg|squat|glute|lower/.test(goalTitle)) {
+      targetsByMuscle.quads += 3;
+      targetsByMuscle.hamstrings += 3;
+      targetsByMuscle.glutes += 3;
+    }
+
+    const sorenessMap = ctx.sorenessMap || {};
+    const muscleLedger = {};
+    const laggingMuscles = [];
+    const soreAvoidMuscles = [];
+
+    ALL_MUSCLES.forEach((m) => {
+      const done = Number(completedByMuscle[m].toFixed(1));
+      const baseTarget = Math.max(3, targetsByMuscle[m] || 6);
+      const sZone = _sorenessZoneForMuscle(m);
+      const sLvl = _getSorenessLevelForKey(sorenessMap, sZone);
+      const effectiveTarget = sLvl === 2 ? 0 : (sLvl === 1 ? Math.max(2, Math.round(baseTarget * 0.6)) : baseTarget);
+      const remaining = Math.max(0, Number((effectiveTarget - done).toFixed(1)));
+      const pct = effectiveTarget > 0 ? Math.min(100, Math.round((done / effectiveTarget) * 100)) : 100;
+      muscleLedger[m] = {
+        muscle: m,
+        completed: done,
+        target: effectiveTarget,
+        baseTarget,
+        remaining,
+        pct,
+        sorenessLevel: sLvl
+      };
+      if (sLvl === 2) {
+        soreAvoidMuscles.push(m);
+      } else if (remaining > 0) {
+        laggingMuscles.push({ muscle: m, done, target: effectiveTarget, remaining, pct });
+      }
+    });
+    laggingMuscles.sort((a, b) => a.pct - b.pct || b.remaining - a.remaining);
+
+    // 2. Acute:Chronic Workload Ratio (ACWR = 7d / (42d / 6))
+    const acuteTonnage = logs7d.reduce((s, l) => s + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0);
+    const chronicTonnage = logs42d.reduce((s, l) => s + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0);
+    const chronicWeeklyTonnage = chronicTonnage / 6;
+    const strengthAcwr = chronicWeeklyTonnage >= 500
+      ? Number((acuteTonnage / chronicWeeklyTonnage).toFixed(2))
+      : 1.0;
+
+    const acuteRunMiles = cardio7d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase())).reduce((s, c) => s + (Number(c.distance) || 0), 0);
+    const chronicRunMiles = cardio42d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase())).reduce((s, c) => s + (Number(c.distance) || 0), 0);
+    const chronicWeeklyRunMiles = chronicRunMiles / 6;
+    const impactAcwr = chronicWeeklyRunMiles >= 1.5
+      ? Number((acuteRunMiles / chronicWeeklyRunMiles).toFixed(2))
+      : 1.0;
+
+    const peakAcwr = Math.max(strengthAcwr, impactAcwr);
+    let acwrStatus = 'sweet_spot';
+    if (peakAcwr >= 1.5) acwrStatus = 'danger_spike';
+    else if (peakAcwr >= 1.3) acwrStatus = 'elevated_caution';
+    else if (peakAcwr < 0.75 && logs42d.length >= 12) acwrStatus = 'under_stimulated';
+
+    // 3. Per-Exercise Double-Progression, RPE-at-Matched-Load Drift, Rep-Velocity (secPerRep) Decay & Rotation Memory
+    const byExercise = {};
+    wLogs.forEach((l) => {
+      const name = String(l.exercise || '').trim();
+      if (!name) return;
+      if (!byExercise[name]) byExercise[name] = [];
+      byExercise[name].push(l);
+    });
+
+    const exerciseModels = {};
+    let rpeDriftCount = 0;
+    let velocityDecayCount = 0;
+
+    Object.entries(byExercise).forEach(([exName, rawList]) => {
+      const sorted = rawList.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const latest = sorted[sorted.length - 1];
+      const movers = _getExerciseMovers(exName);
+      const lastDate = latest?.date || '';
+      const daysSinceLast = lastDate
+        ? Math.max(0, Math.round((new Date(todayIso) - new Date(lastDate)) / 86400000))
+        : 99;
+      const sessions14d = new Set(sorted.filter((x) => (x.date || '') >= cut14Iso).map((x) => x.date)).size;
+
+      // Double progression rule
+      const lastW = Number(latest?.weight) || movers.defaultWeight || 0;
+      const lastR = Number(latest?.reps) || movers.defaultReps || 10;
+      const lastRpe = Number(latest?.rpe) || 8.0;
+      const targetCeiling = Math.max(12, movers.defaultReps + 2);
+      let nextWeight = lastW;
+      let nextReps = lastR;
+      let progressionCue = '';
+
+      if (movers.equipment === 'Dumbbell' && lastW > 0) {
+        if (lastW >= 50 && lastR >= targetCeiling && lastRpe <= 8.0) {
+          nextWeight = 50;
+          nextReps = lastR;
+          progressionCue = `At 50-lb DB cap (${lastW}lb × ${lastR} @ RPE ${lastRpe}): hold 50 lb, slow lowering to 4s + 2s pause or switch to unilateral variant.`;
+        } else if (lastR >= targetCeiling && lastRpe <= 8.0 && lastW < 50) {
+          nextWeight = Math.min(50, lastW + 2.5);
+          nextReps = Math.max(8, movers.defaultReps - 2);
+          progressionCue = `Double-progression bump: cleared ${lastW}lb × ${lastR} @ RPE ${lastRpe} → step up to ${nextWeight} lb × ${nextReps}.`;
+        } else if (lastRpe >= 9.0) {
+          nextWeight = lastW;
+          nextReps = Math.max(6, lastR - 1);
+          progressionCue = `High fatigue on last set (RPE ${lastRpe}) → hold ${lastW} lb × ${nextReps} with strict form.`;
+        } else {
+          nextWeight = lastW;
+          nextReps = Math.min(targetCeiling, lastR + 1);
+          progressionCue = `Build reps at ${lastW} lb: aim for ${nextReps} reps (up from ${lastR}) before adding load.`;
+        }
+      } else {
+        nextReps = lastRpe <= 7.5 ? lastR + 2 : lastR;
+        progressionCue = `Last logged ${lastR} reps @ RPE ${lastRpe} → target ${nextReps} controlled reps.`;
+      }
+
+      // RPE drift & Rep-Velocity (secPerRep) decay at matched weight
+      const matchedLoadLogs = sorted.filter((x) => Number(x.weight) === lastW);
+      let rpeDriftDelta = 0;
+      let velocitySlowdownPct = 0;
+      if (matchedLoadLogs.length >= 2) {
+        const prevSameLoad = matchedLoadLogs[matchedLoadLogs.length - 2];
+        rpeDriftDelta = Number((lastRpe - (Number(prevSameLoad.rpe) || lastRpe)).toFixed(1));
+        if (rpeDriftDelta >= 0.8) rpeDriftCount += 1;
+
+        const validVels = matchedLoadLogs
+          .filter((x) => Number(x.secPerRep) > 0 && Number(x.secPerRep) <= 12)
+          .map((x) => Number(x.secPerRep));
+        if (validVels.length >= 2) {
+          const baselineVel = validVels.slice(0, -1).reduce((a, b) => a + b, 0) / (validVels.length - 1);
+          const latestVel = validVels[validVels.length - 1];
+          if (baselineVel > 0) {
+            velocitySlowdownPct = Math.round(((latestVel - baselineVel) / baselineVel) * 100);
+            if (velocitySlowdownPct >= 20) velocityDecayCount += 1;
+          }
+        }
+      }
+
+      exerciseModels[exName] = {
+        exercise: exName,
+        lastDate,
+        daysSinceLast,
+        sessions14d,
+        lastWeight: lastW,
+        lastReps: lastR,
+        lastRpe,
+        nextWeight,
+        nextReps,
+        progressionCue,
+        rpeDriftDelta,
+        velocitySlowdownPct
+      };
+    });
+
+    // 4. Composite Fatigue Score (0-100, higher = more fatigued) & Auto-Deload Signal
+    const avgRpe7d = logs7d.length
+      ? Number((logs7d.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / logs7d.length).toFixed(1))
+      : 8.0;
+    const soreZonesCount = Object.values(sorenessMap).filter((v) => v === 1 || v === 2 || v === 'Tight' || v === 'Sore ⊘').length;
+    const sleepHrs = ctx.sleepHours != null ? Number(ctx.sleepHours) : null;
+
+    let fatigueScore = 25;
+    if (avgRpe7d >= 8.9) fatigueScore += 25;
+    else if (avgRpe7d >= 8.4) fatigueScore += 12;
+    if (peakAcwr >= 1.5) fatigueScore += 22;
+    else if (peakAcwr >= 1.3) fatigueScore += 10;
+    fatigueScore += Math.min(20, rpeDriftCount * 8 + velocityDecayCount * 10);
+    fatigueScore += Math.min(15, soreZonesCount * 4);
+    if (sleepHrs !== null && sleepHrs > 0 && sleepHrs < 6.5) fatigueScore += 12;
+    fatigueScore = Math.max(0, Math.min(100, Math.round(fatigueScore)));
+
+    const shouldAutoDeload = fatigueScore >= 68 || (logs7d.length >= 4 && avgRpe7d >= 8.9);
+    const deloadReasons = [];
+    if (avgRpe7d >= 8.9) deloadReasons.push(`7d avg RPE ${avgRpe7d}`);
+    if (peakAcwr >= 1.4) deloadReasons.push(`ACWR spike ${peakAcwr}`);
+    if (rpeDriftCount > 0) deloadReasons.push(`RPE drift on ${rpeDriftCount} lift(s)`);
+    if (velocityDecayCount > 0) deloadReasons.push(`rep-velocity slowdown on ${velocityDecayCount} lift(s)`);
+    if (soreZonesCount >= 3) deloadReasons.push(`${soreZonesCount} sore muscle zones`);
+    if (sleepHrs !== null && sleepHrs > 0 && sleepHrs < 6.5) deloadReasons.push(`low sleep (${sleepHrs}h)`);
+
+    return {
+      todayIso,
+      muscleLedger,
+      laggingMuscles,
+      soreAvoidMuscles,
+      acwr: {
+        strengthAcwr,
+        impactAcwr,
+        peakAcwr,
+        status: acwrStatus,
+        acuteTonnage,
+        chronicWeeklyTonnage: Math.round(chronicWeeklyTonnage)
+      },
+      exerciseModels,
+      fatigue: {
+        score: fatigueScore,
+        avgRpe7d,
+        rpeDriftCount,
+        velocityDecayCount,
+        shouldAutoDeload,
+        deloadReasonSummary: deloadReasons.join(', ')
+      }
+    };
+  }
+
   global.BasementDB = {
     STORAGE_KEYS,
     DEFAULT_COACH_CONTEXT,
     computeReadinessScore,
+    compileAthleteAnalytics,
     getSupabaseClient,
     initAuth,
     getSession,

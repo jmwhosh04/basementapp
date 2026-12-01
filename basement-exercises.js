@@ -1,13 +1,31 @@
-// Basement Lab · Shared Exercise Home-Gym Catalog & Live Photo Auto-Resolver
+// Basement Lab · Shared Exercise Home-Gym Catalog, Muscle Taxonomy & Live Photo Auto-Resolver
 (function (global) {
   'use strict';
 
   const PHOTO_CDN = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
   const FULL_DB_URL = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 
+  const MUSCLE_TAXONOMY_LABELS = {
+    quads: 'Quadriceps',
+    hamstrings: 'Hamstrings',
+    glutes: 'Glutes',
+    lats: 'Lats',
+    upper_back: 'Upper Back & Traps',
+    chest: 'Chest',
+    front_delts: 'Front Delts',
+    side_delts: 'Side Delts',
+    rear_delts: 'Rear Delts & Cuff',
+    calves: 'Calves & Soleus',
+    tibialis: 'Anterior Tibialis',
+    adductors: 'Adductors',
+    abductors: 'Hip Abductors',
+    core: 'Core & Obliques'
+  };
+
   const BASE_EXERCISES = [
     {
       name: 'Goblet Squat', slug: 'Goblet_Squat', category: 'Lower', equipment: 'Dumbbell', weight: 50, reps: 10,
+      primaryMovers: ['quads', 'glutes'], secondaryMovers: ['core', 'adductors'],
       muscles: 'Quadriceps, Glutes & Core',
       topCue: 'Cup vertical dumbbell snug against sternum; feet shoulder-width, toes turned out 15°.',
       bottomCue: 'Sit hips straight down between heels with chest tall and elbows brushing inside knees.',
@@ -18,6 +36,7 @@
     },
     {
       name: 'Dumbbell Sumo Squat', slug: 'Plie_Dumbbell_Squat', category: 'Lower', equipment: 'Dumbbell', weight: 45, reps: 12,
+      primaryMovers: ['adductors', 'glutes', 'quads'], secondaryMovers: ['hamstrings', 'core'],
       muscles: 'Adductors, Glutes & Quads',
       topCue: 'Wide stance with toes flared 45°; hold DB vertically at center.',
       bottomCue: 'Drop hips straight down like an elevator while driving knees wide over pinky toes.',
@@ -28,6 +47,7 @@
     },
     {
       name: 'Dumbbell Bulgarian Split Squat', slug: 'Split_Squat_with_Dumbbells', category: 'Lower', equipment: 'Dumbbell', weight: 25, reps: 10,
+      primaryMovers: ['quads', 'glutes'], secondaryMovers: ['hamstrings', 'abductors', 'core'],
       muscles: 'Unilateral Quads & Glutes',
       topCue: 'Rest laces of rear foot on bench; keep feet hip-width apart like train tracks.',
       bottomCue: 'Lower rear knee toward mat with a slight 10° forward torso lean.',
@@ -38,6 +58,7 @@
     },
     {
       name: 'Dumbbell Romanian Deadlift', slug: 'Stiff-Legged_Dumbbell_Deadlift', category: 'Lower', equipment: 'Dumbbell', weight: 45, reps: 10,
+      primaryMovers: ['hamstrings', 'glutes'], secondaryMovers: ['upper_back', 'core'],
       muscles: 'Hamstrings, Glutes & Erectors',
       topCue: 'Stand hip-width with soft 15° knee bend; hold dumbbells against front of thighs.',
       bottomCue: 'Push hips straight back like shutting a car door until dumbbells reach mid-shin.',
@@ -48,6 +69,7 @@
     },
     {
       name: 'Bodyweight Glute Bridge', slug: 'Butt_Lift_Bridge', category: 'Lower', equipment: 'Bodyweight', weight: 0, reps: 15,
+      primaryMovers: ['glutes'], secondaryMovers: ['hamstrings', 'core'],
       muscles: 'Glutes & Pelvic Stability',
       topCue: 'Lie flat on floor with knees bent and heels 6 inches from glutes.',
       bottomCue: 'Tuck tailbone under and press hips into a straight diagonal line.',
@@ -58,6 +80,7 @@
     },
     {
       name: 'Flat Dumbbell Bench Press', slug: 'Dumbbell_Bench_Press', category: 'Upper Push', equipment: 'Dumbbell', weight: 45, reps: 10,
+      primaryMovers: ['chest'], secondaryMovers: ['front_delts'],
       muscles: 'Pectoralis Major, Anterior Delts & Triceps',
       topCue: 'Lie flat on bench with shoulder blades pinched into pad; dumbbells stacked over shoulders.',
       bottomCue: 'Lower dumbbells to chest level with a 45° arrow elbow tuck.',
@@ -68,6 +91,7 @@
     },
     {
       name: 'Incline Dumbbell Bench Press', slug: 'Incline_Dumbbell_Press', category: 'Upper Push', equipment: 'Dumbbell', weight: 40, reps: 10,
+      primaryMovers: ['chest', 'front_delts'], secondaryMovers: ['side_delts'],
       muscles: 'Clavicular Upper Chest & Front Delts',
       topCue: 'Set bench to shallow 30° incline; plant feet flat and pin upper back against pad.',
       bottomCue: 'Lower dumbbells to upper chest with 45° elbow tuck.',
@@ -78,6 +102,7 @@
     },
     {
       name: 'Single-Arm Dumbbell Row', slug: 'One-Arm_Dumbbell_Row', category: 'Upper Pull', equipment: 'Dumbbell', weight: 50, reps: 10,
+      primaryMovers: ['lats', 'upper_back'], secondaryMovers: ['rear_delts', 'core'],
       muscles: 'Lats, Rhomboids & Mid-Back',
       topCue: 'Brace non-working hand on bench with a flat table-top back.',
       bottomCue: 'Sweep elbow back in an arc toward your rear hip pocket; pause 1s.',
@@ -88,6 +113,7 @@
     },
     {
       name: 'Chest-Supported Incline Row', slug: 'Dumbbell_Incline_Row', category: 'Upper Pull', equipment: 'Dumbbell', weight: 35, reps: 12,
+      primaryMovers: ['upper_back', 'lats'], secondaryMovers: ['rear_delts'],
       muscles: 'Upper Back, Rhomboids & Rear Delts',
       topCue: 'Lie chest-down on a 30° incline bench with arms hanging straight down.',
       bottomCue: 'Drive elbows past ribs and squeeze shoulder blades together for 1s.',
@@ -98,6 +124,7 @@
     },
     {
       name: 'Dumbbell Pullover', slug: 'Bent-Arm_Dumbbell_Pullover', category: 'Upper Pull', equipment: 'Dumbbell', weight: 40, reps: 12,
+      primaryMovers: ['lats'], secondaryMovers: ['chest', 'core'],
       muscles: 'Lats, Serratus & Ribcage Expansion',
       topCue: 'Lie flat on bench holding one dumbbell diamond-style over chest.',
       bottomCue: 'Exhale to keep lower ribs down while arcing dumbbell overhead.',
@@ -108,6 +135,7 @@
     },
     {
       name: 'Dumbbell Lateral Raise', slug: 'Side_Lateral_Raise', category: 'Shoulders', equipment: 'Dumbbell', weight: 15, reps: 15,
+      primaryMovers: ['side_delts'], secondaryMovers: ['front_delts', 'upper_back'],
       muscles: 'Medial Deltoids',
       topCue: 'Stand tall with dumbbells slightly in front of thighs angled 30° forward.',
       bottomCue: 'Push hands outward toward side walls to shoulder height.',
@@ -118,6 +146,7 @@
     },
     {
       name: 'Seated Calf Raise', slug: 'Dumbbell_Seated_One-Leg_Calf_Raise', category: 'Calves & Hips', equipment: 'Dumbbell', weight: 45, reps: 15,
+      primaryMovers: ['calves'], secondaryMovers: ['tibialis'],
       muscles: 'Soleus & Achilles Tendon',
       topCue: 'Sit tall on bench with knees bent 90°, balls of feet on block, DBs on knees.',
       bottomCue: 'Lower heels into a 2-second dead-stop stretch, then drive high onto big toes.',
@@ -128,6 +157,7 @@
     },
     {
       name: 'Banded Clamshell', slug: 'Side_Leg_Raises', category: 'Calves & Hips', equipment: 'Band', weight: 0, reps: 15,
+      primaryMovers: ['abductors'], secondaryMovers: ['glutes'],
       muscles: 'Glute Medius & Knee/Shin Alignment',
       topCue: 'Lie on side with loop band above knees and hips stacked vertically.',
       bottomCue: 'Keep heels glued together and open top knee upward without rolling pelvis back.',
@@ -138,6 +168,7 @@
     },
     {
       name: 'Side-Lying Hip Abduction', slug: 'Side_Leg_Raises', category: 'Calves & Hips', equipment: 'Bodyweight', weight: 0, reps: 15,
+      primaryMovers: ['abductors'], secondaryMovers: ['glutes', 'core'],
       muscles: 'Glute Medius',
       topCue: 'Lie on side with top leg straight, angled 5–10° behind body line.',
       bottomCue: 'Lift top heel 35° toward ceiling without rolling pelvis backward.',
@@ -148,6 +179,7 @@
     },
     {
       name: 'Copenhagen Side-Plank Hip Adduction', slug: 'Side_Bridge', category: 'Calves & Hips', equipment: 'Bodyweight', weight: 0, reps: 10,
+      primaryMovers: ['adductors'], secondaryMovers: ['core'],
       muscles: 'Inner-Thigh Adductors & Obliques',
       topCue: 'Side-plank on forearm with top inner knee resting on bench pad.',
       bottomCue: 'Press down through top knee on bench to lift hips into a straight line.',
@@ -158,6 +190,7 @@
     },
     {
       name: 'Wall Tibialis Raise', slug: 'Standing_Toe_Touches', category: 'Calves & Hips', equipment: 'Bodyweight', weight: 0, reps: 20,
+      primaryMovers: ['tibialis'], secondaryMovers: ['calves'],
       muscles: 'Tibialis Anterior',
       topCue: 'Lean butt and shoulders flat against wall with heels 14–18 inches out in front.',
       bottomCue: 'Pull toes as high up toward shins as possible for a 2s hold.',
@@ -168,6 +201,7 @@
     },
     {
       name: 'Side Plank', slug: 'Side_Bridge', category: 'Core', equipment: 'Bodyweight', weight: 0, reps: 30,
+      primaryMovers: ['core'], secondaryMovers: ['abductors', 'glutes'],
       muscles: 'Obliques & Glute Medius',
       topCue: 'Prop on bottom forearm with elbow directly under shoulder.',
       bottomCue: 'Lift hips high into a straight diagonal plank.',
@@ -178,6 +212,7 @@
     },
     {
       name: 'Dumbbell External Rotation', slug: 'External_Rotation', category: 'Shoulders', equipment: 'Dumbbell', weight: 10, reps: 15,
+      primaryMovers: ['rear_delts'], secondaryMovers: ['upper_back'],
       muscles: 'Infraspinatus & Rotator Cuff',
       topCue: 'Lie on side with top elbow bent 90° and pinned tightly against ribs.',
       bottomCue: 'Rotate forearm upward in an arc toward ceiling.',
@@ -188,6 +223,7 @@
     },
     {
       name: 'Suitcase Carry (Single-Arm)', slug: 'Farmers_Walk', category: 'Core', equipment: 'Dumbbell', weight: 45, reps: 30,
+      primaryMovers: ['core'], secondaryMovers: ['upper_back', 'abductors'],
       muscles: 'Quadratus Lumborum, Obliques & Grip',
       topCue: 'Hold a single dumbbell in one hand like a heavy suitcase.',
       bottomCue: 'Walk 12 slow steps per side as if balancing a glass of water on your head.',
@@ -198,6 +234,7 @@
     },
     {
       name: 'Dead Bug', slug: 'Dead_Bug', category: 'Core', equipment: 'Bodyweight', weight: 0, reps: 12,
+      primaryMovers: ['core'], secondaryMovers: [],
       muscles: 'Deep Transverse Abdominis & Lumbar Brace',
       topCue: 'Lie on back with knees at 90° tabletop and lower back crushed flat into mat.',
       bottomCue: 'Extend opposite arm and heel toward floor while keeping lower back glued flat.',
@@ -208,6 +245,7 @@
     },
     {
       name: 'Half-Kneeling Hip Flexor Stretch', slug: 'Kneeling_Hip_Flexor', category: 'Mobility', equipment: 'Bodyweight', weight: 0, reps: 30,
+      primaryMovers: [], secondaryMovers: ['glutes'],
       muscles: 'Psoas & Rectus Femoris',
       topCue: 'Kneel on one knee on pad with front foot planted at 90°.',
       bottomCue: 'Tuck tailbone under and glide hips forward 2 inches.',
@@ -218,6 +256,7 @@
     },
     {
       name: 'Cat-Cow Thoracic Flow', slug: 'Cat_Stretch', category: 'Mobility', equipment: 'Bodyweight', weight: 0, reps: 10,
+      primaryMovers: [], secondaryMovers: ['core', 'upper_back'],
       muscles: 'Thoracic & Lumbar Mobility',
       topCue: 'Set up in all-fours tabletop with hands under shoulders.',
       bottomCue: 'Alternate rounding mid-back toward ceiling and gliding breastbone forward.',
@@ -273,6 +312,24 @@
     return bestScore >= 3 ? best : null;
   }
 
+  function inferMoversFromText(name, category = '') {
+    const low = `${name} ${category}`.toLowerCase();
+    if (/squat|lunge|step-up|wall sit/.test(low)) return { primaryMovers: ['quads', 'glutes'], secondaryMovers: ['hamstrings', 'core'] };
+    if (/rdl|deadlift|hinge|good morning/.test(low)) return { primaryMovers: ['hamstrings', 'glutes'], secondaryMovers: ['upper_back', 'core'] };
+    if (/bridge|thrust|donkey/.test(low)) return { primaryMovers: ['glutes'], secondaryMovers: ['hamstrings', 'core'] };
+    if (/bench|floor press|push-up|fly|chest/.test(low)) return { primaryMovers: ['chest'], secondaryMovers: ['front_delts'] };
+    if (/pullover|pulldown|lat/.test(low)) return { primaryMovers: ['lats'], secondaryMovers: ['upper_back', 'core'] };
+    if (/row|shrug|pull-apart/.test(low)) return { primaryMovers: ['upper_back', 'lats'], secondaryMovers: ['rear_delts'] };
+    if (/lateral raise|scaption/.test(low)) return { primaryMovers: ['side_delts'], secondaryMovers: ['front_delts'] };
+    if (/rear delt|face pull|external rotation/.test(low)) return { primaryMovers: ['rear_delts'], secondaryMovers: ['upper_back'] };
+    if (/overhead|shoulder press|arnold|front raise/.test(low)) return { primaryMovers: ['front_delts', 'side_delts'], secondaryMovers: ['core'] };
+    if (/calf/.test(low)) return { primaryMovers: ['calves'], secondaryMovers: ['tibialis'] };
+    if (/tibialis|toe raise/.test(low)) return { primaryMovers: ['tibialis'], secondaryMovers: ['calves'] };
+    if (/clam|abduction|lateral walk|monster/.test(low)) return { primaryMovers: ['abductors'], secondaryMovers: ['glutes'] };
+    if (/copenhagen|adduction|sumo/.test(low)) return { primaryMovers: ['adductors'], secondaryMovers: ['glutes', 'core'] };
+    return { primaryMovers: ['core'], secondaryMovers: [] };
+  }
+
   function mergeIntoLiftDb(existingMap) {
     const out = { ...(existingMap || {}) };
     for (const ex of BASE_EXERCISES) {
@@ -303,6 +360,7 @@
     const slug = match?.id || 'Goblet_Squat';
     const eqRaw = (match?.equipment || preferredEquipment || 'Dumbbell').toLowerCase();
     const eq = eqRaw.includes('band') ? 'Band' : eqRaw.includes('body') ? 'Bodyweight' : 'Dumbbell';
+    const inferred = inferMoversFromText(clean, match?.category || '');
     return {
       name: clean,
       slug,
@@ -310,6 +368,8 @@
       equipment: eq,
       weight: eq === 'Dumbbell' ? 25 : 0,
       reps: 12,
+      primaryMovers: inferred.primaryMovers,
+      secondaryMovers: inferred.secondaryMovers,
       muscles: 'Full-Body Stabilizers',
       topCue: `Setup for ${clean}.`,
       bottomCue: `Peak contraction on ${clean}.`,
@@ -323,7 +383,9 @@
 
   global.BasementExercises = {
     PHOTO_CDN,
+    MUSCLE_TAXONOMY_LABELS,
     BASE_EXERCISES,
+    inferMoversFromText,
     fetchFullDb,
     mergeIntoLiftDb,
     mergeIntoCatalogArray,

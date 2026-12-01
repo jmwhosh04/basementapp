@@ -2234,6 +2234,20 @@
           };
         });
 
+        const compiledAthleteModel = computed(() => {
+          if (window.BasementDB && typeof window.BasementDB.compileAthleteAnalytics === 'function') {
+            return window.BasementDB.compileAthleteAnalytics(coachCtx.value, workoutLogs.value, cardioLogs.value, saunaLogs.value, todayIso.value);
+          }
+          return {
+            muscleLedger: {},
+            laggingMuscles: [],
+            soreAvoidMuscles: [],
+            acwr: { strengthAcwr: 1.0, impactAcwr: 1.0, peakAcwr: 1.0, status: 'sweet_spot', acuteTonnage: 0, chronicWeeklyTonnage: 0 },
+            exerciseModels: {},
+            fatigue: { score: 25, avgRpe7d: 8.0, rpeDriftCount: 0, velocityDecayCount: 0, shouldAutoDeload: false, deloadReasonSummary: '' }
+          };
+        });
+
         // =====================================================================
         // PRE-WORKOUT CHECK-IN GATE & POST-WORKOUT DEBRIEF ENGINE
         // =====================================================================
@@ -2315,6 +2329,25 @@
               severity: 'moderate',
               headline: `⚠️ Early Warning Signal Detected ("${matchedEarlyWarn.join(', ')}")`,
               detail: `Similar check-in cues preceded a past setback—today's circuit has been adjusted to protect joint load.`
+            };
+          }
+
+          const model = compiledAthleteModel.value;
+          if (model && model.acwr && model.acwr.peakAcwr >= 1.5) {
+            return {
+              shouldWarn: true,
+              severity: 'high',
+              headline: `⚠️ Workload Spike Guard (ACWR ${model.acwr.peakAcwr}x — Above 1.5x Sweet Spot)`,
+              detail: `Your 7-day load jumped well above your 6-week baseline (Strength ${model.acwr.strengthAcwr}x, Impact ${model.acwr.impactAcwr}x). Keep effort capped at RPE 7.5 today to prevent overuse strain.`
+            };
+          }
+
+          if (model && model.fatigue && (model.fatigue.velocityDecayCount >= 2 || model.fatigue.rpeDriftCount >= 2)) {
+            return {
+              shouldWarn: true,
+              severity: 'moderate',
+              headline: `⚠️ Neuromuscular Fatigue Detected (Rep Speed Slowing / RPE Drift)`,
+              detail: `Rep speed or effort at matched weights has drifted across ${Math.max(model.fatigue.velocityDecayCount, model.fatigue.rpeDriftCount)} lifts—prioritizing fresh muscle groups and controlled tempo today.`
             };
           }
 
@@ -3239,7 +3272,13 @@
             restSeconds = 60;
           }
 
-          if (meta.equipment === 'Dumbbell' && baseWeight > 0 && recentSets.length >= 1) {
+          const exModel = compiledAthleteModel.value?.exerciseModels?.[liftName];
+          if (exModel) {
+            suggestedWeight = meta.equipment === 'Dumbbell'
+              ? Math.min(maxCapForLift, Number(exModel.nextWeight) || baseWeight)
+              : 0;
+            suggestedReps = Number(exModel.nextReps) || baseReps;
+          } else if (meta.equipment === 'Dumbbell' && baseWeight > 0 && recentSets.length >= 1) {
             const latestSet = recentSets[recentSets.length - 1];
             const lastWeight = Math.min(maxCapForLift, Number(latestSet.weight) || baseWeight);
             suggestedWeight = lastWeight;
@@ -3412,11 +3451,49 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
           const activeInjuries = (coachCtx.value.activeTemporaryInjuries || []).filter(i => i && (!i.expiresAt || i.expiresAt >= todayIso.value));
           const hasLowerBackInj = activeInjuries.some(i => i.region === 'lower_back');
 
+          const model = compiledAthleteModel.value || {};
+          const ledger = model.muscleLedger || {};
+          const soreAvoid = new Set(model.soreAvoidMuscles || []);
+          const exModels = model.exerciseModels || {};
+
+          const scoreExerciseForToday = (candName) => {
+            const meta = getLiftMeta(candName);
+            const pMovers = Array.isArray(meta.primaryMovers) ? meta.primaryMovers : [];
+            const sMovers = Array.isArray(meta.secondaryMovers) ? meta.secondaryMovers : [];
+            const exHist = exModels[candName];
+
+            // Base score + lagging muscle volume deficit priority
+            let score = 50;
+            pMovers.forEach((m) => {
+              if (soreAvoid.has(m)) score -= 80;
+              else if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 4.5;
+            });
+            sMovers.forEach((m) => {
+              if (soreAvoid.has(m)) score -= 35;
+              else if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 2.0;
+            });
+
+            // Exercise memory & rotation (avoid repeating exact same lift back-to-back)
+            if (exHist) {
+              if (exHist.daysSinceLast <= 1) score -= 45;
+              else if (exHist.daysSinceLast <= 3) score -= 18;
+              else if (exHist.daysSinceLast >= 6) score += 10;
+              if (exHist.sessions14d >= 3) score -= 15;
+            } else {
+              score += 8; // Fresh movement variation bonus
+            }
+
+            if (favSet.has(candName)) score += 14;
+            return score;
+          };
+
           const pickBestFromPool = (pool, fallbackName, reasonText, isGoalFocus = false, goalBadge = '') => {
             const filtered = pool.filter(c => !bannedSet.has(c));
-            const sorted = filtered.sort((a, b) => (favSet.has(b) ? 1 : 0) - (favSet.has(a) ? 1 : 0));
+            const sorted = filtered.sort((a, b) => scoreExerciseForToday(b) - scoreExerciseForToday(a));
             const chosen = sorted[0] || fallbackName;
-            return makeStationObj(chosen, reasonText, isGoalFocus, goalBadge);
+            const exHist = exModels[chosen];
+            const dynamicReason = exHist?.progressionCue ? `${reasonText} (${exHist.progressionCue})` : reasonText;
+            return makeStationObj(chosen, dynamicReason, isGoalFocus, goalBadge);
           };
 
           const catalogEntries = allCatalogLiftNames.value.map(name => ({ name, meta: getLiftMeta(name) }));
@@ -3792,6 +3869,10 @@ STRICT CONSTRAINTS:
 - Adaptive Tissue Tolerance Baselines: ${JSON.stringify(coachCtx.value.tissueToleranceBaselines || {})}.
 - Today's Soreness Map: ${JSON.stringify(coachCtx.value.sorenessMap || {})}.
 - Today's Check-In Note: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}".
+- Compiled Fractional Muscle Volume Ledger (Lagging Targets First): ${JSON.stringify(compiledAthleteModel.value.laggingMuscles.slice(0, 8))}.
+- Sore Muscles to Unload / Reallocate Volume Away From: ${JSON.stringify(compiledAthleteModel.value.soreAvoidMuscles)}.
+- Workload & Fatigue Telemetry: Strength ACWR=${compiledAthleteModel.value.acwr.strengthAcwr}x, Impact ACWR=${compiledAthleteModel.value.acwr.impactAcwr}x (${compiledAthleteModel.value.acwr.status}), Composite Fatigue=${compiledAthleteModel.value.fatigue.score}/100, RPE Drift Lifts=${compiledAthleteModel.value.fatigue.rpeDriftCount}, Rep-Velocity Slowdown Lifts=${compiledAthleteModel.value.fatigue.velocityDecayCount}.
+- Per-Lift Double-Progression Next Targets & Recency: ${JSON.stringify(Object.values(compiledAthleteModel.value.exerciseModels).slice(0, 18))}.
 - Past 7 Days Strength Logs: ${JSON.stringify(recent7dLogs)}.
 - Recent Cardio Logs: ${JSON.stringify(recentCardio)}.
 
