@@ -2333,7 +2333,15 @@
           }
 
           const model = compiledAthleteModel.value;
-          if (model && model.acwr && model.acwr.peakAcwr >= 1.5) {
+          if (model && model.fatigue && model.fatigue.shouldAutoDeload) {
+            return {
+              shouldWarn: true,
+              severity: 'high',
+              headline: `🛑 Auto-Deload Active (Fatigue ${model.fatigue.score}/100 — 2 Rounds & RPE 7.0 Cap)`,
+              detail: `${model.fatigue.deloadReasonSummary ? `Triggered by ${model.fatigue.deloadReasonSummary}. ` : ''}Session volume is lightened to 2 rounds and effort capped at RPE 7.0 to restore readiness.`
+            };
+          }
+          if (model && model.acwr && model.acwr.status !== 'insufficient_history' && model.acwr.peakAcwr >= 1.5) {
             return {
               shouldWarn: true,
               severity: 'high',
@@ -3002,7 +3010,7 @@
             };
           }
 
-          if (phase.id === 'deload' || phase === 'Deload') {
+          if (phase.id === 'deload' || phase === 'Deload' || compiledAthleteModel.value?.fatigue?.shouldAutoDeload) {
             return {
               baseRpe: '7.0',
               headlineRpe: 'RPE 7.0',
@@ -4133,7 +4141,7 @@ Return ONLY valid JSON:
 
         const currentPrimerObj = computed(() => activeWarmupDrillsList.value[currentPrimerIndex.value] || activeWarmupDrillsList.value[0]);
         const currentStation = computed(() => activeCircuitStations.value[currentStationIndex.value] || activeCircuitStations.value[0]);
-        const totalRoundsCount = computed(() => Math.max(1, Number(coachCtx.value.mesocyclePhase?.rounds) || 3));
+        const totalRoundsCount = computed(() => compiledAthleteModel.value?.fatigue?.shouldAutoDeload ? 2 : Math.max(1, Number(coachCtx.value.mesocyclePhase?.rounds) || 3));
         const stationsPerRoundCount = computed(() => Math.max(1, activeCircuitStations.value.length || 6));
         const totalCircuitSetsCount = computed(() => totalRoundsCount.value * stationsPerRoundCount.value);
         const currentOverallSetNumber = computed(() => {

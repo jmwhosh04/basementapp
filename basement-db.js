@@ -1123,28 +1123,45 @@
     });
     laggingMuscles.sort((a, b) => a.pct - b.pct || b.remaining - a.remaining);
 
-    // 2. Acute:Chronic Workload Ratio (ACWR = 7d / (42d / 6))
+    // 2. Acute:Chronic Workload Ratio (ACWR = 7d / (42d / 6)) with insufficient_history guard
     const acuteTonnage = logs7d.reduce((s, l) => s + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0);
     const chronicTonnage = logs42d.reduce((s, l) => s + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0);
     const chronicWeeklyTonnage = chronicTonnage / 6;
-    const strengthAcwr = chronicWeeklyTonnage >= 500
+    const strengthDatesSorted = [...new Set(logs42d.map((l) => l.date).filter(Boolean))].sort();
+    const strengthSpanDays = strengthDatesSorted.length >= 2
+      ? Math.round((new Date(strengthDatesSorted[strengthDatesSorted.length - 1]) - new Date(strengthDatesSorted[0])) / 86400000)
+      : 0;
+    const hasStrengthHistory = strengthSpanDays >= 10 && chronicWeeklyTonnage >= 500;
+    const strengthAcwr = hasStrengthHistory
       ? Number((acuteTonnage / chronicWeeklyTonnage).toFixed(2))
-      : 1.0;
+      : null;
 
+    const runCardio42d = cardio42d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase()));
     const acuteRunMiles = cardio7d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase())).reduce((s, c) => s + (Number(c.distance) || 0), 0);
-    const chronicRunMiles = cardio42d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase())).reduce((s, c) => s + (Number(c.distance) || 0), 0);
+    const chronicRunMiles = runCardio42d.reduce((s, c) => s + (Number(c.distance) || 0), 0);
     const chronicWeeklyRunMiles = chronicRunMiles / 6;
-    const impactAcwr = chronicWeeklyRunMiles >= 1.5
+    const runDatesSorted = [...new Set(runCardio42d.map((c) => c.date).filter(Boolean))].sort();
+    const runSpanDays = runDatesSorted.length >= 2
+      ? Math.round((new Date(runDatesSorted[runDatesSorted.length - 1]) - new Date(runDatesSorted[0])) / 86400000)
+      : 0;
+    const hasImpactHistory = runSpanDays >= 10 && chronicWeeklyRunMiles >= 1.5;
+    const impactAcwr = hasImpactHistory
       ? Number((acuteRunMiles / chronicWeeklyRunMiles).toFixed(2))
+      : null;
+
+    const hasAnyAcwrHistory = hasStrengthHistory || hasImpactHistory;
+    const peakAcwr = hasAnyAcwrHistory
+      ? Math.max(strengthAcwr || 0, impactAcwr || 0)
       : 1.0;
+    let acwrStatus = 'insufficient_history';
+    if (hasAnyAcwrHistory) {
+      if (peakAcwr >= 1.5) acwrStatus = 'danger_spike';
+      else if (peakAcwr >= 1.3) acwrStatus = 'elevated_caution';
+      else if (peakAcwr < 0.75 && logs42d.length >= 12) acwrStatus = 'under_stimulated';
+      else acwrStatus = 'sweet_spot';
+    }
 
-    const peakAcwr = Math.max(strengthAcwr, impactAcwr);
-    let acwrStatus = 'sweet_spot';
-    if (peakAcwr >= 1.5) acwrStatus = 'danger_spike';
-    else if (peakAcwr >= 1.3) acwrStatus = 'elevated_caution';
-    else if (peakAcwr < 0.75 && logs42d.length >= 12) acwrStatus = 'under_stimulated';
-
-    // 3. Per-Exercise Double-Progression, RPE-at-Matched-Load Drift, Rep-Velocity (secPerRep) Decay & Rotation Memory
+    // 3. Per-Exercise Double-Progression, RPE-at-Matched-Load Drift (+/-2.5 lb band & 3-session smoothing), Rep-Velocity Decay & Rotation Memory
     const byExercise = {};
     wLogs.forEach((l) => {
       const name = String(l.exercise || '').trim();
@@ -1199,20 +1216,23 @@
         progressionCue = `Last logged ${lastR} reps @ RPE ${lastRpe} → target ${nextReps} controlled reps.`;
       }
 
-      // RPE drift & Rep-Velocity (secPerRep) decay at matched weight
-      const matchedLoadLogs = sorted.filter((x) => Number(x.weight) === lastW);
+      // RPE drift & Rep-Velocity (secPerRep) decay within +/- 2.5 lb tolerance band & 3-point smoothing
+      const nearLoadLogs = sorted.filter((x) => Math.abs((Number(x.weight) || 0) - lastW) <= 2.5);
       let rpeDriftDelta = 0;
       let velocitySlowdownPct = 0;
-      if (matchedLoadLogs.length >= 2) {
-        const prevSameLoad = matchedLoadLogs[matchedLoadLogs.length - 2];
-        rpeDriftDelta = Number((lastRpe - (Number(prevSameLoad.rpe) || lastRpe)).toFixed(1));
+      if (nearLoadLogs.length >= 3) {
+        const recentThree = nearLoadLogs.slice(-3);
+        const priorTwoAvgRpe = ((Number(recentThree[0].rpe) || lastRpe) + (Number(recentThree[1].rpe) || lastRpe)) / 2;
+        const latestThreeRpe = Number(recentThree[2].rpe) || lastRpe;
+        rpeDriftDelta = Number((latestThreeRpe - priorTwoAvgRpe).toFixed(1));
         if (rpeDriftDelta >= 0.8) rpeDriftCount += 1;
 
-        const validVels = matchedLoadLogs
+        const validVels = nearLoadLogs
           .filter((x) => Number(x.secPerRep) > 0 && Number(x.secPerRep) <= 12)
           .map((x) => Number(x.secPerRep));
-        if (validVels.length >= 2) {
-          const baselineVel = validVels.slice(0, -1).reduce((a, b) => a + b, 0) / (validVels.length - 1);
+        if (validVels.length >= 3) {
+          const priorVels = validVels.slice(-3, -1);
+          const baselineVel = (priorVels[0] + priorVels[1]) / 2;
           const latestVel = validVels[validVels.length - 1];
           if (baselineVel > 0) {
             velocitySlowdownPct = Math.round(((latestVel - baselineVel) / baselineVel) * 100);
@@ -1247,8 +1267,10 @@
     let fatigueScore = 25;
     if (avgRpe7d >= 8.9) fatigueScore += 25;
     else if (avgRpe7d >= 8.4) fatigueScore += 12;
-    if (peakAcwr >= 1.5) fatigueScore += 22;
-    else if (peakAcwr >= 1.3) fatigueScore += 10;
+    if (acwrStatus !== 'insufficient_history') {
+      if (peakAcwr >= 1.5) fatigueScore += 22;
+      else if (peakAcwr >= 1.3) fatigueScore += 10;
+    }
     fatigueScore += Math.min(20, rpeDriftCount * 8 + velocityDecayCount * 10);
     fatigueScore += Math.min(15, soreZonesCount * 4);
     if (sleepHrs !== null && sleepHrs > 0 && sleepHrs < 6.5) fatigueScore += 12;
@@ -1257,7 +1279,7 @@
     const shouldAutoDeload = fatigueScore >= 68 || (logs7d.length >= 4 && avgRpe7d >= 8.9);
     const deloadReasons = [];
     if (avgRpe7d >= 8.9) deloadReasons.push(`7d avg RPE ${avgRpe7d}`);
-    if (peakAcwr >= 1.4) deloadReasons.push(`ACWR spike ${peakAcwr}`);
+    if (acwrStatus !== 'insufficient_history' && peakAcwr >= 1.4) deloadReasons.push(`ACWR spike ${peakAcwr}`);
     if (rpeDriftCount > 0) deloadReasons.push(`RPE drift on ${rpeDriftCount} lift(s)`);
     if (velocityDecayCount > 0) deloadReasons.push(`rep-velocity slowdown on ${velocityDecayCount} lift(s)`);
     if (soreZonesCount >= 3) deloadReasons.push(`${soreZonesCount} sore muscle zones`);
