@@ -2258,91 +2258,18 @@
         // CONDITIONAL HIGH-VISIBILITY REDLINE & INJURY-TRAJECTORY ALERT
         // =====================================================================
         const redlineInjuryRiskAlert = computed(() => {
-          const audit = liveTrainerAuditSummary.value;
-          const trainerCap = activeTrainerRpeCap.value;
-          const dir = trainerDirectivesState.value || {};
-          const baselines = coachCtx.value.tissueToleranceBaselines || {};
-          const cutoff7 = getLocalIsoDate(-7);
-          const logs7d = workoutLogs.value.filter(l => l.date >= cutoff7);
-
-          // Check if current 7d volume approaches or exceeds any adaptive tissue-tolerance baseline
-          let nearBaselineMsg = '';
-          Object.values(baselines).forEach((tb) => {
-            if (!tb || !tb.region) return;
-            const regSets = logs7d.filter(l => matchesRegionForTolerance(l.exercise, tb.region)).length;
-            if (regSets >= Math.max(3, Number(tb.currentSetTolerance) - 1)) {
-              nearBaselineMsg = `${tb.region.replace('_', ' ')} load (${regSets} sets/7d) is at your adaptive tolerance monitor (${tb.currentSetTolerance} sets)`;
-            }
-          });
-
-          // Check if today's check-in or recent notes match early-warning keywords from past injuries
-          const warnTokens = Array.isArray(dir.earlyWarningKeywords) ? dir.earlyWarningKeywords : [];
-          const todayTxt = (todayPreWorkoutNoteObj.value?.transcript || '').toLowerCase();
-          const matchedEarlyWarn = warnTokens.filter(tok => todayTxt.includes(String(tok).toLowerCase()));
-
-          if (trainerCap !== null && trainerCap <= 7.0) {
-            return {
-              shouldWarn: true,
-              severity: 'high',
-              headline: `🛑 Redline & Injury-Trajectory Guard Active (Capped at RPE ${trainerCap.toFixed(1)})`,
-              detail: `${dir.recoveryFocus ? `Protecting ${dir.recoveryFocus}. ` : ''}Your Pro Trainer flagged elevated strain—all lifts today are capped at RPE ${trainerCap.toFixed(1)} with controlled 3s tempo, or switch to a ${recommendedCardioDurationMins.value}m recovery walk/row.`
-            };
+          if (window.BasementEngine && typeof window.BasementEngine.evaluateRedlineAlert === 'function') {
+            return window.BasementEngine.evaluateRedlineAlert({
+              ctx: coachCtx.value,
+              directives: trainerDirectivesState.value,
+              compiledModel: compiledAthleteModel.value,
+              recent7dSetsCount: liveTrainerAuditSummary.value.recentSetCount7d,
+              avgRpe7: liveTrainerAuditSummary.value.avgRpe7,
+              recommendedCardioDurationMins: recommendedCardioDurationMins.value,
+              todayCheckInText: todayPreWorkoutNoteObj.value?.transcript || '',
+              todayIso: todayIso.value
+            });
           }
-
-          if (audit.recentSetCount7d >= 6 && audit.avgRpe7 >= 8.8) {
-            return {
-              shouldWarn: true,
-              severity: 'high',
-              headline: `🛑 High Redline Strain Alert (7-Day Avg RPE ${audit.avgRpe7})`,
-              detail: `You've been pushing near max effort across ${audit.recentSetCount7d} sets this week. Ease back to RPE 7.5 today so tendons and CNS recover before an overuse strain occurs.`
-            };
-          }
-
-          if (nearBaselineMsg) {
-            return {
-              shouldWarn: true,
-              severity: 'moderate',
-              headline: `⚠️ Tissue Tolerance Monitor: ${nearBaselineMsg}`,
-              detail: `Keep core bracing crisp and hold 2–3 reps in reserve today as you safely build past your previous injury baseline.`
-            };
-          }
-
-          if (matchedEarlyWarn.length > 0) {
-            return {
-              shouldWarn: true,
-              severity: 'moderate',
-              headline: `⚠️ Early Warning Signal Detected ("${matchedEarlyWarn.join(', ')}")`,
-              detail: `Similar check-in cues preceded a past setback—today's circuit has been adjusted to protect joint load.`
-            };
-          }
-
-          const model = compiledAthleteModel.value;
-          if (model && model.fatigue && model.fatigue.shouldAutoDeload) {
-            return {
-              shouldWarn: true,
-              severity: 'high',
-              headline: `🛑 Auto-Deload Active (Fatigue ${model.fatigue.score}/100 — 2 Rounds & RPE 7.0 Cap)`,
-              detail: `${model.fatigue.deloadReasonSummary ? `Triggered by ${model.fatigue.deloadReasonSummary}. ` : ''}Session volume is lightened to 2 rounds and effort capped at RPE 7.0 to restore readiness.`
-            };
-          }
-          if (model && model.acwr && model.acwr.status !== 'insufficient_history' && model.acwr.peakAcwr >= 1.5) {
-            return {
-              shouldWarn: true,
-              severity: 'high',
-              headline: `⚠️ Workload Spike Guard (ACWR ${model.acwr.peakAcwr}x — Above 1.5x Sweet Spot)`,
-              detail: `Your 7-day load jumped well above your 6-week baseline (Strength ${model.acwr.strengthAcwr}x, Impact ${model.acwr.impactAcwr}x). Keep effort capped at RPE 7.5 today to prevent overuse strain.`
-            };
-          }
-
-          if (model && model.fatigue && (model.fatigue.velocityDecayCount >= 2 || model.fatigue.rpeDriftCount >= 2)) {
-            return {
-              shouldWarn: true,
-              severity: 'moderate',
-              headline: `⚠️ Neuromuscular Fatigue Detected (Rep Speed Slowing / RPE Drift)`,
-              detail: `Rep speed or effort at matched weights has drifted across ${Math.max(model.fatigue.velocityDecayCount, model.fatigue.rpeDriftCount)} lifts—prioritizing fresh muscle groups and controlled tempo today.`
-            };
-          }
-
           return { shouldWarn: false, severity: 'none', headline: '', detail: '' };
         });
 
@@ -2463,89 +2390,21 @@
         const todayRunIncline = ref(1.0);
         const todayCardioRpe = ref(7.5);
 
-        // Time-First, AI-Calibrated Run / Walk & Row Prescription (Zero Hardcoded Miles)
+        // Time-First, AI-Calibrated Run / Walk & Row Prescription (Delegated to BasementEngine)
         const activeCardioPrescription = computed(() => {
-          const dur = recommendedCardioDurationMins.value;
-          const warmupMins = 3;
-          const cooldownMins = 5;
-          const mainMins = Math.max(10, dur - warmupMins - cooldownMins);
-          const trainerCap = activeTrainerRpeCap.value;
-          const hasSwap = Boolean(trainerDirectivesState.value?.cardioSwapDirective);
-          const activeInjs = (coachCtx.value.activeTemporaryInjuries || []).filter(i => !i.expiresAt || i.expiresAt >= todayIso.value);
-          const hasBackOrLowerInj = activeInjs.some(i => ['lower_back', 'ankle', 'knee', 'hip'].includes(i.region));
-          const calvesOrLegsSore = getZoneSorenessLevel('calves') >= 2 || getZoneSorenessLevel('quads') >= 2 || getZoneSorenessLevel('posterior') >= 2;
-          const audit = liveTrainerAuditSummary.value;
-
-          if (activeTodayModality.value === 'row') {
-            const isRecoveryRow = hasSwap || (trainerCap !== null && trainerCap <= 7.0) || audit.avgRpe7 >= 8.8;
-            const rpeLabel = isRecoveryRow ? 'RPE 6.5–7.0' : 'RPE 7.5–8.0';
-            return {
-              intentMode: isRecoveryRow ? 'recovery_row' : 'steady_row',
-              durationMins: dur,
-              targetRpe: rpeLabel,
-              sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN ${isRecoveryRow ? 'LOW-STRESS RECOVERY ROW' : 'AEROBIC POWER ROW'}`,
-              paceIntentGuidance: isRecoveryRow
-                ? `Spend ${dur} minutes at a smooth, relaxed stroke rate (18–20 SPM, ${rpeLabel}) to flush soreness and boost blood flow without taxing your nervous system.`
-                : `Spend ${dur} minutes building aerobic capacity (${rpeLabel})—let stroke power and duration drive the stimulus rather than chasing a fixed distance.`,
-              blocks: [
-                { phase: '1. Step 0 Mobility Warm-Up', mins: `${warmupMins} min`, cue: 'Hip Flexor + Thoracic Lat Opener before sitting on erg.' },
-                { phase: '2. Pick-Drill & Easy Cruise', mins: '5 min', cue: '18–20 SPM focusing on Legs → Body → Arms sequence.' },
-                { phase: isRecoveryRow ? '3. Steady Zone-2 Flush' : '3. Main Aerobic Power Pyramids', mins: `${Math.max(5, mainMins - 5)} min`, cue: isRecoveryRow ? `Smooth 20 SPM conversational rhythm at ${rpeLabel}.` : `Alternate 3 min @ 22 SPM (RPE 7.5) with 2 min @ 24–26 SPM (RPE 8.0).` },
-                { phase: '4. Easy Cooldown & Breath Flush', mins: `${cooldownMins} min`, cue: 'Light 18 SPM paddle; let heart rate drop below 120 bpm.' }
-              ]
-            };
+          if (window.BasementEngine && typeof window.BasementEngine.buildCardioPrescription === 'function') {
+            return window.BasementEngine.buildCardioPrescription({
+              modality: activeTodayModality.value,
+              durationMins: recommendedCardioDurationMins.value,
+              ctx: coachCtx.value,
+              directives: trainerDirectivesState.value,
+              compiledModel: compiledAthleteModel.value,
+              ranYesterday: ranYesterday.value,
+              preventBackToBackRuns: userEnforcesNoBackToBackRuns.value,
+              todayIso: todayIso.value
+            });
           }
-
-          // Run / Walk Decision: Recovery Walk vs. Steady Aerobic Cruise vs. Tempo Run (Time-Driven)
-          const shouldWalk = hasSwap || hasBackOrLowerInj || calvesOrLegsSore || (ranYesterday.value && userEnforcesNoBackToBackRuns.value) || (trainerCap !== null && trainerCap <= 7.0);
-          const isTempoRun = !shouldWalk && audit.avgRpe7 < 7.6 && (Number(coachCtx.value.readinessScore) || 90) >= 85;
-
-          if (shouldWalk) {
-            const safeIncline = activeInjs.some(i => i.region === 'lower_back') ? '0.5–1.0%' : '1.5–2.5%';
-            return {
-              intentMode: 'walk',
-              durationMins: dur,
-              targetRpe: 'RPE 6.0–6.5',
-              sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN RECOVERY WALK (ZERO RUNNING IMPACT)`,
-              paceIntentGuidance: `Because you have active fatigue, soreness, or a recovery cap, spend ${dur} minutes on a brisk, controlled walk (${safeIncline} incline, RPE 6.0–6.5). Focus on time on feet and rhythmic breathing—no need to hit a mileage target.`,
-              blocks: [
-                { phase: '1. Step 0 Tibialis & Hip Prep', mins: `${warmupMins} min`, cue: 'Gentle ankle circles & hip flexor opener before stepping on belt.' },
-                { phase: '2. Easy Settling Walk', mins: '5 min', cue: 'Relaxed posture, smooth heel-to-toe roll at 0.5% incline.' },
-                { phase: '3. Brisk Aerobic Walk', mins: `${Math.max(5, mainMins - 5)} min`, cue: `Steady brisk walking cadence at ${safeIncline} incline (RPE 6.0–6.5, nasal breathing).` },
-                { phase: '4. Easy Cooldown', mins: `${cooldownMins} min`, cue: 'Gradual pace drop + calf and hip decompression.' }
-              ]
-            };
-          }
-
-          if (isTempoRun) {
-            return {
-              intentMode: 'tempo_run',
-              durationMins: dur,
-              targetRpe: 'RPE 8.0–8.5',
-              sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN TEMPO / PROGRESSION RUN`,
-              paceIntentGuidance: `Your readiness is high and recent RPE has room to push—use your ${dur}-minute window for a faster tempo effort (RPE 8.0–8.5 at ≤1.5% incline). Cover whatever distance your tempo pace yields in ${dur} minutes.`,
-              blocks: [
-                { phase: '1. Step 0 Tibialis & Ankle Prep', mins: `${warmupMins} min`, cue: 'Wall Tibialis raises + ankle glides before stepping on belt.' },
-                { phase: '2. Progressive Warm-Up Jog', mins: '5 min', cue: 'Easy conversational jog building into rhythm at 1.0% incline.' },
-                { phase: '3. Tempo Cruise Intervals', mins: `${Math.max(5, mainMins - 5)} min`, cue: 'Alternate 4 min brisk tempo effort (RPE 8.0–8.5) with 1 min steady jog recovery.' },
-                { phase: '4. Walk / Slow Jog Cooldown', mins: `${cooldownMins} min`, cue: 'Gradual pace drop + calf/hip flexor decompression.' }
-              ]
-            };
-          }
-
-          return {
-            intentMode: 'steady_run',
-            durationMins: dur,
-            targetRpe: 'RPE 7.5',
-            sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN STEADY AEROBIC RUN / WALK`,
-            paceIntentGuidance: `Use your ${dur}-minute window for a steady Zone-2 aerobic effort (RPE 7.5, ≤1.5% incline)—run at a smooth ~170 SPM cadence or mix walk breaks as needed so your effort stays controlled for the full ${dur} minutes.`,
-            blocks: [
-              { phase: '1. Step 0 Tibialis & Ankle Prep', mins: `${warmupMins} min`, cue: 'Wall Tibialis raises + ankle glides before stepping on belt.' },
-              { phase: '2. Progressive Warm-Up Jog', mins: '5 min', cue: 'Easy conversational pace at 0.5%–1.0% incline.' },
-              { phase: '3. Main Aerobic Cruise (≤1.5% Incline)', mins: `${Math.max(5, mainMins - 5)} min`, cue: 'Steady rhythmic cadence (~170 SPM) keeping incline ≤1.5% to protect Achilles/shins.' },
-              { phase: '4. Walk / Slow Jog Cooldown', mins: `${cooldownMins} min`, cue: 'Gradual pace drop + calf/hip flexor decompression.' }
-            ]
-          };
+          return { intentMode: 'steady_run', durationMins: recommendedCardioDurationMins.value, targetRpe: 'RPE 7.5', sessionHeadline: '', paceIntentGuidance: '', blocks: [] };
         });
 
         Vue.watch(activeCardioPrescription, (rx) => {

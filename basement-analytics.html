@@ -1202,14 +1202,17 @@ Return ONLY valid JSON:
           if (cachedCorr && typeof cachedCorr === 'object') {
             correlationCacheState.value = cachedCorr;
           }
-          const existingDir = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, null);
+          const rawExistingDir = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, null);
+          const existingDir = (window.BasementEngine && typeof window.BasementEngine.parseTrainerDirectives === 'function')
+            ? window.BasementEngine.parseTrainerDirectives(rawExistingDir)
+            : rawExistingDir;
           if (existingDir && typeof existingDir === 'object') {
             if (existingDir.coachTakeSummary && !aiCoachingTake.value) {
               aiCoachingTake.value = existingDir.coachTakeSummary;
             }
-            if (typeof existingDir.targetRpeCap === 'number' && !Number.isNaN(existingDir.targetRpeCap)) {
+            if (existingDir.targetRpeCap !== null && existingDir.targetRpeCap !== undefined) {
               aiRecommendedMaxRpe.value = existingDir.targetRpeCap;
-}
+            }
             if (existingDir.recoveryFocus) aiRecoveryFocus.value = existingDir.recoveryFocus;
             if (existingDir.cardioSwapDirective) aiCardioSwapDirective.value = existingDir.cardioSwapDirective;
           }
@@ -1361,6 +1364,12 @@ Trainer Notes: ${recentNotes}` }] }]
           }
 
           mesocycleReason.value = reason;
+          const phaseObj = (window.BasementEngine && typeof window.BasementEngine.normalizeMesocyclePhase === 'function')
+            ? window.BasementEngine.normalizeMesocyclePhase(nextPhase)
+            : null;
+          if (phaseObj && phaseObj.targetRpe && nextPhase === 'Deload') {
+            mesocycleReason.value = `${reason} (${phaseObj.rounds} rounds • RPE ${phaseObj.targetRpe})`;
+          }
           const changed = coachCtx.value.mesocyclePhase !== nextPhase;
           coachCtx.value.mesocyclePhase = nextPhase;
 
