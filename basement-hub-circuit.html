@@ -2675,23 +2675,15 @@
 
         const askSharedAiCoachText = async (systemPrompt, userMessage, fallbackText) => {
           try {
-            const apiKey = getActiveApiKey();
-            if (!apiKey) return fallbackText;
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(apiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: systemPrompt }] },
-                contents: [{ role: 'user', parts: [{ text: userMessage }] }]
-              })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-              if (reply) return reply;
+            if (window.BasementAI && typeof window.BasementAI.generateText === 'function' && window.BasementAI.hasApiKey()) {
+              const res = await window.BasementAI.generateText({
+                systemPrompt,
+                prompt: userMessage,
+                timeoutMs: 14000
+              });
+              if (res.ok && res.text) return res.text;
             }
-          } catch (e) {}
+          } catch (_e) {}
           return fallbackText;
         };
 
@@ -3375,26 +3367,24 @@
         const generateDynamicWhyWorkoutAi = async (force = false) => {
           if (whyWorkoutAiLoading.value) return;
           if (!force && aiWhyWorkoutText.value) return;
-          const apiKey = getActiveApiKey();
-          if (!apiKey) return;
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) return;
           whyWorkoutAiLoading.value = true;
           try {
             const trainerDir = trainerDirectivesState.value || {};
+            const soreList = getActiveSorenessSummaryList();
             const prompt = `You are a personal trainer talking conversationally to your client before today's workout (${activeTodayModality.value === 'run' ? activeCardioPrescription.value.sessionHeadline : activeTodayModality.value === 'row' ? `${recommendedCardioDurationMins.value}m Row` : `${estimatedCircuitMinutes.value}m Strength Circuit`}).
 Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}".
+Body Readiness: ${coachCtx.value.readinessScore}/100.
+Today's Soreness: ${soreList.length ? soreList.join(', ') : 'None'}.
+Today's Check-In Note: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}".
 Target Effort: ${sessionEffortGameplan.value.headlineRpe}.
 Pro Trainer Assessment: "${trainerDir.coachTakeSummary || 'None'}".
 Explain in 3 short conversational sentences why today's duration and effort fit their current recovery and goals. Do NOT list individual exercise names.`;
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            const res = await window.BasementAI.generateText({
+              prompt,
+              timeoutMs: 14000
             });
-            if (res.ok) {
-              const data = await res.json();
-              const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-              if (txt) aiWhyWorkoutText.value = txt;
-            }
+            if (res.ok && res.text) aiWhyWorkoutText.value = res.text;
           } catch (_e) {}
           finally { whyWorkoutAiLoading.value = false; }
         };
@@ -3717,8 +3707,11 @@ Return ONLY valid JSON:
           const phaseId = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase).id;
           const domsStr = JSON.stringify(coachCtx.value.sorenessMap || {});
           const noteStr = todayPreWorkoutNoteObj.value?.transcript || '';
+          const readiness = coachCtx.value.readinessScore ?? '';
+          const injStr = JSON.stringify((coachCtx.value.activeTemporaryInjuries || []).map(i => `${i.id}:${i.region}:${i.expiresAt}`));
+          const capStr = String(trainerDirectivesState.value?.targetRpeCap ?? '');
           const dirStr = JSON.stringify(trainerDirectivesState.value?.autoInjectLifts || []);
-          return `basement_ai_circuit_${todayIso.value}_${gTitle}_${phaseId}_${domsStr}_${noteStr}_${dirStr}`;
+          return `basement_ai_circuit_${todayIso.value}_${gTitle}_${phaseId}_r${readiness}_cap${capStr}_${domsStr}_${noteStr}_${injStr}_${dirStr}`;
         };
 
         const generateAiCircuitAndBlindSpots = async (forceRefresh = false) => {

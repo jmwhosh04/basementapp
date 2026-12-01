@@ -492,22 +492,6 @@
         const aiCardioSwapDirective = ref('');
         const aiRecoveryFocus = ref('');
 
-        function extractRpeCapFromProse(proseText) {
-          if (!proseText || typeof proseText !== 'string') return null;
-          const patterns = [
-            /(?:cap(?:ping|ped)?|strict|limit(?:ed|ing)?|ceiling|below|under|max(?:imum)?|no\s+more\s+than|nothing\s+above)\s+(?:a\s+|an\s+|at\s+|to\s+)?(?:RPE\s*)?(\d(?:\.\d)?)(?:\s*RPE)?/i,
-            /RPE\s*(\d(?:\.\d)?)\s*(?:cap|ceiling|max|limit)/i
-          ];
-          for (const rx of patterns) {
-            const m = proseText.match(rx);
-            if (m && m[1]) {
-              const parsed = parseFloat(m[1]);
-              if (!Number.isNaN(parsed) && parsed >= 5.0 && parsed <= 9.5) return parsed;
-            }
-          }
-          return null;
-        }
-
         function extractCardioDirectiveFromProse(proseText) {
           if (!proseText || typeof proseText !== 'string') return '';
           if (/swap(?:ping)?\s+(?:your\s+)?(?:next\s+)?(?:scheduled\s+)?run|low-impact\s+incline\s+walk|recovery\s+walk|offload\s+your\s+hip|skip\s+running|avoid\s+running/i.test(proseText)) {
@@ -728,8 +712,7 @@ Return ONLY valid JSON with these exact keys:
             }
           } catch (_e) {
             aiCoachingTake.value = trainerSummary.value;
-            const fallbackCap = extractRpeCapFromProse(aiCoachingTake.value);
-            aiRecommendedMaxRpe.value = fallbackCap;
+            aiRecommendedMaxRpe.value = Number(rollup7d.value.avgRpe) >= 8.9 ? 7.5 : null;
             aiCardioSwapDirective.value = extractCardioDirectiveFromProse(aiCoachingTake.value);
             publishDirectives();
           } finally {
@@ -1160,9 +1143,7 @@ Return ONLY valid JSON:
             }
             if (typeof existingDir.targetRpeCap === 'number' && !Number.isNaN(existingDir.targetRpeCap)) {
               aiRecommendedMaxRpe.value = existingDir.targetRpeCap;
-            } else if (existingDir.coachTakeSummary) {
-              aiRecommendedMaxRpe.value = extractRpeCapFromProse(existingDir.coachTakeSummary);
-            }
+}
             if (existingDir.recoveryFocus) aiRecoveryFocus.value = existingDir.recoveryFocus;
             if (existingDir.cardioSwapDirective) aiCardioSwapDirective.value = existingDir.cardioSwapDirective;
           }
