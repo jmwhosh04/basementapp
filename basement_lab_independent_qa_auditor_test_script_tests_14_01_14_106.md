@@ -1,10 +1,10 @@
-# Basement Lab · Independent QA Auditor Test Script (Tests 14.01 – 14.133)
+# Basement Lab · Independent QA Auditor Test Script (Tests 14.01 – 14.137)
 
-**Companion Spec:** `Basement Lab -Builder Rules.md`
+**Companion Spec:** `Basement Lab -Builder Rules.md` & `AI_COACHING_BLUEPRINT.md`
 
 ---
 
-# Extended Test Cases (v4 Features)
+# Extended Test Cases (v4 – v6 Features)
 
 | Test ID | Scope | Test Focus & Action Steps | Pass Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- |
@@ -12,3 +12,7 @@
 | **14.131** | `[SMOKE]` | **Injury Attribution (`training_overload` / `mixed` / `external_only`) & Adaptive Tissue Tolerance Baselines** — Log a temporary injury in Module 2 (or via Hub pre-workout check-in) with `mixed` or `training_overload` attribution, then inspect `prior7dStrainSnapshot` and `tissueToleranceBaselines`. | Captures `attribution`, `contributingContext`, and `prior7dStrainSnapshot` (`regionSets`, `totalSets`, `avgRpe`), and establishes an adaptive `tissueToleranceBaselines` entry that progresses upward over healthy weeks without hard-locking exercises permanently. | `[ ] PASS [ ] FAIL` |
 | **14.132** | `[SMOKE]` | **Cached Monthly Deep AI Correlation Audit & Multi-Injury Lead-Up Scanner** — Open Module 4 (`3. Correlations`), inspect injury lead-up & pre/post comment early-warning insights, and click `✨ Run Deep Scan`. | Caches unbounded AI correlation findings (`basement_ai_correlations_v1`) with Group A vs. Group B metrics and `matchedDates`, auto-refreshing every 30 days (or 20+ new logs), and surfaces recurring pre-injury check-in warning keywords. | `[ ] PASS [ ] FAIL` |
 | **14.133** | `[SMOKE]` | **Conditional Redline & Injury-Trajectory Guard Banner on `1. Hub`** — Trigger a redline RPE cap (`<=7.0`), 7-day redline strain (`>=8.8`), tissue-tolerance proximity, or early-warning check-in token, then inspect `1. Hub` outside the `Why This Workout?` drawer. | Displays a prominent amber/rose alert banner directly on `1. Hub` when risk signals fire, and stays completely hidden on normal days. | `[ ] PASS [ ] FAIL` |
+| **14.134** | `[SMOKE]` | **Model Fallback Chain & `⚡ Test Key` Diagnostic** — Open `🔑 AI Key` / `🔑 AI Ready` in `index.html`, enter a Gemini API key, and click `⚡ Test Key`. | Runs `BasementAI.pingTest()` with automatic fallback (`gemini-3-flash-preview` -> `gemini-2.5-flash`) and displays a clear connected model status or error reason without silently swallowing failures. | `[ ] PASS [ ] FAIL` |
+| **14.135** | `[SMOKE]` | **Closed-Loop `autoInjectLifts`, Alias Normalization & `Deload` Rounds** — Set `mesocyclePhase` to `'Deload'` or trigger `shouldAutoDeload`, publish lower-leg directives (`Banded Clamshell` / `Wall Tibialis Raise`), and inspect `1. Hub`. | `normalizeMesocyclePhase` and `shouldAutoDeload` reduce circuit volume to `2` rounds and cap target effort at `RPE 7.0`; `autoInjectLifts` and `LIFT_NAME_ALIASES` map `Weighted Wall Tibialis Raise` -> `Wall Tibialis Raise` and inject queued lifts into the lineup. | `[ ] PASS [ ] FAIL` |
+| **14.136** | `[SMOKE]` | **Fractional Muscle Volume Ledger, ACWR & Cache Busting** — Log strength/cardio sets, inspect Module 4 (`2. E1RM & Volume`) muscle bars and ACWR (`insufficient_history` when sparse), then update soreness or check-in note on `1. Hub`. | Module 4 displays fractional muscle progress (`1.0` primary / `0.5` secondary), ACWR/Fatigue metrics, and accurate category totals (e.g., `Seated Calf Raise` in lower/calves); changing soreness or check-in note on `1. Hub` busts the circuit cache key and regenerates the lineup. | `[ ] PASS [ ] FAIL` |
+| **14.137** | `[SMOKE]` | **Single-Copy `BasementEngine` Delegation Across Hub & Trainer** — Inspect `basement-hub-circuit.html` and `basement-analytics.html` runtime behavior for redline banners, cardio prescriptions, and directive parsing. | Both modules delegate to `BasementEngine.evaluateRedlineAlert`, `BasementEngine.buildCardioPrescription`, `BasementEngine.parseTrainerDirectives`, and `BasementEngine.normalizeMesocyclePhase` with no duplicate inline overrides. | `[ ] PASS [ ] FAIL` |
