@@ -21,7 +21,8 @@
     SAUNA_LOGS: 'basement_sauna_logs',
     CUSTOM_CATALOG: 'basement_custom_catalog',
     TRAINER_DIRECTIVES: 'basement_trainer_directives',
-    TRAINER_NOTES: 'basement_trainer_notes'
+    TRAINER_NOTES: 'basement_trainer_notes',
+    CORRELATION_CACHE: 'basement_ai_correlations_v1'
   };
 
   const TOMBSTONE_KEY = 'basement_deleted_ids_v1';
@@ -50,6 +51,7 @@
     sorenessMap: {},
     externalLifeLoads: [],
     activeTemporaryInjuries: [],
+    tissueToleranceBaselines: {},
     chronicGuardrails: [],
     trainingPreferences: [],
     sleepHours: null,
@@ -171,7 +173,6 @@
       return true;
     } catch (e) {
       console.warn('localStorage write error for', key, e);
-      // Evict stale per-user cache snapshots if quota is tight and retry once
       try {
         const currentUid = getCurrentUser() && getCurrentUser().id;
         Object.keys(global.localStorage).forEach((k) => {
@@ -187,7 +188,6 @@
     }
   }
 
-  // Explicit deletion tombstones so partial local state never wipes cloud rows on other devices
   function _readTombstones() {
     return readJson(TOMBSTONE_KEY, {
       strength_logs: [],
@@ -236,7 +236,8 @@
       cardioLogs: readJson(STORAGE_KEYS.CARDIO_LOGS, []),
       saunaLogs: readJson(STORAGE_KEYS.SAUNA_LOGS, []),
       trainerDirectives: readJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null),
-      trainerNotes: readJson(STORAGE_KEYS.TRAINER_NOTES, [])
+      trainerNotes: readJson(STORAGE_KEYS.TRAINER_NOTES, []),
+      correlationCache: readJson(STORAGE_KEYS.CORRELATION_CACHE, null)
     };
     writeJson(_userSnapshotKey(userId), payload);
   }
@@ -251,6 +252,7 @@
       writeJson(STORAGE_KEYS.SAUNA_LOGS, Array.isArray(snap.saunaLogs) ? snap.saunaLogs : []);
       writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, snap.trainerDirectives || null);
       writeJson(STORAGE_KEYS.TRAINER_NOTES, Array.isArray(snap.trainerNotes) ? snap.trainerNotes : []);
+      writeJson(STORAGE_KEYS.CORRELATION_CACHE, snap.correlationCache || null);
     } else {
       writeJson(STORAGE_KEYS.COACH_CONTEXT, DEFAULT_COACH_CONTEXT);
       writeJson(STORAGE_KEYS.LOGS, []);
@@ -258,6 +260,7 @@
       writeJson(STORAGE_KEYS.SAUNA_LOGS, []);
       writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null);
       writeJson(STORAGE_KEYS.TRAINER_NOTES, []);
+      writeJson(STORAGE_KEYS.CORRELATION_CACHE, null);
     }
   }
 
@@ -269,6 +272,7 @@
       STORAGE_KEYS.SAUNA_LOGS,
       STORAGE_KEYS.TRAINER_DIRECTIVES,
       STORAGE_KEYS.TRAINER_NOTES,
+      STORAGE_KEYS.CORRELATION_CACHE,
       'basement_active_circuit_progress',
       'basement_temp_injuries',
       TOMBSTONE_KEY
@@ -401,7 +405,7 @@
       try {
         const tombstones = _readTombstones();
 
-        // 1. public.user_state (PK: user_id, key) -> key='coach_context' & key='trainer_directives'
+        // 1. public.user_state (PK: user_id, key)
         const stateRows = await _fetchRowsByUserId(client, 'user_state', userId);
         const ctxRow = stateRows.find((r) => r.key === 'coach_context');
         if (ctxRow && ctxRow.value && typeof ctxRow.value === 'object') {
@@ -411,6 +415,10 @@
         const dirRow = stateRows.find((r) => r.key === 'trainer_directives');
         if (dirRow && dirRow.value && typeof dirRow.value === 'object') {
           writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, dirRow.value);
+        }
+        const corrRow = stateRows.find((r) => r.key === 'ai_correlations');
+        if (corrRow && corrRow.value && typeof corrRow.value === 'object') {
+          writeJson(STORAGE_KEYS.CORRELATION_CACHE, corrRow.value);
         }
 
         // 2. public.strength_logs (PK: user_id, id)
@@ -522,6 +530,28 @@
     return { ok: true };
   }
 
+  async function syncCorrelationCacheToCloud(corrObj) {
+    const user = getCurrentUser();
+    if (!user || !user.id || !corrObj) return { ok: false };
+    saveUserCacheSnapshot(user.id);
+    const client = getSupabaseClient();
+    if (!client) return { ok: false };
+    const { error } = await client.from('user_state').upsert(
+      {
+        user_id: user.id,
+        key: 'ai_correlations',
+        value: corrObj,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: 'user_id,key' }
+    );
+    if (error) {
+      console.warn('user_state (ai_correlations) upsert error:', error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }
+
   async function syncCustomCatalogItemToCloud(item) {
     const user = getCurrentUser();
     if (!user || !user.id || !item) return { ok: false };
@@ -548,7 +578,6 @@
     return { ok: true };
   }
 
-  // Non-destructive sync: only deletes rows explicitly marked in tombstones so multi-tab/multi-device state is never clobbered
   async function syncLogsToCloud(logsArr, cardioArr, saunaArr, trainerNotesArr) {
     const user = getCurrentUser();
     if (!user || !user.id) return { ok: false, reason: 'not_signed_in' };
@@ -560,7 +589,6 @@
     const fallbackDate = _localTodayIso();
     const tombstones = _readTombstones();
 
-    // 1. public.strength_logs (PK: user_id, id)
     if (Array.isArray(logsArr)) {
       const keepIds = new Set(logsArr.map((x) => String(x.id)));
       const toDelete = (tombstones.strength_logs || []).filter((id) => id && !keepIds.has(String(id)));
@@ -611,7 +639,6 @@
       }
     }
 
-    // 2. public.cardio_logs (PK: user_id, id)
     if (Array.isArray(cardioArr)) {
       const keepC = new Set(cardioArr.map((x) => String(x.id)));
       const delC = (tombstones.cardio_logs || []).filter((id) => id && !keepC.has(String(id)));
@@ -663,7 +690,6 @@
       }
     }
 
-    // 3. public.sauna_logs (PK: user_id, id)
     if (Array.isArray(saunaArr)) {
       const keepS = new Set(saunaArr.map((x) => String(x.id)));
       const delS = (tombstones.sauna_logs || []).filter((id) => id && !keepS.has(String(id)));
@@ -700,7 +726,6 @@
       }
     }
 
-    // 4. public.trainer_notes (PK: user_id, id)
     if (Array.isArray(trainerNotesArr)) {
       const keepN = new Set(trainerNotesArr.map((x) => String(x.id)));
       const delN = (tombstones.trainer_notes || []).filter((id) => id && !keepN.has(String(id)));
@@ -749,6 +774,8 @@
     if (ctx) await syncCoachContextToCloud(ctx);
     const dir = readJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null);
     if (dir) await syncTrainerDirectivesToCloud(dir);
+    const corr = readJson(STORAGE_KEYS.CORRELATION_CACHE, null);
+    if (corr) await syncCorrelationCacheToCloud(corr);
     const logs = readJson(STORAGE_KEYS.LOGS, []);
     const cardio = readJson(STORAGE_KEYS.CARDIO_LOGS, []);
     const sauna = readJson(STORAGE_KEYS.SAUNA_LOGS, []);
@@ -910,6 +937,7 @@
     hydrateUserFromCloud,
     syncCoachContextToCloud,
     syncTrainerDirectivesToCloud,
+    syncCorrelationCacheToCloud,
     syncLogsToCloud,
     syncCustomCatalogItemToCloud,
     pushAllToCloud,

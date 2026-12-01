@@ -64,7 +64,7 @@
           v-model="interviewInput"
           @keyup.enter="applyAiProfileInterview"
           type="text"
-          placeholder="Speak or type anything: age, weight, height, prone to shin splints, sore calves, yard work, 5 days/wk..."
+          placeholder="Speak or type anything: age, weight, height, prone to shin splints, lower back hurt playing football after lifting, 5 days/wk..."
           class="flex-1 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
         />
         <button
@@ -99,7 +99,6 @@
     <!-- TAB 1: GOALS (DYNAMIC AI GOAL ROTATION)                               -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'goals'" class="space-y-3">
-      <!-- Primary Goal Card -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div class="flex items-center justify-between">
           <div>
@@ -117,7 +116,6 @@
           </button>
         </div>
 
-        <!-- Collapsible Goal Presets & Custom AI Builder -->
         <div v-if="showGoalEditor" class="pt-2.5 border-t border-slate-800 space-y-2.5">
           <div class="text-[10px] font-bold uppercase text-slate-400">Quick Goal Block Presets:</div>
           <div class="grid grid-cols-2 gap-1.5">
@@ -162,7 +160,6 @@
           </div>
         </div>
 
-        <!-- Weekly Stimulus Progress Bar -->
         <div>
           <div class="flex justify-between text-xs text-slate-400 mb-1">
             <span>Weekly Goal Stimulus Target</span>
@@ -220,7 +217,6 @@
           </div>
         </div>
 
-        <!-- Custom Secondary Goal Creator -->
         <div v-if="showNewSecondaryForm" class="pt-2 border-t border-slate-800 flex gap-1.5">
           <input
             v-model="customSecondaryTitle"
@@ -305,41 +301,89 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- TAB 2: INJURIES (EXPIRING TEMPORARY INJURIES)                         -->
+    <!-- TAB 2: INJURIES (ATTRIBUTION & ADAPTIVE TISSUE TOLERANCE)             -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'injuries'" class="space-y-3">
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-        <h2 class="text-sm font-black text-white">Expiring Temporary Injuries &amp; Flare-Ups</h2>
+        <div>
+          <h2 class="text-sm font-black text-white">Temporary Injuries &amp; Training-Load Attribution</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            Flag whether prior workout fatigue contributed—the Pro Trainer snapshots your preceding 7-day strain as an adaptive tolerance baseline and scans for early warning signs.
+          </p>
+        </div>
+
         <div class="space-y-2">
           <input
             v-model="newInjuryName"
             type="text"
-            placeholder="e.g., Mild Right Ankle Sprain, Tight Left Shoulder..."
+            placeholder="e.g., Lower Back Strain (Flag Football after heavy lifting)..."
             class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
           />
           <div class="grid grid-cols-2 gap-2">
             <select v-model="newInjuryRegion" class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+              <option value="lower_back">Lower Back</option>
               <option value="ankle">Ankle / Foot / Shin</option>
               <option value="knee">Knee</option>
               <option value="hip">Hip / Glute</option>
-              <option value="lower_back">Lower Back</option>
               <option value="shoulder">Shoulder</option>
               <option value="elbow_wrist">Elbow / Wrist</option>
             </select>
             <select v-model="newInjuryDays" class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
-              <option :value="7">+7 Days Expiration</option>
-              <option :value="14">+14 Days Expiration</option>
-              <option :value="30">+30 Days Expiration</option>
+              <option :value="7">+7 Days Active Window</option>
+              <option :value="14">+14 Days Active Window</option>
+              <option :value="30">+30 Days Active Window</option>
             </select>
           </div>
+
+          <!-- Training Fatigue Attribution Selector -->
+          <div class="space-y-1">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Did Prior Workout Fatigue Contribute?</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                v-for="attr in attributionOptions"
+                :key="attr.id"
+                type="button"
+                @click="newInjuryAttribution = attr.id"
+                class="py-1.5 px-2 rounded-xl text-[10px] font-bold border transition text-center leading-tight"
+                :class="newInjuryAttribution === attr.id ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'"
+              >
+                {{ attr.label }}
+              </button>
+            </div>
+          </div>
+
+          <input
+            v-model="newInjuryContext"
+            type="text"
+            placeholder="Optional context (e.g., Playing flag football after back felt weak from lifting)..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+          />
+
           <button
             type="button"
             @click="addInjury"
             :disabled="!newInjuryName.trim()"
             class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-black text-white disabled:opacity-40"
           >
-            + Log Expiring Injury Guardrail
+            + Log Injury &amp; Snapshot 7-Day Load Baseline
           </button>
+        </div>
+
+        <!-- Adaptive Tissue Tolerance Baselines Summary (When Present) -->
+        <div v-if="activeToleranceBaselinesList.length > 0" class="p-3 rounded-xl bg-amber-950/30 border border-amber-500/40 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-amber-300">
+              📈 Adaptive Tissue Tolerance Baselines (Progressive Monitor)
+            </span>
+          </div>
+          <div v-for="tb in activeToleranceBaselinesList" :key="tb.region" class="text-[11px] text-slate-200 flex items-center justify-between gap-2 border-t border-amber-500/20 pt-1">
+            <div>
+              <strong class="text-white uppercase text-[10px]">{{ tb.region.replace('_', ' ') }}:</strong>
+              <span> Baseline {{ tb.currentSetTolerance }} sets/wk @ RPE {{ tb.baselineRpe }}</span>
+              <span v-if="tb.progressionBonusSets > 0" class="text-emerald-400 font-mono text-[10px]"> (+{{ tb.progressionBonusSets }} progressed)</span>
+            </div>
+            <span class="text-[10px] font-mono text-amber-300 shrink-0">{{ tb.injuryCount }} event(s)</span>
+          </div>
         </div>
 
         <div v-if="normalizedInjuries.length === 0" class="text-xs text-slate-400 text-center py-3">
@@ -349,27 +393,56 @@
         <div
           v-for="(inj, i) in normalizedInjuries"
           :key="inj.id || i"
-          class="p-3 rounded-xl bg-slate-950 border space-y-1"
-          :class="inj.expired ? 'border-slate-800 opacity-60' : 'border-amber-500/40'"
+          class="p-3 rounded-xl bg-slate-950 border space-y-1.5"
+          :class="inj.expired ? 'border-slate-800 opacity-75' : 'border-amber-500/40'"
         >
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-black text-white">{{ inj.name }}</span>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-[10px] font-mono px-1.5 py-0.5 rounded" :class="inj.expired ? 'bg-slate-800 text-slate-400' : 'bg-amber-500/20 text-amber-300 font-bold'">
-                {{ inj.expired ? 'EXPIRED / IGNORED' : `${inj.daysLeft}d left` }}
+                {{ inj.expired ? 'HISTORICAL (MONITORED)' : `${inj.daysLeft}d left` }}
               </span>
               <button type="button" @click="removeInjury(i)" class="text-rose-400 font-bold text-xs px-1">&times;</button>
             </div>
           </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span
+              v-if="inj.attribution === 'training_overload' || inj.attribution === 'mixed'"
+              class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[9px] font-mono font-bold text-rose-300"
+            >
+              {{ inj.attribution === 'training_overload' ? '⚡ OVERTRAINING LINKED' : '🏈 EXTERNAL + PRIOR FATIGUE' }}
+            </span>
+            <span
+              v-else
+              class="px-2 py-0.5 rounded bg-slate-800 text-[9px] font-mono text-slate-300"
+            >
+              🎲 EXTERNAL / UNRELATED
+            </span>
+            <span v-if="inj.prior7dStrainSnapshot" class="text-[10px] font-mono text-amber-300">
+              Lead-up 7d: {{ inj.prior7dStrainSnapshot.regionSets }} {{ inj.region.replace('_', ' ') }} sets ({{ inj.prior7dStrainSnapshot.totalSets }} total) @ RPE {{ inj.prior7dStrainSnapshot.avgRpe }}
+            </span>
+          </div>
+
+          <p v-if="inj.contributingContext" class="text-[11px] text-slate-300 italic">
+            "{{ inj.contributingContext }}"
+          </p>
+
           <p class="text-[11px] text-slate-400">
-            <strong>AI Impact:</strong> Automatically swaps high-stress {{ inj.region.replace('_', ' ') }} movements to joint-safe alternatives.
+            <strong>AI Impact:</strong>
+            <template v-if="!inj.expired">
+              Actively protects {{ inj.region.replace('_', ' ') }} with joint-safe alternatives and uses lead-up strain in Module 4 correlations.
+            </template>
+            <template v-else>
+              Archived in correlation history—Pro Trainer uses its lead-up strain &amp; pre-injury notes to spot early warning signs as you progress.
+            </template>
           </p>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================== -->
-    <!-- TAB 3: LIFE & DOMS                                                    -->
+    <!-- TAB 3: LIFE & PREFS                                                   -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'life'" class="space-y-3">
       <!-- Athlete Baseline Anthropometrics -->
@@ -405,7 +478,7 @@
         </div>
       </div>
 
-      <!-- Non-Gym Real Life Physical Loads (Dynamic / User & AI Parsed) -->
+      <!-- Non-Gym Real Life Physical Loads -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <div class="flex items-center justify-between">
           <div>
@@ -421,7 +494,7 @@
             v-model="newLifeLoadText"
             @keyup.enter="addCustomLifeLoad"
             type="text"
-            placeholder="Add active life load (e.g., Yard work, Travel, Long shift)..."
+            placeholder="Add active life load (e.g., Flag football league, Yard work, Travel)..."
             class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
           />
           <button
@@ -448,7 +521,7 @@
         </div>
       </div>
 
-      <!-- Chronic Guardrails & Joint Rules (Individual Toggleable Rules) -->
+      <!-- Chronic Guardrails & Joint Rules -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <div class="flex items-center justify-between">
           <div>
@@ -460,7 +533,6 @@
           </span>
         </div>
 
-        <!-- Add New Individual Guardrail -->
         <div class="flex gap-1.5">
           <input
             v-model="newGuardrailText"
@@ -483,7 +555,6 @@
           No chronic guardrails added yet. Add one above or via the AI Profile Interview.
         </div>
 
-        <!-- Individual Toggleable Rule Cards -->
         <div class="space-y-1.5">
           <div
             v-for="(rule, idx) in normalizedGuardrails"
@@ -527,12 +598,12 @@
         </div>
       </div>
 
-      <!-- Training Preferences & Cadence Rules (Unified Card) -->
+      <!-- Training Preferences & Cadence Rules -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-sm font-black text-white">Training Preferences &amp; Cadence Rules</h2>
-            <span class="text-[10px] text-slate-400">Modality likes, weekly frequency &amp; consecutive-day spacing</span>
+            <span class="text-[10px] text-slate-400">Session window, weekly frequency &amp; consecutive-day spacing</span>
           </div>
           <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
             {{ activePreferenceCount }}/{{ normalizedPreferences.length }} ACTIVE
@@ -546,15 +617,14 @@
           </label>
           <label class="text-[10px] text-slate-400 font-bold">
             Min Window (m)
-            <input v-model.number="context.targetDurationMin" @change="saveContext()" type="number" min="15" max="60" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
+            <input v-model.number="context.targetDurationMin" @change="saveContext()" type="number" min="15" max="90" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
           </label>
           <label class="text-[10px] text-slate-400 font-bold">
             Max Window (m)
-            <input v-model.number="context.targetDurationMax" @change="saveContext()" type="number" min="20" max="90" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
+            <input v-model.number="context.targetDurationMax" @change="saveContext()" type="number" min="20" max="120" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono" />
           </label>
         </div>
 
-        <!-- Add Custom Preference or Cadence Rule -->
         <div class="flex gap-1.5">
           <input
             v-model="newPreferenceText"
@@ -574,10 +644,9 @@
         </div>
 
         <div v-if="normalizedPreferences.length === 0" class="text-xs text-slate-400 text-center py-2">
-          No training preferences or spacing rules added yet. Tap a preset above, type one, or tell the AI Profile Interview.
+          No training preferences or spacing rules added yet. Type one above or tell the AI Profile Interview.
         </div>
 
-        <!-- Individual Toggleable Preference & Cadence Rule Cards -->
         <div class="space-y-1.5">
           <div
             v-for="(pref, idx) in normalizedPreferences"
@@ -695,8 +764,10 @@
         const showJsonModal = ref(false);
         const savedBanner = ref(false);
         const newInjuryName = ref('');
-        const newInjuryRegion = ref('ankle');
+        const newInjuryRegion = ref('lower_back');
         const newInjuryDays = ref(14);
+        const newInjuryAttribution = ref('mixed');
+        const newInjuryContext = ref('');
         const newGuardrailText = ref('');
         const newLifeLoadText = ref('');
         const editingGuardrailIdx = ref(-1);
@@ -710,10 +781,18 @@
         const interviewInput = ref('');
         const isListeningInterview = ref(false);
         const logs = ref([]);
+        const cardioLogs = ref([]);
+        const trainerNotes = ref([]);
         const activeSimScenario = ref('A');
         const customSimPrompt = ref('');
         const simAiLoading = ref(false);
         const liveSimResult = ref(null);
+
+        const attributionOptions = [
+          { id: 'training_overload', label: '⚡ Overtraining / Fatigue' },
+          { id: 'mixed', label: '🏈 External + Prior Fatigue' },
+          { id: 'external_only', label: '🎲 Purely External' }
+        ];
 
         async function runLiveAiSimulation() {
           if (simAiLoading.value) return;
@@ -726,7 +805,7 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  contents: [{ parts: [{ text: `Simulate a home-gym session (dumbbells <=50 lb, bands, bench, rower, treadmill) for goal "${context.value.primaryGoal?.title}", guardrails ${JSON.stringify(normalizedGuardrails.value.filter(g => g.active).map(g => g.label))}, recent logs count ${logs.value.length}. What-if condition: "${scenarioText}". Return ONLY JSON: {"headline": string, "rationale": string (2 sentences explaining how you adapted load, spacing, and joint protection), "stations": array of 6 concise strings with weight/reps}.` }] }],
+                  contents: [{ parts: [{ text: `Simulate a home-gym session (dumbbells <=50 lb, bands, bench, rower, treadmill) for goal "${context.value.primaryGoal?.title}", guardrails ${JSON.stringify(normalizedGuardrails.value.filter(g => g.active).map(g => g.label))}, tissue tolerance baselines ${JSON.stringify(activeToleranceBaselinesList.value)}, recent logs count ${logs.value.length}. What-if condition: "${scenarioText}". Return ONLY JSON: {"headline": string, "rationale": string (2 sentences explaining how you adapted load, spacing, and joint protection), "stations": array of 6 concise strings with weight/reps}.` }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
@@ -781,7 +860,6 @@
         ];
 
         const domsZones = ['Quads', 'Hamstrings & Glutes', 'Calves & Shins', 'Chest & Front Delts', 'Lats & Upper Back', 'Side Delts & Arms'];
-        const lifeLoadPresets = [];
         const quickPreferenceLifts = [
           'Goblet Squat', 'Dumbbell Bulgarian Split Squat', 'Dumbbell Romanian Deadlift',
           'Flat Dumbbell Bench Press', 'Incline Dumbbell Bench Press', 'Single-Arm Dumbbell Row',
@@ -846,17 +924,106 @@
           return Math.min(100, Math.round((completedSetsThisWeek.value / target) * 100));
         });
 
+        function matchesRegionExercise(exName, region) {
+          const n = String(exName || '').toLowerCase();
+          if (region === 'lower_back') return /rdl|deadlift|row|good morning|squat|thrust|bridge|superman|carry/.test(n);
+          if (region === 'ankle') return /calf|tibialis|lunge|squat|step-up/.test(n);
+          if (region === 'knee') return /squat|lunge|step-up/.test(n);
+          if (region === 'hip') return /squat|lunge|rdl|deadlift|bridge|thrust|clam|abduction|lateral walk|copenhagen/.test(n);
+          if (region === 'shoulder') return /press|raise|fly|pullover|pull-apart|face pull|rotation|push-up/.test(n);
+          if (region === 'elbow_wrist') return /curl|extension|skullcrusher|kickback|press|row|carry/.test(n);
+          return true;
+        }
+
+        function computePrior7dStrainSnapshot(region, refIsoDate = todayIso.value) {
+          const refDate = new Date(refIsoDate + 'T12:00:00');
+          const cutDate = new Date(refDate);
+          cutDate.setDate(cutDate.getDate() - 7);
+          const cutIso = cutDate.toISOString().slice(0, 10);
+          const windowLogs = logs.value.filter((l) => (l.date || '') >= cutIso && (l.date || '') <= refIsoDate);
+          const regionLogs = windowLogs.filter((l) => matchesRegionExercise(l.exercise, region));
+          const avgRpe = windowLogs.length
+            ? Number((windowLogs.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / windowLogs.length).toFixed(1))
+            : 8.0;
+          const regionRpe = regionLogs.length
+            ? Number((regionLogs.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / regionLogs.length).toFixed(1))
+            : avgRpe;
+          const windowCardio = cardioLogs.value.filter((c) => (c.date || '') >= cutIso && (c.date || '') <= refIsoDate);
+          const runMiles = Number(windowCardio.filter((c) => (c.modality || '').toLowerCase().includes('run')).reduce((s, c) => s + (Number(c.distance) || 0), 0).toFixed(1));
+          const recentNotes = trainerNotes.value
+            .filter((n) => (n.date || '') >= cutIso && (n.date || '') <= refIsoDate)
+            .map((n) => n.transcript)
+            .slice(0, 3);
+          return {
+            capturedAt: refIsoDate,
+            totalSets: windowLogs.length,
+            regionSets: regionLogs.length,
+            avgRpe: regionRpe,
+            overallAvgRpe: avgRpe,
+            runMiles,
+            precedingNotes: recentNotes
+          };
+        }
+
+        function recalculateTissueToleranceBaselines() {
+          const list = Array.isArray(context.value.activeTemporaryInjuries) ? context.value.activeTemporaryInjuries : [];
+          const baselines = {};
+          const today = todayIso.value;
+          list.forEach((inj) => {
+            if (!inj || typeof inj !== 'object') return;
+            if (inj.attribution !== 'training_overload' && inj.attribution !== 'mixed') return;
+            const reg = inj.region || 'lower_back';
+            const snap = inj.prior7dStrainSnapshot || computePrior7dStrainSnapshot(reg, inj.createdAt || today);
+            const baseSets = Math.max(4, Number(snap.regionSets) || 6);
+            const baseRpe = Number(snap.avgRpe) || 8.0;
+            // Adaptive progression: +1 set of monitored tolerance for every 3 injury-free weeks since injury expired
+            let progressionBonusSets = 0;
+            if (inj.expiresAt && inj.expiresAt < today) {
+              const weeksHealthy = Math.max(0, Math.floor((new Date(today) - new Date(inj.expiresAt)) / (7 * 86400000)));
+              progressionBonusSets = Math.min(8, Math.floor(weeksHealthy / 3));
+            }
+            if (!baselines[reg]) {
+              baselines[reg] = {
+                region: reg,
+                baselineSets: baseSets,
+                currentSetTolerance: baseSets + progressionBonusSets,
+                progressionBonusSets,
+                baselineRpe: baseRpe,
+                injuryCount: 1,
+                lastIncidentDate: inj.createdAt || today
+              };
+            } else {
+              baselines[reg].injuryCount += 1;
+              baselines[reg].baselineSets = Math.min(baselines[reg].baselineSets, baseSets);
+              baselines[reg].currentSetTolerance = baselines[reg].baselineSets + progressionBonusSets;
+              baselines[reg].progressionBonusSets = progressionBonusSets;
+              baselines[reg].baselineRpe = Number(((baselines[reg].baselineRpe + baseRpe) / 2).toFixed(1));
+              if ((inj.createdAt || '') > baselines[reg].lastIncidentDate) {
+                baselines[reg].lastIncidentDate = inj.createdAt;
+              }
+            }
+          });
+          context.value.tissueToleranceBaselines = baselines;
+        }
+
+        const activeToleranceBaselinesList = computed(() => Object.values(context.value.tissueToleranceBaselines || {}));
+
         const normalizedInjuries = computed(() => {
           const list = Array.isArray(context.value.activeTemporaryInjuries) ? context.value.activeTemporaryInjuries : [];
           const today = todayIso.value;
           return list.map((item, idx) => {
             if (typeof item === 'string') {
-              return { id: `inj-${idx}`, name: item, region: 'ankle', daysLeft: 14, expired: false };
+              return { id: `inj-${idx}`, name: item, region: 'ankle', attribution: 'external_only', daysLeft: 14, expired: false };
             }
             const exp = item.expiresAt || '';
             const expired = Boolean(exp && exp < today);
             const diffDays = exp ? Math.max(0, Math.ceil((new Date(exp) - new Date(today)) / 86400000)) : 14;
-            return { ...item, daysLeft: diffDays, expired };
+            return {
+              ...item,
+              attribution: item.attribution || 'external_only',
+              daysLeft: diffDays,
+              expired
+            };
           });
         });
 
@@ -923,8 +1090,8 @@
           if (activeSimScenario.value === 'C') {
             return {
               headline: 'Multi-Day Strength Load → Active Conditioning & Mobility Shift',
-              rationale: 'Evaluates cumulative multi-day strength fatigue and active cadence preferences, rotating to a 30-minute Rowing session to keep joints fresh.',
-              stations: ['Step 0: Half-Kneeling Hip Flexor Stretch', 'Step 0: Band Pull-Apart', 'Main: 30-Min Steady Aerobic Row (Resistance 12–16)', 'Post: 15m Traditional Sauna']
+              rationale: 'Evaluates cumulative multi-day strength fatigue and active cadence preferences, rotating to a Rowing session within your configured window.',
+              stations: ['Step 0: Half-Kneeling Hip Flexor Stretch', 'Step 0: Band Pull-Apart', 'Main: Steady Aerobic Row (Resistance 12–16)', 'Post: 15m Traditional Sauna']
             };
           }
           return {
@@ -1004,7 +1171,7 @@
           editingGuardrailIdx.value = -1;
         }
 
-        function normalizePreferenceList(rawList, _modPrefs = {}) {
+        function normalizePreferenceList(rawList) {
           const base = Array.isArray(rawList) ? rawList : [];
           return base
             .map((item, idx) => {
@@ -1026,7 +1193,7 @@
             .filter(Boolean);
         }
 
-        const normalizedPreferences = computed(() => normalizePreferenceList(context.value.trainingPreferences, context.value.modalityPreferences));
+        const normalizedPreferences = computed(() => normalizePreferenceList(context.value.trainingPreferences));
         const activePreferenceCount = computed(() => normalizedPreferences.value.filter((p) => p.active).length);
 
         function syncLegacyCadenceFlagsFromPreferences(prefList) {
@@ -1046,7 +1213,7 @@
         function appendTrainingPreferenceLine(prefText) {
           const clean = String(prefText || '').trim();
           if (!clean) return false;
-          const list = normalizePreferenceList(context.value.trainingPreferences, context.value.modalityPreferences);
+          const list = normalizePreferenceList(context.value.trainingPreferences);
           if (!list.some((item) => item.label.toLowerCase() === clean.toLowerCase())) {
             list.push({ id: `pref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: clean, active: true });
             context.value.trainingPreferences = list;
@@ -1068,7 +1235,7 @@
         }
 
         function togglePreferenceActive(idx) {
-          const list = normalizePreferenceList(context.value.trainingPreferences, context.value.modalityPreferences);
+          const list = normalizePreferenceList(context.value.trainingPreferences);
           if (!list[idx]) return;
           list[idx].active = !list[idx].active;
           context.value.trainingPreferences = list;
@@ -1077,7 +1244,7 @@
         }
 
         function removePreferenceRule(idx) {
-          const list = normalizePreferenceList(context.value.trainingPreferences, context.value.modalityPreferences);
+          const list = normalizePreferenceList(context.value.trainingPreferences);
           list.splice(idx, 1);
           context.value.trainingPreferences = list;
           syncLegacyCadenceFlagsFromPreferences(list);
@@ -1092,7 +1259,7 @@
 
         function saveEditPreference(idx) {
           const updated = editingPreferenceDraft.value.trim();
-          const list = normalizePreferenceList(context.value.trainingPreferences, context.value.modalityPreferences);
+          const list = normalizePreferenceList(context.value.trainingPreferences);
           if (updated && list[idx]) {
             list[idx].label = updated;
             context.value.trainingPreferences = list;
@@ -1112,10 +1279,9 @@
             primaryGoal: { ...defaultCtx().primaryGoal, ...(loaded.primaryGoal || {}) },
             modalityPreferences: mergedModPrefs,
             chronicGuardrails: normalizeGuardrailList(loaded.chronicGuardrails),
-            trainingPreferences: normalizePreferenceList(loaded.trainingPreferences, mergedModPrefs)
+            trainingPreferences: normalizePreferenceList(loaded.trainingPreferences)
           };
           context.value = merged;
-          // Auto-migrate legacy static 18-set default on existing saved goals that haven't been calibrated yet
           if (
             context.value.primaryGoal &&
             (!Array.isArray(context.value.primaryGoal.targetMuscleGroups) || context.value.primaryGoal.targetMuscleGroups.length === 0) &&
@@ -1128,6 +1294,11 @@
           }
           const rawLogs = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.LOGS, []);
           logs.value = Array.isArray(rawLogs) ? rawLogs : [];
+          const rawCardio = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.CARDIO_LOGS, []);
+          cardioLogs.value = Array.isArray(rawCardio) ? rawCardio : [];
+          const rawNotes = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_NOTES, []);
+          trainerNotes.value = Array.isArray(rawNotes) ? rawNotes : [];
+          recalculateTissueToleranceBaselines();
         }
 
         function buildDynamicStepZeroPrimers(ctx) {
@@ -1197,8 +1368,9 @@
         function saveContext(notify = false) {
           if (!window.BasementDB) return;
           context.value.chronicGuardrails = normalizeGuardrailList(context.value.chronicGuardrails);
-          context.value.trainingPreferences = normalizePreferenceList(context.value.trainingPreferences, context.value.modalityPreferences);
+          context.value.trainingPreferences = normalizePreferenceList(context.value.trainingPreferences);
           syncLegacyCadenceFlagsFromPreferences(context.value.trainingPreferences);
+          recalculateTissueToleranceBaselines();
           context.value.readinessScore = readinessScore.value;
           context.value.stepZeroPrimers = buildDynamicStepZeroPrimers(context.value);
           window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, context.value);
@@ -1278,7 +1450,7 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  contents: [{ parts: [{ text: `Calibrate a training block for goal: "${title}". User trains ${days} days/wk (${minM}-${maxM} min sessions, 3-round circuits). Secondary goal: "${secTitle}". Return ONLY JSON: {"weeklyTargetSets": number (realistic weekly goal-aligned working sets, e.g. 14-24 for focused muscle/joint goals or 36-54 for full-body conditioning), "durationWeeks": number (4-8), "targetMuscleGroups": array chosen from ["Lower", "Upper Push", "Upper Pull", "Shoulders", "Calves & Hips", "Core"]}.` }] }],
+                  contents: [{ parts: [{ text: `Calibrate a training block for goal: "${title}". User trains ${days} days/wk (${minM}-${maxM} min sessions, 3-round circuits). Secondary goal: "${secTitle}". Return ONLY JSON: {"weeklyTargetSets": number, "durationWeeks": number (4-8), "targetMuscleGroups": array chosen from ["Lower", "Upper Push", "Upper Pull", "Shoulders", "Calves & Hips", "Core"]}.` }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
@@ -1326,13 +1498,20 @@
           const exp = new Date();
           exp.setDate(exp.getDate() + Number(newInjuryDays.value || 14));
           if (!Array.isArray(context.value.activeTemporaryInjuries)) context.value.activeTemporaryInjuries = [];
+          const snapshot = computePrior7dStrainSnapshot(newInjuryRegion.value, todayIso.value);
           context.value.activeTemporaryInjuries.push({
             id: `inj-${Date.now()}`,
             name,
             region: newInjuryRegion.value,
-            expiresAt: exp.toISOString().slice(0, 10)
+            attribution: newInjuryAttribution.value || 'mixed',
+            contributingContext: newInjuryContext.value.trim() || '',
+            createdAt: todayIso.value,
+            expiresAt: exp.toISOString().slice(0, 10),
+            prior7dStrainSnapshot: snapshot,
+            active: true
           });
           newInjuryName.value = '';
+          newInjuryContext.value = '';
           saveContext(true);
         }
 
@@ -1381,7 +1560,6 @@
           const lower = text.toLowerCase();
           const updates = [];
 
-          // 1. Birthdate (YYYY-MM-DD, MM/DD/YYYY, Month DD, YYYY) or Age ("I am 46")
           const isoDate = text.match(/\b(19\d{2}|20\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])\b/);
           const usDate = text.match(/\b(0?[1-9]|1[0-2])\/(0?[1-9]|[12]\d|3[01])\/(19\d{2}|20\d{2})\b/);
           const monthMap = { jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03', apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07', aug: '08', august: '08', sep: '09', sept: '09', september: '09', oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12' };
@@ -1403,7 +1581,6 @@
             updates.push(`Age (~${ageMatch[1]} yrs)`);
           }
 
-          // 2. Weight (lbs / pounds)
           const weightMatch = lower.match(/(?:weigh|weight\s*(?:is|:)?|at)\s*(\d{2,3}(?:\.\d)?)\s*(?:lbs?|pounds?)?\b/) ||
                               lower.match(/\b(\d{2,3}(?:\.\d)?)\s*(?:lbs?|pounds?)\b/);
           if (weightMatch) {
@@ -1414,7 +1591,6 @@
             }
           }
 
-          // 3. Height (e.g., 5'11", 5 ft 11 in, 6 foot 1, 71 inches)
           const ftInMatch = lower.match(/\b([4-7])\s*(?:'|ft|feet|foot)\s*(?:(\d{1,2})\s*(?:"|in|inch|inches)?)?\b/);
           const onlyInMatch = lower.match(/\b(5[0-9]|6[0-9]|7[0-9]|8[0-4])\s*(?:in|inch|inches)\b/);
           if (ftInMatch) {
@@ -1430,7 +1606,6 @@
             updates.push(`Height (${context.value.heightFeet}'${context.value.heightInches}")`);
           }
 
-          // 4. Days per week & Session Window (Life & DOMS -> Weekly Modality Cadence)
           const dayMatch = lower.match(/(\d)\s*(?:days?|workouts?)\s*(?:a|per)?\s*week/);
           if (dayMatch) {
             context.value.modalityPreferences.targetDaysPerWeek = Number(dayMatch[1]);
@@ -1449,7 +1624,6 @@
             updates.push(`~${m}m window`);
           }
 
-          // 5. Primary Goal (if explicitly stated)
           const goalMatch = text.match(/(?:primary\s+goal\s*(?:is|:)?|my\s+goal\s*(?:is|:)?|focus\s+on)\s+([^.,;]+)/i);
           if (goalMatch && goalMatch[1].trim().length > 3) {
             context.value.primaryGoal.title = goalMatch[1].trim();
@@ -1457,26 +1631,6 @@
             context.value.primaryGoal.primaryLifts = [];
             context.value.primaryGoal.secondaryLifts = [];
             updates.push(`1° Goal (${context.value.primaryGoal.title})`);
-          }
-
-          // 6. DOMS / Soreness zones (Life & Prefs -> Local Muscle Soreness Map)
-          const zoneKeywords = [
-            { kw: ['quad'], zone: 'Quads' },
-            { kw: ['hamstring', 'glute'], zone: 'Hamstrings & Glutes' },
-            { kw: ['calf', 'calves'], zone: 'Calves & Shins' },
-            { kw: ['chest', 'pec'], zone: 'Chest & Front Delts' },
-            { kw: ['lat', 'upper back'], zone: 'Lats & Upper Back' },
-            { kw: ['shoulder', 'delt', 'arm', 'bicep', 'tricep'], zone: 'Side Delts & Arms' }
-          ];
-          if (lower.includes('sore') || lower.includes('tight')) {
-            if (!context.value.sorenessMap) context.value.sorenessMap = {};
-            const level = lower.includes('very sore') || lower.includes('sore') ? 'Sore ⊘' : 'Tight';
-            zoneKeywords.forEach(({ kw, zone }) => {
-              if (kw.some((k) => lower.includes(k))) {
-                context.value.sorenessMap[zone] = level;
-                updates.push(`${zone}: ${level}`);
-              }
-            });
           }
 
           return updates;
@@ -1490,7 +1644,6 @@
 
           const updatedFields = parseProfileLocally(text);
 
-          // Try Gemini structured extraction to map everything into Goals, Injuries, or Life & DOMS
           try {
             const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
             if (apiKey) {
@@ -1499,12 +1652,12 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   contents: [{ parts: [{ text: `Extract profile updates from the user's free-form statement: "${text}".
-Analyze their exact words and route every detail cleanly into the appropriate structured bucket:
-- Joint, anatomical, or chronic injury boundaries -> chronicGuardrails (concise actionable home-gym guardrail synthesized from what they actually said).
-- Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences (concise actionable rule synthesized from what they actually said).
-- Non-gym physical stressors (e.g. yard work, travel, long shifts, poor sleep) -> externalLifeLoads (concise descriptive labels).
-- Acute short-term injuries -> temporaryInjury ({name, region, days}).
-Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), sorenessZones (array of {zone, level} where zone is one of ["Quads", "Hamstrings & Glutes", "Calves & Shins", "Chest & Front Delts", "Lats & Upper Back", "Side Delts & Arms"] and level is "Tight" or "Sore ⊘"), temporaryInjury (optional {name, region, days}).` }] }],
+Analyze their exact words and route every detail cleanly:
+- Joint, anatomical, or chronic injury boundaries -> chronicGuardrails
+- Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences
+- Non-gym physical stressors (e.g. flag football, yard work, travel, long shifts) -> externalLifeLoads
+- Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
+Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), temporaryInjury (optional {name, region, days, attribution, contributingContext}).` }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
@@ -1519,7 +1672,6 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
                 if (parsed.targetDaysPerWeek) context.value.modalityPreferences.targetDaysPerWeek = Number(parsed.targetDaysPerWeek);
                 if (parsed.targetDurationMin) context.value.targetDurationMin = Number(parsed.targetDurationMin);
                 if (parsed.targetDurationMax) context.value.targetDurationMax = Number(parsed.targetDurationMax);
-                if (typeof parsed.preventBackToBackRuns === 'boolean') context.value.modalityPreferences.preventBackToBackRuns = parsed.preventBackToBackRuns;
                 if (Array.isArray(parsed.chronicGuardrails)) {
                   parsed.chronicGuardrails.forEach((rule) => {
                     if (appendChronicGuardrailLine(rule) && !updatedFields.includes('Chronic Guardrail added')) {
@@ -1543,66 +1695,30 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
                     }
                   });
                 }
-                if (Array.isArray(parsed.sorenessZones)) {
-                  if (!context.value.sorenessMap) context.value.sorenessMap = {};
-                  parsed.sorenessZones.forEach((sz) => {
-                    if (sz && sz.zone && sz.level) {
-                      context.value.sorenessMap[sz.zone] = sz.level;
-                      updatedFields.push(`${sz.zone}: ${sz.level}`);
-                    }
-                  });
-                }
                 if (parsed.temporaryInjury && parsed.temporaryInjury.name) {
                   const exp = new Date();
                   exp.setDate(exp.getDate() + Number(parsed.temporaryInjury.days || 14));
+                  const reg = parsed.temporaryInjury.region || 'lower_back';
+                  const attr = parsed.temporaryInjury.attribution || 'mixed';
                   if (!Array.isArray(context.value.activeTemporaryInjuries)) context.value.activeTemporaryInjuries = [];
                   context.value.activeTemporaryInjuries.push({
                     id: `inj-${Date.now()}`,
                     name: parsed.temporaryInjury.name,
-                    region: parsed.temporaryInjury.region || 'ankle',
-                    expiresAt: exp.toISOString().slice(0, 10)
+                    region: reg,
+                    attribution: attr,
+                    contributingContext: parsed.temporaryInjury.contributingContext || text,
+                    createdAt: todayIso.value,
+                    expiresAt: exp.toISOString().slice(0, 10),
+                    prior7dStrainSnapshot: computePrior7dStrainSnapshot(reg, todayIso.value),
+                    active: true
                   });
-                  updatedFields.push(`Injury (${parsed.temporaryInjury.name})`);
+                  updatedFields.push(`Injury (${parsed.temporaryInjury.name} • ${attr})`);
                 }
               }
             }
           } catch (_e) {}
 
-          // Route exercise dislikes/likes to preferences instead of dumping non-injury preferences into chronicGuardrails
           const lowText = text.toLowerCase();
-          if (lowText.match(/\b(hate|dislike|avoid|ban|no more|skip)\b/)) {
-            const prefs = context.value.preferences || { favorites: [], banned: [] };
-            if (window.BasementExercises && Array.isArray(window.BasementExercises.BASE_EXERCISES)) {
-              window.BasementExercises.BASE_EXERCISES.forEach((ex) => {
-                if (lowText.includes(ex.name.toLowerCase())) {
-                  prefs.favorites = (prefs.favorites || []).filter((n) => n !== ex.name);
-                  if (!prefs.banned.includes(ex.name)) {
-                    prefs.banned.push(ex.name);
-                    updatedFields.push(`Banned (${ex.name})`);
-                  }
-                }
-              });
-            }
-            context.value.preferences = prefs;
-            context.value.exercisePreferences = prefs;
-          }
-          if (lowText.match(/\b(love|favorite|prefer|enjoy)\b/)) {
-            const prefs = context.value.preferences || { favorites: [], banned: [] };
-            if (window.BasementExercises && Array.isArray(window.BasementExercises.BASE_EXERCISES)) {
-              window.BasementExercises.BASE_EXERCISES.forEach((ex) => {
-                if (lowText.includes(ex.name.toLowerCase())) {
-                  prefs.banned = (prefs.banned || []).filter((n) => n !== ex.name);
-                  if (!prefs.favorites.includes(ex.name)) {
-                    prefs.favorites.push(ex.name);
-                    updatedFields.push(`Favorite (${ex.name})`);
-                  }
-                }
-              });
-            }
-            context.value.preferences = prefs;
-            context.value.exercisePreferences = prefs;
-          }
-
           if (updatedFields.length === 0) {
             if (lowText.match(/\b(pain|injury|sprain|strain|tendon|joint|impingement|sciatica|hernia|flare|hurt|ache)\b/)) {
               if (appendChronicGuardrailLine(text)) {
@@ -1613,7 +1729,6 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
             }
           }
 
-          // Keep customCoachingVariables empty so nothing renders below the interviewer
           context.value.customCoachingVariables = [];
           interviewStatusMsg.value = `✓ Updated Profile & Preferences: ${updatedFields.join(' • ')}`;
           interviewInput.value = '';
@@ -1632,49 +1747,7 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
                 if (interviewInput.value.trim()) applyAiProfileInterview();
               }
             });
-            return;
           }
-          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-          if (!SR) return;
-          const rec = new SR();
-          rec.lang = 'en-US';
-          rec.continuous = true;
-          rec.interimResults = true;
-          isListeningInterview.value = true;
-          let silenceTimer = null;
-          let committed = interviewInput.value ? interviewInput.value.trim() + ' ' : '';
-          const finishTurn = () => {
-            clearTimeout(silenceTimer);
-            isListeningInterview.value = false;
-            try { rec.stop(); } catch (_e) {}
-            if (interviewInput.value.trim()) applyAiProfileInterview();
-          };
-          const resetSilence = () => {
-            clearTimeout(silenceTimer);
-            silenceTimer = setTimeout(finishTurn, 3000);
-          };
-          rec.onresult = (ev) => {
-            let interim = '';
-            for (let i = ev.resultIndex; i < ev.results.length; i++) {
-              const seg = ev.results[i][0].transcript || '';
-              if (ev.results[i].isFinal) committed += seg.trim() + ' ';
-              else interim += seg;
-            }
-            interviewInput.value = (committed + interim).replace(/\s+/g, ' ').trim();
-            if (isListeningInterview.value) resetSilence();
-          };
-          rec.onend = () => {
-            if (isListeningInterview.value) {
-              try { rec.start(); } catch (_e) { finishTurn(); }
-            }
-          };
-          rec.onerror = (ev) => {
-            if (ev && ev.error === 'no-speech' && isListeningInterview.value) return;
-            clearTimeout(silenceTimer);
-            isListeningInterview.value = false;
-          };
-          rec.start();
-          resetSilence();
         }
 
         onMounted(async () => {
@@ -1698,10 +1771,10 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
           customGoalPrompt, selectGoalPreset, buildCustomGoalWithAi,
           showNewSecondaryForm, customSecondaryTitle, createCustomSecondaryGoal,
           quickPreferenceLifts, favCount, banCount, isPrefFav, isPrefBan, togglePrefFavorite, togglePrefBanned,
-          newInjuryName, newInjuryRegion, newInjuryDays, normalizedInjuries, activeInjuryCount, addInjury, removeInjury,
+          newInjuryName, newInjuryRegion, newInjuryDays, newInjuryAttribution, newInjuryContext, attributionOptions,
+          normalizedInjuries, activeInjuryCount, activeToleranceBaselinesList, addInjury, removeInjury,
           domsZones,
-          lifeLoadPresets,
-newLifeLoadText, addCustomLifeLoad, toggleLifeLoad, normalizedGuardrails, activeGuardrailCount,
+          newLifeLoadText, addCustomLifeLoad, toggleLifeLoad, normalizedGuardrails, activeGuardrailCount,
           newGuardrailText, addGuardrailRule, toggleGuardrailActive, removeGuardrailRule,
           editingGuardrailIdx, editingGuardrailDraft, startEditGuardrail, saveEditGuardrail,
           normalizedPreferences, activePreferenceCount,

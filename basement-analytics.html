@@ -64,7 +64,6 @@
     <!-- TAB 1: 1. AI PRO TRAINER                                              -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'trainer'" class="space-y-3">
-      <!-- Multi-Horizon Selector -->
       <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
         <button
           v-for="h in horizons"
@@ -113,7 +112,7 @@
           </p>
         </div>
 
-        <!-- Conditional Balance Pill Bar: Lower-Leg Armor ONLY when lower-leg guardrails/injuries/goals are active -->
+        <!-- Conditional Balance Pill Bar -->
         <div v-if="hasLowerLegArmorFocus" class="grid grid-cols-3 gap-1.5 text-center font-mono">
           <div class="p-2 rounded-xl bg-slate-950 border border-slate-800">
             <div class="text-[10px] text-slate-400">Calf Sets</div>
@@ -158,7 +157,7 @@
             <input
               v-model="followUpQuestion"
               type="text"
-              placeholder="Ask about RPE drift, running recovery, or E1RM..."
+              placeholder="Ask about RPE drift, injury patterns, running recovery, or E1RM..."
               @keyup.enter="submitFollowUp"
               class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
             />
@@ -195,7 +194,6 @@
           </div>
         </div>
 
-        <!-- Active Mesocycle Auto-Status Pill -->
         <div class="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/30 flex items-center justify-between gap-2 text-[11px]">
           <div>
             <span class="font-black text-amber-300">Phase: {{ coachCtx.mesocyclePhase || 'Accumulation' }}</span>
@@ -204,7 +202,6 @@
           <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold shrink-0">AUTO</span>
         </div>
 
-        <!-- 3 Readiness Pillars -->
         <div class="grid grid-cols-3 gap-1.5 text-xs">
           <div class="p-2 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
             <div class="flex justify-between text-[10px]">
@@ -235,7 +232,6 @@
           </div>
         </div>
 
-        <!-- Graduate Trigger Button -->
         <button
           type="button"
           @click="openGraduatePicker"
@@ -244,13 +240,11 @@
           {{ showGraduateDrawer ? 'Cancel Graduation ▲' : '🔄 Graduate 1° to ~30% Maintenance → Choose Next Block ▼' }}
         </button>
 
-        <!-- Interactive Next-Goal Selection Drawer -->
         <div v-if="showGraduateDrawer" class="p-3 rounded-xl bg-slate-950 border border-indigo-500/50 space-y-2.5 text-xs">
           <div class="text-[11px] text-slate-300 leading-snug">
             Moves <strong class="text-white">{{ coachCtx.primaryGoal?.title }}</strong> into <strong>~30% Maintenance</strong> and starts a fresh <strong>Wk 1</strong> Primary Block:
           </div>
 
-          <!-- Option A: Promote existing Secondary Goal if present -->
           <button
             v-if="coachCtx.secondaryGoal?.title"
             type="button"
@@ -261,7 +255,6 @@
             ⬆️ Promote Current 2° Goal: "{{ coachCtx.secondaryGoal.title }}"
           </button>
 
-          <!-- Option B: AI-Recommended Next Block based on logs -->
           <button
             type="button"
             @click="nextPrimaryGoalInput = aiRecommendedNextGoal.title"
@@ -272,7 +265,6 @@
             <div class="text-[10px] text-slate-400">{{ aiRecommendedNextGoal.reason }}</div>
           </button>
 
-          <!-- Option C: Custom Goal Input -->
           <div>
             <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Or Enter Your Own Next Primary Goal:</label>
             <input
@@ -299,7 +291,6 @@
     <!-- TAB 2: 2. E1RM & VOLUME                                               -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'volume'" class="space-y-3">
-      <!-- 7-Day Acute vs 6-Week Chronic Rollups -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <h2 class="text-sm font-black text-white">7-Day Acute vs. 6-Week Chronic Workload</h2>
         <div class="grid grid-cols-2 gap-2 text-xs">
@@ -307,14 +298,14 @@
             <div class="text-[10px] font-black text-emerald-400">LAST 7 DAYS</div>
             <div class="text-slate-200 font-bold">{{ rollup7d.tonnage.toLocaleString() }} lb tonnage</div>
             <div class="text-[11px] text-slate-400">{{ rollup7d.sets }} sets • Avg RPE {{ rollup7d.avgRpe }}</div>
-            <div class="text-[11px] text-slate-400">{{ rollup7d.runMiles }} mi run • {{ rollup7d.rowMins }}m row</div>
+            <div class="text-[11px] text-slate-400">{{ rollup7d.runMiles }} mi run/walk • {{ rollup7d.rowMins }}m row</div>
             <div class="text-[11px] text-amber-300">🔥 {{ rollup7d.saunaMins }}m Sauna</div>
           </div>
           <div class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-1">
             <div class="text-[10px] font-black text-indigo-400">LAST 6 WEEKS (42D)</div>
             <div class="text-slate-200 font-bold">{{ rollup42d.tonnage.toLocaleString() }} lb tonnage</div>
             <div class="text-[11px] text-slate-400">{{ rollup42d.sets }} sets • Avg RPE {{ rollup42d.avgRpe }}</div>
-            <div class="text-[11px] text-slate-400">{{ rollup42d.runMiles }} mi run • {{ rollup42d.rowMins }}m row</div>
+            <div class="text-[11px] text-slate-400">{{ rollup42d.runMiles }} mi run/walk • {{ rollup42d.rowMins }}m row</div>
             <div class="text-[11px] text-amber-300">🔥 {{ rollup42d.saunaMins }}m Sauna</div>
           </div>
         </div>
@@ -375,44 +366,88 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- TAB 3: 3. CORRELATIONS (8-HYPOTHESIS A/B SCANNER)                     -->
+    <!-- TAB 3: 3. CORRELATIONS (CACHED MONTHLY DEEP AI AUDIT + INJURY PATTERNS) -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'correlations'" class="space-y-3">
+      <!-- Deep AI Correlation & Injury Pattern Scanner Card -->
       <div class="rounded-2xl bg-emerald-950/30 border border-emerald-700/50 p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-black text-white">Hey — We Noticed These Top 2 Correlations in Your Data</h2>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 block">
+              Monthly Deep AI Correlation &amp; Injury Audit
+            </span>
+            <h2 class="text-sm font-black text-white mt-0.5">
+              {{ correlationCacheState.lastScannedAt ? `Last Deep Audit: ${correlationCacheState.lastScannedAt.slice(0, 10)}` : 'Live Pattern & Injury Lead-Up Analysis' }}
+            </h2>
+            <span class="text-[10px] font-mono text-slate-400 block">
+              Auto-refreshes every 30 days (or 20+ new workouts) • Cached for instant load
+            </span>
+          </div>
           <button
             type="button"
-            @click="showAllHypotheses = !showAllHypotheses"
+            @click="runDeepCorrelationAudit(true)"
+            :disabled="correlationScanLoading"
+            class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px] shrink-0 disabled:opacity-40 shadow"
+          >
+            {{ correlationScanLoading ? 'Scanning...' : '✨ Run Deep Scan' }}
+          </button>
+        </div>
+
+        <!-- Injury Lead-Up & Pre-Injury Comment Early-Warning Findings -->
+        <div v-if="injuryLeadUpInsights.length > 0" class="p-3 rounded-xl bg-rose-950/35 border border-rose-500/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-rose-300">
+              🩺 Multi-Injury Lead-Up &amp; Early-Warning Comment Audit
+            </span>
+            <span class="text-[10px] font-mono text-rose-200">{{ allHistoricalInjuries.length }} injury event(s)</span>
+          </div>
+          <div v-for="(ins, idx) in injuryLeadUpInsights" :key="idx" class="text-xs text-slate-200 space-y-1 border-t border-rose-500/25 pt-1.5 first:border-0 first:pt-0">
+            <div class="font-bold text-white">{{ ins.headline }}</div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">{{ ins.detail }}</p>
+            <div v-if="ins.warningKeywords && ins.warningKeywords.length" class="text-[10px] font-mono text-amber-300">
+              🗣️ Pre-Injury Check-In Signals Flagged: {{ ins.warningKeywords.join(' • ') }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Discovered Correlations (Unbounded AI Findings + Verified Empirical Evidence) -->
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs font-black text-white">Discovered Training, Recovery &amp; Injury Patterns</span>
+          <button
+            v-if="displayedCorrelations.length > 2 || allCorrelationsList.length > 2"
+            type="button"
+            @click="showAllCorrelations = !showAllCorrelations"
             class="text-[10px] font-bold text-emerald-300 underline shrink-0"
           >
-            {{ showAllHypotheses ? 'Top 2 ▲' : 'Show All 8 Scanned ▼' }}
+            {{ showAllCorrelations ? 'Show Top 2 ▲' : `Show All (${allCorrelationsList.length}) ▼` }}
           </button>
         </div>
 
         <div
-          v-for="(item, idx) in displayedHypotheses"
-          :key="item.id"
+          v-for="(item, idx) in displayedCorrelations"
+          :key="item.id || idx"
           class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2"
         >
           <div class="flex items-center justify-between text-[10px] font-mono">
-            <span class="font-black text-emerald-400">#{{ idx + 1 }} SIGNAL • SCORE {{ item.effectScore }}</span>
-            <span class="text-slate-400">{{ item.matchedDates.length }} matched days</span>
+            <span class="font-black text-emerald-400">
+              #{{ idx + 1 }} {{ item.categoryBadge || 'DISCOVERED SIGNAL' }} • CONFIDENCE {{ item.effectScore }}%
+            </span>
+            <span v-if="item.matchedDates && item.matchedDates.length" class="text-slate-400">{{ item.matchedDates.length }} matched days</span>
           </div>
           <div class="text-xs font-black text-white">{{ item.headline }}</div>
           <p class="text-[11px] text-slate-300 leading-relaxed">{{ item.detail }}</p>
-          <div class="grid grid-cols-2 gap-2 text-[10px] font-mono pt-1">
+          <div v-if="item.groupALabel && item.groupBLabel" class="grid grid-cols-2 gap-2 text-[10px] font-mono pt-1">
             <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
-              <div class="text-emerald-400 font-bold">Group A: {{ item.groupALabel }}</div>
+              <div class="text-emerald-400 font-bold">{{ item.groupALabel }}</div>
               <div class="text-white mt-0.5">{{ item.groupAVal }}</div>
             </div>
             <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
-              <div class="text-indigo-400 font-bold">Group B: {{ item.groupBLabel }}</div>
+              <div class="text-indigo-400 font-bold">{{ item.groupBLabel }}</div>
               <div class="text-white mt-0.5">{{ item.groupBVal }}</div>
             </div>
           </div>
-          <div v-if="item.matchedDates.length" class="text-[10px] font-mono text-slate-400">
-            📅 Matched Log Dates: {{ item.matchedDates.slice(0, 4).join(', ') }}
+          <div v-if="item.matchedDates && item.matchedDates.length" class="text-[10px] font-mono text-slate-400">
+            📅 Evidence Dates: {{ item.matchedDates.slice(0, 5).join(', ') }}
           </div>
         </div>
       </div>
@@ -434,7 +469,7 @@
         const followUpQuestion = ref('');
         const followUpAnswer = ref('');
         const isListeningQa = ref(false);
-        const showAllHypotheses = ref(false);
+        const showAllCorrelations = ref(false);
         const selectedE1rmExercise = ref('Goblet Squat');
         const syncToast = ref('');
 
@@ -474,8 +509,8 @@
 
         function extractCardioDirectiveFromProse(proseText) {
           if (!proseText || typeof proseText !== 'string') return '';
-          if (/swap(?:ping)?\s+(?:your\s+)?(?:next\s+)?(?:scheduled\s+)?run|low-impact\s+incline\s+walk|offload\s+your\s+hip|skip\s+running|avoid\s+running/i.test(proseText)) {
-            return 'Swap high-impact run for low-impact incline walk or row to offload hip/lower back';
+          if (/swap(?:ping)?\s+(?:your\s+)?(?:next\s+)?(?:scheduled\s+)?run|low-impact\s+incline\s+walk|recovery\s+walk|offload\s+your\s+hip|skip\s+running|avoid\s+running/i.test(proseText)) {
+            return 'Swap high-impact run for low-impact recovery walk or row to offload hip/lower back';
           }
           return '';
         }
@@ -496,11 +531,20 @@
           return effective.toFixed(1);
         });
 
+        const allHistoricalInjuries = computed(() => {
+          const list = Array.isArray(coachCtx.value.activeTemporaryInjuries) ? coachCtx.value.activeTemporaryInjuries : [];
+          return list.filter((x) => x && typeof x === 'object');
+        });
+
+        const trainingLinkedInjuries = computed(() => {
+          return allHistoricalInjuries.value.filter((i) => i.attribution === 'training_overload' || i.attribution === 'mixed');
+        });
+
         const hasLowerLegArmorFocus = computed(() => {
           const activeGuards = (coachCtx.value.chronicGuardrails || [])
             .filter((g) => (typeof g === 'string' ? true : g.active !== false))
             .map((g) => (typeof g === 'string' ? g : `${g.label || ''} ${g.region || ''}`).toLowerCase());
-          const activeInjs = (coachCtx.value.activeTemporaryInjuries || [])
+          const activeInjs = allHistoricalInjuries.value
             .filter((i) => !i.expiresAt || i.expiresAt >= todayIso.value)
             .map((i) => `${i.name || ''} ${i.region || ''}`.toLowerCase());
           const goalText = `${coachCtx.value.primaryGoal?.title || ''} ${coachCtx.value.secondaryGoal?.title || ''}`.toLowerCase();
@@ -548,21 +592,25 @@
           const { calfSets, hipSets, tibialisSets, upperSets, lowerSets, coreSets } = balanceStats.value;
           const r7 = rollup7d.value;
           const avgR = Number(r7.avgRpe) || 8.0;
+          const latestLinkedInj = trainingLinkedInjuries.value[trainingLinkedInjuries.value.length - 1];
+          const injuryAccountabilityNote = latestLinkedInj
+            ? ` I'm also factoring in your ${latestLinkedInj.name} (${latestLinkedInj.attribution === 'mixed' ? 'external sport + prior lifting fatigue' : 'training-load linked'})—we're monitoring your ${latestLinkedInj.region.replace('_', ' ')} tolerance baseline and keeping early-warning checks active so you build back stronger without repeating that spike.`
+            : '';
           const latestNote = trainerNotes.value[0]?.transcript ? ` You also mentioned "${trainerNotes.value[0].transcript}" in your recent check-in, so I'm keeping joint stress controlled.` : '';
           if (strengthLogs.value.length === 0) {
-            return `You haven't logged any lifts yet—once you knock out your first session, I'll track your effort drift, recovery spacing, and strength progression here.`;
+            return `You haven't logged any lifts yet—once you knock out your first session, I'll track your effort drift, recovery spacing, and strength progression here.${injuryAccountabilityNote}`;
           }
           if (avgR >= 8.9) {
-            return `You've been pushing near redline effort lately (averaging RPE ${avgR} across ${r7.sets} sets this week). Instead of grinding harder, pull back to RPE ${targetRpe.value} over the next couple sessions with strict 3-second lowering so your tendons and nervous system supercompensate.${latestNote}`;
+            return `You've been pushing near redline effort lately (averaging RPE ${avgR} across ${r7.sets} sets this week). Instead of grinding harder, pull back to RPE ${targetRpe.value} over the next couple sessions with strict 3-second lowering so your tendons and nervous system supercompensate.${injuryAccountabilityNote}${latestNote}`;
           }
           if (avgR < 7.4) {
-            return `Your recent sessions look very manageable at an average RPE of ${avgR}—you've got plenty left in the tank. Let's step up to RPE ${targetRpe.value} on your next circuit by slowing down the eccentric to 3 seconds or bumping dumbbell weight by 2.5–5 lb.${latestNote}`;
+            return `Your recent sessions look very manageable at an average RPE of ${avgR}—you've got plenty left in the tank. Let's step up to RPE ${targetRpe.value} on your next circuit by slowing down the eccentric to 3 seconds or bumping dumbbell weight by 2.5–5 lb.${injuryAccountabilityNote}${latestNote}`;
           }
           if (hasLowerLegArmorFocus.value && (hipSets < calfSets || tibialisSets < 2)) {
-            return `Your effort is right in the sweet spot (RPE ${avgR}), and consistency is solid (${r7.sets} sets, ${r7.runMiles} mi run, ${r7.rowMins}m row this week). One thing to watch: your calf work (${calfSets} sets) is outpacing your hip stabilizers (${hipSets} sets) and front-shin tibialis work (${tibialisSets} sets)—I've queued extra clamshells and tibialis raises into your next circuit to keep your lower legs bullet-proof.${latestNote}`;
+            return `Your effort is right in the sweet spot (RPE ${avgR}), and consistency is solid (${r7.sets} sets, ${r7.runMiles} mi run/walk, ${r7.rowMins}m row this week). One thing to watch: your calf work (${calfSets} sets) is outpacing your hip stabilizers (${hipSets} sets) and front-shin tibialis work (${tibialisSets} sets)—I've queued extra clamshells and tibialis raises into your next circuit to keep your lower legs bullet-proof.${injuryAccountabilityNote}${latestNote}`;
           }
           const weakestGroup = upperSets <= lowerSets && upperSets <= coreSets ? 'upper-body' : (lowerSets <= coreSets ? 'lower-body' : 'core stability');
-          return `You're right in the productive sweet spot—averaging RPE ${avgR} across ${r7.sets} sets this week with ${r7.saunaMins} minutes of sauna recovery. Your split is balanced (${upperSets} upper / ${lowerSets} lower / ${coreSets} core), though ${weakestGroup} volume is slightly lighter, so I'll give that extra priority in your upcoming circuit.${latestNote}`;
+          return `You're right in the productive sweet spot—averaging RPE ${avgR} across ${r7.sets} sets this week with ${r7.saunaMins} minutes of sauna recovery. Your split is balanced (${upperSets} upper / ${lowerSets} lower / ${coreSets} core), though ${weakestGroup} volume is slightly lighter, so I'll give that extra priority in your upcoming circuit.${injuryAccountabilityNote}${latestNote}`;
         });
 
         async function generateProTrainerCoaching(force = false) {
@@ -576,7 +624,7 @@
           try {
             const r7 = rollup7d.value;
             const r42 = rollup42d.value;
-            const recentNotes = trainerNotes.value.slice(0, 3).map((n) => `[${n.date} ${n.phase}]: ${n.transcript}`).join(' | ') || 'None';
+            const recentNotes = trainerNotes.value.slice(0, 5).map((n) => `[${n.date} ${n.phase}]: ${n.transcript}`).join(' | ') || 'None';
             const formatLiftWithAudit = (l) => {
               const src = l.selectionSource && l.selectionSource !== 'legacy' ? ` [${l.selectionSource}]` : '';
               const rx = (l.prescribedWeight != null && (Number(l.prescribedWeight) !== Number(l.weight) || Number(l.prescribedReps || l.reps) !== Number(l.reps)))
@@ -592,18 +640,28 @@
               const detail = (c.modality || '').toLowerCase().includes('row')
                 ? `${c.duration}m @ Res ${c.resistance ?? 12}, RPE ${c.rpe}`
                 : `${c.duration}m, ${c.distance ?? 0}mi @ ${c.incline ?? 0}% incline, RPE ${c.rpe}`;
-              const rxCompare = (c.prescribedRpe != null && Number(c.rpe) > Number(c.prescribedRpe))
-                ? ` (prescribed RPE ${c.prescribedRpe} -> actual RPE ${c.rpe})`
-                : '';
-              return `${c.date}: ${c.modality}${src} ${detail}${aiRec}${rxCompare}`;
+              return `${c.date}: ${c.modality}${src} ${detail}${aiRec}`;
             };
             const recentLifts = strengthLogs.value.slice(0, 15).map(formatLiftWithAudit).join('; ');
             const recentCardioAudit = cardioLogs.value.slice(0, 8).map(formatCardioWithAudit).join('; ') || 'None';
-            const prompt = `You are a sharp, encouraging personal trainer talking directly to your athlete (do NOT just recite raw stats—interpret what is going well, spot hidden fatigue or imbalances, and give 2 concrete coaching adjustments for this week).
+            const injuryHistorySummary = allHistoricalInjuries.value.map((inj) => ({
+              name: inj.name,
+              region: inj.region,
+              attribution: inj.attribution || 'external_only',
+              context: inj.contributingContext || '',
+              date: inj.createdAt || '',
+              expiresAt: inj.expiresAt || '',
+              leadUp7d: inj.prior7dStrainSnapshot || null
+            }));
+
+            const prompt = `You are a sharp, accountable, encouraging personal trainer talking directly to your athlete (do NOT just recite raw stats—interpret what is going well, spot hidden fatigue or imbalances, take honest accountability if a past or active injury was linked to prior workout fatigue/overload, and give 2 concrete coaching adjustments for this week).
 Horizon selected: ${activeHorizon.value}
 Primary Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (Week ${coachCtx.value.primaryGoal?.currentWeek || 1}/${coachCtx.value.primaryGoal?.durationWeeks || 6}, Phase: ${coachCtx.value.mesocyclePhase || 'Accumulation'})
-7-Day Summary: ${r7.sets} sets, ${r7.tonnage} lb tonnage, Avg RPE ${r7.avgRpe}, ${r7.runMiles} mi run, ${r7.rowMins} min row, ${r7.saunaMins} min sauna.
-42-Day Summary: ${r42.sets} sets, Avg RPE ${r42.avgRpe}, ${r42.runMiles} mi run, ${r42.rowMins} min row.
+7-Day Summary: ${r7.sets} sets, ${r7.tonnage} lb tonnage, Avg RPE ${r7.avgRpe}, ${r7.runMiles} mi run/walk, ${r7.rowMins} min row, ${r7.saunaMins} min sauna.
+42-Day Summary: ${r42.sets} sets, Avg RPE ${r42.avgRpe}, ${r42.runMiles} mi run/walk, ${r42.rowMins} min row.
+Injury History & Training-Load Attribution: ${JSON.stringify(injuryHistorySummary)}
+Adaptive Tissue Tolerance Baselines (progressive monitoring thresholds, not hard ceilings): ${JSON.stringify(coachCtx.value.tissueToleranceBaselines || {})}
+Discovered Injury Lead-Up & Early Warning Signs: ${JSON.stringify(injuryLeadUpInsights.value)}
 Recent Lifts: ${recentLifts}
 Recent Cardio (with AI Pick vs. Actual Audit): ${recentCardioAudit}
 Recent Check-In / Post-Workout Notes: ${recentNotes}
@@ -612,10 +670,10 @@ Active Guardrails: ${JSON.stringify(coachCtx.value.chronicGuardrails || [])}
 
 Return ONLY valid JSON with these exact keys:
 {
-  "coachTake": "3-4 conversational sentences of genuine coaching feedback (what's working, what to watch out for, and what we're adjusting next).",
+  "coachTake": "3-4 conversational sentences of genuine coaching feedback (acknowledging any training-linked injury accountability if present, what's working, what early warning signs to watch, and what we're adjusting next).",
   "recommendedMaxRpe": number (between 6.5 and 8.5; MUST match any RPE cap mentioned in coachTake, e.g., 7.0 if capping lifts at RPE 7 this week),
   "recoveryFocus": "short phrase describing primary tissue/recovery focus or empty string",
-  "cardioSwapDirective": "short directive if swapping high-impact running for incline walk/row/bike, otherwise empty string"
+  "cardioSwapDirective": "short directive if swapping high-impact running for low-impact recovery walk/row, otherwise empty string"
 }`;
 
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
@@ -674,7 +732,7 @@ Return ONLY valid JSON with these exact keys:
           const sa = saunaLogs.value.filter((x) => (x.date || '') >= cutIso);
           const tonnage = s.reduce((sum, x) => sum + (Number(x.weight) || 0) * (Number(x.reps) || 0), 0);
           const avgRpe = s.length ? (s.reduce((sum, x) => sum + (Number(x.rpe) || 8), 0) / s.length).toFixed(1) : '8.0';
-          const runMiles = c.filter((x) => (x.modality || '').toLowerCase().includes('run')).reduce((sum, x) => sum + (Number(x.distance) || 0), 0).toFixed(1);
+          const runMiles = c.filter((x) => /run|walk/.test((x.modality || '').toLowerCase())).reduce((sum, x) => sum + (Number(x.distance) || 0), 0).toFixed(1);
           const rowMins = c.filter((x) => (x.modality || '').toLowerCase().includes('row')).reduce((sum, x) => sum + (Number(x.duration) || 0), 0);
           const saunaMins = sa.reduce((sum, x) => sum + (Number(x.duration) || 0), 0);
           return { sets: s.length, tonnage, avgRpe, runMiles, rowMins, saunaMins };
@@ -744,7 +802,75 @@ Return ONLY valid JSON with these exact keys:
 
         const e1rmSvgPolyline = computed(() => e1rmSvgCoords.value.map((p) => `${p.x},${p.y}`).join(' '));
 
-        const allHypotheses = computed(() => {
+        // =====================================================================
+        // MULTI-INJURY LEAD-UP & PRE/POST COMMENT CORRELATION ANALYZER
+        // =====================================================================
+        const injuryLeadUpInsights = computed(() => {
+          const injs = allHistoricalInjuries.value;
+          if (!injs.length) return [];
+
+          const byRegion = {};
+          injs.forEach((inj) => {
+            const reg = inj.region || 'general';
+            if (!byRegion[reg]) byRegion[reg] = [];
+            byRegion[reg].push(inj);
+          });
+
+          const insights = [];
+          Object.entries(byRegion).forEach(([region, list]) => {
+            const linkedCount = list.filter((x) => x.attribution === 'training_overload' || x.attribution === 'mixed').length;
+            const leadUpRpes = [];
+            const leadUpNotes = [];
+
+            list.forEach((inj) => {
+              const injDate = inj.createdAt || todayIso.value;
+              const cut = new Date(injDate + 'T12:00:00');
+              cut.setDate(cut.getDate() - 10);
+              const cutIso = cut.toISOString().slice(0, 10);
+
+              if (inj.prior7dStrainSnapshot && inj.prior7dStrainSnapshot.avgRpe) {
+                leadUpRpes.push(Number(inj.prior7dStrainSnapshot.avgRpe));
+              }
+              const precedingNotes = trainerNotes.value.filter((n) => (n.date || '') >= cutIso && (n.date || '') <= injDate);
+              precedingNotes.forEach((n) => {
+                if (n.transcript) leadUpNotes.push(n.transcript);
+              });
+              if (inj.contributingContext) leadUpNotes.push(inj.contributingContext);
+            });
+
+            const symptomTokens = ['tight', 'weak', 'stiff', 'sore', 'heavy', 'pop', 'pull', 'fatigue', 'dead', 'football', 'ache', 'twinge'];
+            const matchedKeywords = [...new Set(
+              symptomTokens.filter((tok) => leadUpNotes.some((txt) => txt.toLowerCase().includes(tok)))
+            )];
+
+            const avgLeadRpe = leadUpRpes.length
+              ? (leadUpRpes.reduce((a, b) => a + b, 0) / leadUpRpes.length).toFixed(1)
+              : null;
+
+            insights.push({
+              region,
+              headline: `${region.replace('_', ' ').toUpperCase()}: ${list.length} Recorded Event(s)${linkedCount > 0 ? ` (${linkedCount} Training-Fatigue Linked)` : ''}`,
+              detail: avgLeadRpe
+                ? `In the 7–10 days preceding these ${region.replace('_', ' ')} setbacks, your average strain hit RPE ${avgLeadRpe}${linkedCount > 0 ? ' with cumulative fatigue before external/high-load stress' : ''}. Future check-ins mentioning these early warning cues will automatically trigger a lighter ramp.`
+                : `Tracked across ${list.length} incident(s) to monitor pre-injury check-in notes and workload spikes.`,
+              warningKeywords: matchedKeywords
+            });
+          });
+
+          return insights;
+        });
+
+        // =====================================================================
+        // CACHED MONTHLY DEEP AI CORRELATION AUDIT (WITH EMPIRICAL FALLBACK)
+        // =====================================================================
+        const correlationCacheState = ref({
+          lastScannedAt: null,
+          logCountAtScan: 0,
+          findings: []
+        });
+        const correlationScanLoading = ref(false);
+
+        const empiricalFallbackCorrelations = computed(() => {
           const prevDayIso = (iso) => {
             const d = new Date(iso + 'T12:00:00');
             d.setDate(d.getDate() - 1);
@@ -752,62 +878,31 @@ Return ONLY valid JSON with these exact keys:
           };
           const avgOf = (arr, fn) => arr.length ? (arr.reduce((s, x) => s + fn(x), 0) / arr.length) : null;
           const saunaDateSet = new Set(saunaLogs.value.map((s) => s.date));
-          const runDateSet = new Set(cardioLogs.value.filter((c) => (c.modality || '').toLowerCase().includes('run')).map((c) => c.date));
-          const rowDateSet = new Set(cardioLogs.value.filter((c) => (c.modality || '').toLowerCase().includes('row')).map((c) => c.date));
+          const runDateSet = new Set(cardioLogs.value.filter((c) => /run|walk/.test((c.modality || '').toLowerCase())).map((c) => c.date));
           const liftDateSet = new Set(strengthLogs.value.map((l) => l.date));
 
-          // 1. Prior-day sauna vs next-day strength RPE
           const postSaunaSets = strengthLogs.value.filter((l) => saunaDateSet.has(prevDayIso(l.date)));
           const noSaunaSets = strengthLogs.value.filter((l) => !saunaDateSet.has(prevDayIso(l.date)));
           const rpePostSauna = avgOf(postSaunaSets, (x) => Number(x.rpe) || 8.0);
           const rpeNoSauna = avgOf(noSaunaSets, (x) => Number(x.rpe) || 8.0);
           const saunaMatched = [...new Set(postSaunaSets.map((x) => x.date))];
 
-          // 2. Prior-day run vs next-day strength RPE
           const postRunSets = strengthLogs.value.filter((l) => runDateSet.has(prevDayIso(l.date)));
           const noRunSets = strengthLogs.value.filter((l) => !runDateSet.has(prevDayIso(l.date)));
           const rpePostRun = avgOf(postRunSets, (x) => Number(x.rpe) || 8.0);
           const rpeNoRun = avgOf(noRunSets, (x) => Number(x.rpe) || 8.0);
           const runMatched = [...new Set(postRunSets.map((x) => x.date))];
 
-          // 3. 48h rested vs back-to-back lift days
           const b2bSets = strengthLogs.value.filter((l) => liftDateSet.has(prevDayIso(l.date)));
           const restedSets = strengthLogs.value.filter((l) => !liftDateSet.has(prevDayIso(l.date)));
           const rpeB2b = avgOf(b2bSets, (x) => Number(x.rpe) || 8.0);
           const rpeRested = avgOf(restedSets, (x) => Number(x.rpe) || 8.0);
 
-          // 4. Prior-day Row vs Prior-day Run
-          const postRowSets = strengthLogs.value.filter((l) => rowDateSet.has(prevDayIso(l.date)));
-          const rpePostRow = avgOf(postRowSets, (x) => Number(x.rpe) || 8.0);
-
-          // 5. Weekend vs Workweek output
-          const wkndSets = strengthLogs.value.filter((l) => { const day = new Date(l.date + 'T12:00:00').getDay(); return day === 0 || day === 6; });
-          const wkdySets = strengthLogs.value.filter((l) => { const day = new Date(l.date + 'T12:00:00').getDay(); return day >= 1 && day <= 5; });
-          const avgRepsWknd = avgOf(wkndSets, (x) => Number(x.reps) || 10);
-          const avgRepsWkdy = avgOf(wkdySets, (x) => Number(x.reps) || 10);
-
-          // 6. Lower vs Upper RPE
-          const lowerSets = strengthLogs.value.filter((l) => /squat|lunge|rdl|deadlift|bridge|calf/.test((l.exercise || '').toLowerCase()));
-          const upperSets = strengthLogs.value.filter((l) => !/squat|lunge|rdl|deadlift|bridge|calf/.test((l.exercise || '').toLowerCase()));
-          const rpeLower = avgOf(lowerSets, (x) => Number(x.rpe) || 8.0);
-          const rpeUpper = avgOf(upperSets, (x) => Number(x.rpe) || 8.0);
-
-          // 7. Heavy (>=45 lb) vs Moderate (<45 lb) RPE
-          const heavySets = strengthLogs.value.filter((l) => Number(l.weight) >= 45);
-          const modSets = strengthLogs.value.filter((l) => Number(l.weight) > 0 && Number(l.weight) < 45);
-          const rpeHeavy = avgOf(heavySets, (x) => Number(x.rpe) || 8.0);
-          const rpeMod = avgOf(modSets, (x) => Number(x.rpe) || 8.0);
-
-          // 8. Rowing sessions count & avg RPE
-          const rowLogs = cardioLogs.value.filter((c) => (c.modality || '').toLowerCase().includes('row'));
-          const runLogs = cardioLogs.value.filter((c) => (c.modality || '').toLowerCase().includes('run'));
-          const rpeRowCardio = avgOf(rowLogs, (x) => Number(x.rpe) || 7.5);
-          const rpeRunCardio = avgOf(runLogs, (x) => Number(x.rpe) || 7.5);
-
           return [
             {
               id: 'prior-sauna',
-              effectScore: saunaMatched.length ? Math.min(96, 70 + saunaMatched.length * 6) : 35,
+              categoryBadge: 'RECOVERY CORRELATION',
+              effectScore: saunaMatched.length ? Math.min(95, 72 + saunaMatched.length * 5) : 45,
               headline: 'Prior-Day Traditional Sauna vs. Next-Day Strength Effort',
               detail: saunaMatched.length
                 ? `Across ${saunaMatched.length} post-sauna training day(s), your average lifting RPE was ${rpePostSauna.toFixed(1)} vs. ${rpeNoSauna ? rpeNoSauna.toFixed(1) : '8.0'} without prior sauna.`
@@ -819,88 +914,176 @@ Return ONLY valid JSON with these exact keys:
               matchedDates: saunaMatched
             },
             {
-              id: 'run-lower-spacing',
-              effectScore: runMatched.length ? Math.min(94, 68 + runMatched.length * 6) : 38,
-              headline: '48h Spacing Between Runs & Strength Circuits',
+              id: 'cardio-lift-spacing',
+              categoryBadge: 'LOAD SPACING',
+              effectScore: runMatched.length ? Math.min(92, 68 + runMatched.length * 5) : 42,
+              headline: 'Spacing Between Run/Walk Sessions & Strength Circuits',
               detail: runMatched.length
-                ? `Lifting the day after a run averaged RPE ${rpePostRun.toFixed(1)} vs. RPE ${rpeNoRun ? rpeNoRun.toFixed(1) : '8.0'} when separated from running.`
-                : 'Keeping 48h clearance between runs and lower-body circuits protects shins and Achilles tendons.',
-              groupALabel: `48h Cleared (${noRunSets.length} sets)`,
+                ? `Lifting the day after a run/walk averaged RPE ${rpePostRun.toFixed(1)} vs. RPE ${rpeNoRun ? rpeNoRun.toFixed(1) : '8.0'} with a recovery buffer.`
+                : 'Keeping recovery clearance between high-impact sessions and heavy circuits protects joints and tendons.',
+              groupALabel: `Buffered (${noRunSets.length} sets)`,
               groupAVal: rpeNoRun ? `Avg RPE ${rpeNoRun.toFixed(1)}` : 'Baseline',
-              groupBLabel: `Day After Run (${postRunSets.length} sets)`,
+              groupBLabel: `Day After Cardio (${postRunSets.length} sets)`,
               groupBVal: rpePostRun ? `Avg RPE ${rpePostRun.toFixed(1)}` : '0 overlap',
               matchedDates: runMatched
             },
             {
-              id: 'lift-48h-spacing',
-              effectScore: b2bSets.length ? 80 : 52,
-              headline: 'Rested vs. Back-to-Back Lifting Effort',
-              detail: `Compares perceived exertion on Day 2 of back-to-back lifting against sessions with a rest or cardio buffer day.`,
+              id: 'lift-b2b',
+              categoryBadge: 'FATIGUE DRIFT',
+              effectScore: b2bSets.length ? 80 : 40,
+              headline: 'Rested vs. Back-to-Back Lifting Exertion',
+              detail: 'Compares perceived exertion on Day 2 of back-to-back lifting against sessions with a rest or cardio buffer day.',
               groupALabel: `Rested / Split (${restedSets.length} sets)`,
               groupAVal: rpeRested ? `Avg RPE ${rpeRested.toFixed(1)}` : 'No data',
               groupBLabel: `Back-to-Back (${b2bSets.length} sets)`,
               groupBVal: rpeB2b ? `Avg RPE ${rpeB2b.toFixed(1)}` : '0 back-to-back',
               matchedDates: [...new Set(b2bSets.map((x) => x.date))]
-            },
-            {
-              id: 'row-vs-run',
-              effectScore: postRowSets.length ? 78 : 48,
-              headline: 'Next-Day Freshness: Prior-Day Row vs. Run',
-              detail: `Measures how well you recover for strength circuits the day after rowing vs. running.`,
-              groupALabel: `Post-Row (${postRowSets.length} sets)`,
-              groupAVal: rpePostRow ? `Avg RPE ${rpePostRow.toFixed(1)}` : 'No data',
-              groupBLabel: `Post-Run (${postRunSets.length} sets)`,
-              groupBVal: rpePostRun ? `Avg RPE ${rpePostRun.toFixed(1)}` : 'No data',
-              matchedDates: [...new Set(postRowSets.map((x) => x.date))]
-            },
-            {
-              id: 'lower-vs-upper-rpe',
-              effectScore: (lowerSets.length && upperSets.length) ? 74 : 44,
-              headline: 'Lower-Body vs. Upper-Body Effort Profile',
-              detail: `Tracks whether lower-body compound stations drive higher cardiovascular RPE than upper-body work.`,
-              groupALabel: `Lower (${lowerSets.length} sets)`,
-              groupAVal: rpeLower ? `Avg RPE ${rpeLower.toFixed(1)}` : 'No data',
-              groupBLabel: `Upper (${upperSets.length} sets)`,
-              groupBVal: rpeUpper ? `Avg RPE ${rpeUpper.toFixed(1)}` : 'No data',
-              matchedDates: [...liftDateSet]
-            },
-            {
-              id: 'heavy-vs-moderate',
-              effectScore: (heavySets.length && modSets.length) ? 70 : 42,
-              headline: '45–50 lb Ceiling Lifts vs. Moderate Dumbbell Load',
-              detail: `Compares RPE when working near your 50 lb dumbbell cap vs. sub-45 lb accessory work.`,
-              groupALabel: `45–50 lb (${heavySets.length} sets)`,
-              groupAVal: rpeHeavy ? `Avg RPE ${rpeHeavy.toFixed(1)}` : 'No data',
-              groupBLabel: `<45 lb (${modSets.length} sets)`,
-              groupBVal: rpeMod ? `Avg RPE ${rpeMod.toFixed(1)}` : 'No data',
-              matchedDates: [...new Set(heavySets.map((x) => x.date))]
-            },
-            {
-              id: 'weekend-vs-workweek',
-              effectScore: (wkndSets.length && wkdySets.length) ? 66 : 40,
-              headline: 'Weekend vs. Workweek Rep Output',
-              detail: `Compares average reps per set on weekend sessions versus weekday sessions.`,
-              groupALabel: `Weekend (${wkndSets.length} sets)`,
-              groupAVal: avgRepsWknd ? `${avgRepsWknd.toFixed(1)} avg reps` : 'No data',
-              groupBLabel: `Workweek (${wkdySets.length} sets)`,
-              groupBVal: avgRepsWkdy ? `${avgRepsWkdy.toFixed(1)} avg reps` : 'No data',
-              matchedDates: [...new Set(wkndSets.map((x) => x.date))]
-            },
-            {
-              id: 'cardio-modality-rpe',
-              effectScore: (rowLogs.length || runLogs.length) ? 62 : 35,
-              headline: 'Rowing vs. Running Cardio Exertion',
-              detail: `Compares your average session RPE between Rowing and Treadmill/Outdoor Running.`,
-              groupALabel: `Rowing (${rowLogs.length})`,
-              groupAVal: rpeRowCardio ? `Avg RPE ${rpeRowCardio.toFixed(1)}` : 'No logs',
-              groupBLabel: `Running (${runLogs.length})`,
-              groupBVal: rpeRunCardio ? `Avg RPE ${rpeRunCardio.toFixed(1)}` : 'No logs',
-              matchedDates: [...new Set(cardioLogs.value.map((c) => c.date))]
             }
-          ].sort((a, b) => b.effectScore - a.effectScore);
+          ];
         });
 
-        const displayedHypotheses = computed(() => showAllHypotheses.value ? allHypotheses.value : allHypotheses.value.slice(0, 2));
+        const allCorrelationsList = computed(() => {
+          const cached = correlationCacheState.value?.findings;
+          if (Array.isArray(cached) && cached.length > 0) {
+            return cached;
+          }
+          return empiricalFallbackCorrelations.value;
+        });
+
+        const displayedCorrelations = computed(() => {
+          return showAllCorrelations.value ? allCorrelationsList.value : allCorrelationsList.value.slice(0, 2);
+        });
+
+        function shouldRunScheduledMonthlyCorrelationScan() {
+          const totalLogs = strengthLogs.value.length + cardioLogs.value.length + saunaLogs.value.length + allHistoricalInjuries.value.length;
+          if (totalLogs < 4) return false;
+          const cache = correlationCacheState.value;
+          if (!cache || !cache.lastScannedAt || !Array.isArray(cache.findings) || cache.findings.length === 0) {
+            return true;
+          }
+          const daysSinceScan = (Date.now() - new Date(cache.lastScannedAt).getTime()) / 86400000;
+          const newLogsSinceScan = totalLogs - (Number(cache.logCountAtScan) || 0);
+          return daysSinceScan >= 30 || newLogsSinceScan >= 20;
+        }
+
+        async function runDeepCorrelationAudit(force = false) {
+          if (correlationScanLoading.value) return;
+          if (!force && !shouldRunScheduledMonthlyCorrelationScan()) return;
+
+          const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
+          const totalLogs = strengthLogs.value.length + cardioLogs.value.length + saunaLogs.value.length + allHistoricalInjuries.value.length;
+          if (!apiKey) {
+            if (force) {
+              syncToast.value = 'Add Gemini API Key in top bar to run unbounded AI correlation scan (showing empirical baseline).';
+              setTimeout(() => { syncToast.value = ''; }, 2600);
+            }
+            return;
+          }
+
+          correlationScanLoading.value = true;
+          try {
+            const strengthDigest = strengthLogs.value.slice(0, 90).map((l) => ({
+              date: l.date,
+              ex: l.exercise,
+              w: l.weight,
+              reps: l.reps,
+              rpe: l.rpe,
+              src: l.selectionSource || 'legacy'
+            }));
+            const cardioDigest = cardioLogs.value.slice(0, 45).map((c) => ({
+              date: c.date,
+              mod: c.modality,
+              dur: c.duration,
+              dist: c.distance,
+              inc: c.incline,
+              res: c.resistance,
+              rpe: c.rpe
+            }));
+            const saunaDigest = saunaLogs.value.slice(0, 30).map((s) => ({ date: s.date, dur: s.duration }));
+            const notesDigest = trainerNotes.value.slice(0, 30).map((n) => ({
+              date: n.date,
+              phase: n.phase,
+              note: n.transcript
+            }));
+            const injuryDigest = allHistoricalInjuries.value.map((inj) => ({
+              name: inj.name,
+              region: inj.region,
+              attribution: inj.attribution || 'external_only',
+              context: inj.contributingContext || '',
+              date: inj.createdAt || '',
+              leadUp7d: inj.prior7dStrainSnapshot || null
+            }));
+
+            const prompt = `You are a sports scientist and personal trainer performing a deep, unbounded correlation audit across ALL of this athlete's training logs, cardio, sauna, pre/post workout voice notes, and historical/active injuries.
+Do NOT limit yourself to generic templates—discover whatever genuine, actionable patterns exist in their data:
+1. Check what preceded any injuries (especially training-overload or mixed-attribution injuries, consecutive high-RPE days, or recurring pre/post workout comments like "tight", "weak", "stiff", "popping").
+2. Check how cardio, sauna, sleep, exercise selection, and RPE trends interact.
+3. Every correlation MUST cite verifiable numbers and exact matched dates from the logs below.
+
+Strength Logs: ${JSON.stringify(strengthDigest)}
+Cardio Logs: ${JSON.stringify(cardioDigest)}
+Sauna Logs: ${JSON.stringify(saunaDigest)}
+Pre/Post Workout Check-In Notes: ${JSON.stringify(notesDigest)}
+Injuries & Attribution: ${JSON.stringify(injuryDigest)}
+
+Return ONLY valid JSON:
+{
+  "findings": [
+    {
+      "id": "slug",
+      "categoryBadge": "INJURY LEAD-UP" | "EARLY WARNING CUE" | "RECOVERY SIGNAL" | "PERFORMANCE TREND",
+      "effectScore": number (60 to 98),
+      "headline": "Clear, specific finding headline",
+      "detail": "2-3 sentences explaining the exact pattern, how pre/post notes or workload spikes led into it, and how to adjust.",
+      "groupALabel": "Condition A label",
+      "groupAVal": "Empirical metric A",
+      "groupBLabel": "Condition B label",
+      "groupBVal": "Empirical metric B",
+      "matchedDates": ["YYYY-MM-DD"]
+    }
+  ]
+}`;
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json' }
+              })
+            });
+
+            if (res.ok) {
+              const data = await res.json();
+              const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+              if (Array.isArray(parsed.findings) && parsed.findings.length > 0) {
+                const payload = {
+                  lastScannedAt: new Date().toISOString(),
+                  logCountAtScan: totalLogs,
+                  findings: parsed.findings.slice(0, 6)
+                };
+                correlationCacheState.value = payload;
+                if (window.BasementDB) {
+                  window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.CORRELATION_CACHE, payload);
+                  if (typeof window.BasementDB.syncCorrelationCacheToCloud === 'function') {
+                    window.BasementDB.syncCorrelationCacheToCloud(payload);
+                  }
+                }
+                if (force) {
+                  syncToast.value = `✓ Deep AI Correlation Audit complete (${payload.findings.length} patterns cached)!`;
+                  setTimeout(() => { syncToast.value = ''; }, 2400);
+                }
+              }
+            }
+          } catch (_e) {
+            if (force) {
+              syncToast.value = 'Could not reach AI right now—showing empirical log correlations.';
+              setTimeout(() => { syncToast.value = ''; }, 2400);
+            }
+          } finally {
+            correlationScanLoading.value = false;
+          }
+        }
 
         function publishDirectives() {
           if (!window.BasementDB) return;
@@ -917,6 +1100,10 @@ Return ONLY valid JSON with these exact keys:
             : (aiRecommendedMaxRpe.value !== null ? Number(aiRecommendedMaxRpe.value) : Number(targetRpe.value));
           const effectiveCardioSwap = aiCardioSwapDirective.value || extractCardioDirectiveFromProse(activeProse);
 
+          const earlyWarningKeywords = [...new Set(
+            injuryLeadUpInsights.value.flatMap((x) => x.warningKeywords || [])
+          )];
+
           const dirPayload = {
             updatedAt: new Date().toISOString(),
             date: todayIso.value,
@@ -931,6 +1118,8 @@ Return ONLY valid JSON with these exact keys:
             coachTakeSummary: activeProse,
             recoveryFocus: aiRecoveryFocus.value || '',
             cardioSwapDirective: effectiveCardioSwap,
+            earlyWarningKeywords,
+            injuryLeadUpSummary: injuryLeadUpInsights.value[0]?.detail || '',
             autoInjectLifts
           };
           window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, dirPayload);
@@ -949,6 +1138,10 @@ Return ONLY valid JSON with these exact keys:
           saunaLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.SAUNA_LOGS, []);
           trainerNotes.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_NOTES, []);
           coachCtx.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, window.BasementDB.DEFAULT_COACH_CONTEXT);
+          const cachedCorr = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.CORRELATION_CACHE, null);
+          if (cachedCorr && typeof cachedCorr === 'object') {
+            correlationCacheState.value = cachedCorr;
+          }
           const existingDir = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, null);
           if (existingDir && typeof existingDir === 'object') {
             if (existingDir.coachTakeSummary && !aiCoachingTake.value) {
@@ -968,6 +1161,9 @@ Return ONLY valid JSON with these exact keys:
           autoUpdateMesocycle(true);
           publishDirectives();
           if (notify || !aiCoachingTake.value) generateProTrainerCoaching(notify);
+          if (shouldRunScheduledMonthlyCorrelationScan()) {
+            runDeepCorrelationAudit(false);
+          }
           if (notify) {
             syncToast.value = '✓ Synced Analytics & Trainer Directives';
             setTimeout(() => { syncToast.value = ''; }, 1800);
@@ -990,26 +1186,21 @@ Return ONLY valid JSON with these exact keys:
             if (apiKey) {
               const recentLifts = strengthLogs.value.slice(0, 18).map((l) => {
                 const src = l.selectionSource && l.selectionSource !== 'legacy' ? ` [${l.selectionSource}]` : '';
-                const rx = (l.prescribedWeight != null && Number(l.prescribedWeight) !== Number(l.weight))
-                  ? ` (prescribed ${l.prescribedWeight}lb @ RPE ${l.prescribedRpe || l.rpe} -> actual ${l.weight}lb)`
-                  : '';
-                return `${l.date}: ${l.exercise}${src} ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}${rx}`;
+                return `${l.date}: ${l.exercise}${src} ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}`;
               }).join('; ');
-              const recentCardio = cardioLogs.value.slice(0, 6).map((c) => {
-                const src = c.selectionSource && c.selectionSource !== 'legacy' ? ` [${c.selectionSource}]` : '';
-                const aiRec = (c.aiRecommendedModality && c.aiRecommendedModality !== c.modality) ? ` (AI suggested ${c.aiRecommendedModality})` : '';
-                const rxRpe = (c.prescribedRpe != null && Number(c.prescribedRpe) !== Number(c.rpe)) ? ` (prescribed RPE ${c.prescribedRpe} -> actual ${c.rpe})` : '';
-                return `${c.date}: ${c.modality}${src} ${c.duration}m @ RPE ${c.rpe}${aiRec}${rxRpe}`;
-              }).join('; ');
-              const recentNotes = trainerNotes.value.slice(0, 3).map((n) => `${n.date}: ${n.transcript}`).join('; ');
+              const recentCardio = cardioLogs.value.slice(0, 6).map((c) => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`).join('; ');
+              const recentNotes = trainerNotes.value.slice(0, 5).map((n) => `${n.date} (${n.phase}): ${n.transcript}`).join('; ');
+              const injuryCtx = JSON.stringify(allHistoricalInjuries.value);
               const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  contents: [{ parts: [{ text: `You are an experienced personal trainer answering your client's question based on their actual training data. Speak directly, insightfully, and practically (2-4 sentences—do not just dump a list of stats).
+                  contents: [{ parts: [{ text: `You are an experienced personal trainer answering your client's question based on their actual training data, check-in notes, and injury history. Speak directly, insightfully, and practically (2-4 sentences—do not just dump a list of stats).
 Client Question: "${q}"
 Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (Phase: ${coachCtx.value.mesocyclePhase || 'Accumulation'})
-7d Rollup: ${rollup7d.value.sets} sets, Avg RPE ${rollup7d.value.avgRpe}, ${rollup7d.value.runMiles} mi run, ${rollup7d.value.rowMins}m row, ${rollup7d.value.saunaMins}m sauna.
+7d Rollup: ${rollup7d.value.sets} sets, Avg RPE ${rollup7d.value.avgRpe}, ${rollup7d.value.runMiles} mi run/walk, ${rollup7d.value.rowMins}m row, ${rollup7d.value.saunaMins}m sauna.
+Injury History & Attribution: ${injuryCtx}
+Injury Lead-Up Insights: ${JSON.stringify(injuryLeadUpInsights.value)}
 Recent Lifts: ${recentLifts}
 Recent Cardio: ${recentCardio}
 Trainer Notes: ${recentNotes}` }] }]
@@ -1039,49 +1230,7 @@ Trainer Notes: ${recentNotes}` }] }]
                 if (followUpQuestion.value.trim()) submitFollowUp();
               }
             });
-            return;
           }
-          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-          if (!SR) return;
-          const rec = new SR();
-          rec.lang = 'en-US';
-          rec.continuous = true;
-          rec.interimResults = true;
-          isListeningQa.value = true;
-          let silenceTimer = null;
-          let committed = followUpQuestion.value ? followUpQuestion.value.trim() + ' ' : '';
-          const finishTurn = () => {
-            clearTimeout(silenceTimer);
-            isListeningQa.value = false;
-            try { rec.stop(); } catch (_e) {}
-            if (followUpQuestion.value.trim()) submitFollowUp();
-          };
-          const resetSilence = () => {
-            clearTimeout(silenceTimer);
-            silenceTimer = setTimeout(finishTurn, 3000);
-          };
-          rec.onresult = (ev) => {
-            let interim = '';
-            for (let i = ev.resultIndex; i < ev.results.length; i++) {
-              const seg = ev.results[i][0].transcript || '';
-              if (ev.results[i].isFinal) committed += seg.trim() + ' ';
-              else interim += seg;
-            }
-            followUpQuestion.value = (committed + interim).replace(/\s+/g, ' ').trim();
-            if (isListeningQa.value) resetSilence();
-          };
-          rec.onend = () => {
-            if (isListeningQa.value) {
-              try { rec.start(); } catch (_e) { finishTurn(); }
-            }
-          };
-          rec.onerror = (ev) => {
-            if (ev && ev.error === 'no-speech' && isListeningQa.value) return;
-            clearTimeout(silenceTimer);
-            isListeningQa.value = false;
-          };
-          rec.start();
-          resetSilence();
         }
 
         const showGraduateDrawer = ref(false);
@@ -1123,7 +1272,6 @@ Trainer Notes: ${recentNotes}` }] }]
           if (!coachCtx.value || !coachCtx.value.primaryGoal) return;
           const g = coachCtx.value.primaryGoal;
 
-          // 1. Auto-advance currentWeek based on block startDate if available
           if (g.startDate) {
             const startMs = new Date(g.startDate).getTime();
             if (!Number.isNaN(startMs)) {
@@ -1139,7 +1287,6 @@ Trainer Notes: ${recentNotes}` }] }]
           const maxW = Number(g.durationWeeks) || 6;
           const avgRpe7d = Number(rollup7d.value.avgRpe) || 8.0;
 
-          // 2. Determine optimal mesocycle phase automatically
           let nextPhase = 'Accumulation';
           let reason = `Wk ${curW}/${maxW} • Building base volume & movement quality`;
 
@@ -1170,7 +1317,6 @@ Trainer Notes: ${recentNotes}` }] }]
           const maxW = Number(coachCtx.value.primaryGoal.durationWeeks) || 6;
           const nextW = Math.max(1, Math.min(maxW, (Number(coachCtx.value.primaryGoal.currentWeek) || 1) + delta));
           coachCtx.value.primaryGoal.currentWeek = nextW;
-          // Shift startDate so elapsed week stays aligned with manual adjustment
           const d = new Date();
           d.setDate(d.getDate() - (nextW - 1) * 7);
           coachCtx.value.primaryGoal.startDate = d.toISOString().slice(0, 10);
@@ -1227,8 +1373,8 @@ Trainer Notes: ${recentNotes}` }] }]
             { id: 'd6', date: d(2), exercise: 'Banded Clamshell', weight: 0, bandLevel: 'Green (Med)', reps: 15, rpe: 7.5 }
           ];
           const demoCardio = [
-            { id: 'c1', date: d(6), modality: 'Row (30m)', duration: 30, resistance: 15, meters: 6200, rpe: 7.5 },
-            { id: 'c2', date: d(3), modality: 'Run (30m)', duration: 30, distance: 3.2, incline: 1.0, rpe: 8.0 }
+            { id: 'c1', date: d(6), modality: 'Rowing', duration: 30, resistance: 15, meters: 6200, rpe: 7.5 },
+            { id: 'c2', date: d(3), modality: 'Treadmill Run', duration: 30, distance: 3.2, incline: 1.0, rpe: 8.0 }
           ];
           const demoSauna = [
             { id: 's1', date: d(6), duration: 20, type: 'Traditional', timing: 'Post-Row' },
@@ -1253,13 +1399,13 @@ Trainer Notes: ${recentNotes}` }] }]
         return {
           activeSubTab, subTabs, activeHorizon, horizons, todayIso,
           targetRpe, aiRecommendedMaxRpe, hasLowerLegArmorFocus, balanceStats, trainerSummary, aiCoachingTake, trainerAiLoading, generateProTrainerCoaching, speakCoachTake,
-          strengthLogs, cardioLogs, saunaLogs, coachCtx,
+          strengthLogs, cardioLogs, saunaLogs, coachCtx, allHistoricalInjuries, injuryLeadUpInsights,
           followUpQuestion, followUpAnswer, isListeningQa, submitFollowUp, toggleQaMic,
           stepBlockWeek, showGraduateDrawer, nextPrimaryGoalInput, openGraduatePicker, confirmGraduateGoal,
           mesocycleReason, roadmapPillars, aiRecommendedNextGoal,
           rollup7d, rollup42d, availableE1rmExercises, selectedE1rmExercise,
           e1rmPoints, e1rmStats, e1rmPlateauAdvice, e1rmSvgCoords, e1rmSvgPolyline,
-          displayedHypotheses, showAllHypotheses,
+          correlationCacheState, correlationScanLoading, allCorrelationsList, displayedCorrelations, showAllCorrelations, runDeepCorrelationAudit,
           seedDemoLogs, refreshData, syncToast
         };
       }

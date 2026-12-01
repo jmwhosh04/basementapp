@@ -20,7 +20,6 @@
       await global.BasementDB.initAuth();
     }
     if (!global.BasementDB.isAuthenticated()) {
-      // Never redirect inside an iframe (prevents nested app inside tab)
       if (global.parent && global.parent !== global) {
         return false;
       }

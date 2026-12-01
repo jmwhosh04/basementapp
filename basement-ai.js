@@ -148,7 +148,7 @@
     };
     writeStr(0, 'RIFF');
     view.setUint32(4, 36 + pcmLen, true);
-    view.setUint32(8, 0x45564157, false); // 'WAVE' big-endian check below
+    view.setUint32(8, 0x45564157, false);
     writeStr(8, 'WAVE');
     writeStr(12, 'fmt ');
     view.setUint32(16, 16, true);
@@ -317,8 +317,6 @@
         if (listening) resetSilenceTimer();
       };
 
-      // Chrome/Android may fire onend during a 1-2s thinking pause even with continuous=true;
-      // restart seamlessly until the full 3000ms silence timer completes or user taps Stop.
       rec.onend = () => {
         if (listening) {
           try {
