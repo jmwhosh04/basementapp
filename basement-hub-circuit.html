@@ -2247,6 +2247,28 @@
         });
 
         // =====================================================================
+        // PRE-WORKOUT CHECK-IN GATE & POST-WORKOUT DEBRIEF ENGINE
+        // =====================================================================
+        const trainerNotesLogs = ref([]);
+        const hasProvidedTodayUpdate = ref(false);
+        const showPreWorkoutUpdateBox = ref(false);
+        const dailyUpdateTranscript = ref('');
+        const isListeningDailyUpdate = ref(false);
+        const dailyUpdateProcessing = ref(false);
+
+        const showPostWorkoutDebriefBox = ref(false);
+        const postWorkoutDebriefTranscript = ref('');
+        const isListeningPostDebrief = ref(false);
+        const postDebriefSaving = ref(false);
+
+        const todayPreWorkoutNoteObj = computed(() =>
+          trainerNotesLogs.value.find(n => n.date === todayIso.value && n.phase === 'pre_workout') || null
+        );
+        const todayPostWorkoutNotesList = computed(() =>
+          trainerNotesLogs.value.filter(n => n.date === todayIso.value && n.phase === 'post_workout')
+        );
+
+        // =====================================================================
         // CONDITIONAL HIGH-VISIBILITY REDLINE & INJURY-TRAJECTORY ALERT
         // =====================================================================
         const redlineInjuryRiskAlert = computed(() => {
@@ -2685,27 +2707,7 @@
           return fallbackText;
         };
 
-        // =====================================================================
-        // PRE-WORKOUT CHECK-IN GATE & POST-WORKOUT DEBRIEF ENGINE
-        // =====================================================================
-        const trainerNotesLogs = ref([]);
-        const hasProvidedTodayUpdate = ref(false);
-        const showPreWorkoutUpdateBox = ref(false);
-        const dailyUpdateTranscript = ref('');
-        const isListeningDailyUpdate = ref(false);
-        const dailyUpdateProcessing = ref(false);
 
-        const showPostWorkoutDebriefBox = ref(false);
-        const postWorkoutDebriefTranscript = ref('');
-        const isListeningPostDebrief = ref(false);
-        const postDebriefSaving = ref(false);
-
-        const todayPreWorkoutNoteObj = computed(() =>
-          trainerNotesLogs.value.find(n => n.date === todayIso.value && n.phase === 'pre_workout') || null
-        );
-        const todayPostWorkoutNotesList = computed(() =>
-          trainerNotesLogs.value.filter(n => n.date === todayIso.value && n.phase === 'post_workout')
-        );
 
         const openPreWorkoutVoiceGate = () => {
           showPreWorkoutUpdateBox.value = true;
