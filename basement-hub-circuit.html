@@ -125,7 +125,7 @@
               Today's Gameplan &bull; {{ userWindowMin }}–{{ userWindowMax }} Min Window
             </span>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
               <button
                 @click="showWhyWorkoutDrawer = !showWhyWorkoutDrawer"
                 class="px-2.5 py-1.5 rounded-xl border text-[10px] font-black transition"
@@ -139,7 +139,52 @@
               >
                 🛠️ Manual Build
               </button>
+              <button
+                type="button"
+                @click="openVoiceAddActivityDrawer"
+                class="px-2.5 py-1.5 rounded-xl border text-[10px] font-black transition"
+                :class="showVoiceAddActivityDrawer ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-300' : 'bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border-fuchsia-400/50 text-fuchsia-300'"
+              >
+                🏈 + Add Activity
+              </button>
             </div>
+          </div>
+
+          <!-- Dedicated Voice & Text "Add Activity" Drawer (Same 3s Silence Dictation Flow as Pre-Workout Check-In) -->
+          <div v-if="showVoiceAddActivityDrawer" class="p-3 rounded-xl bg-slate-950 border-2 border-fuchsia-500/50 space-y-2.5 text-xs shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300 block">Dedicated Sport / Life Activity Logger</span>
+                <h3 class="text-xs font-black text-white">🎤 Speak or Type an Activity to Log</h3>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  @click="toggleVoiceAddActivityMic"
+                  class="px-2.5 py-1 rounded-xl font-mono font-black text-[10px] border transition"
+                  :class="isListeningVoiceActivity ? 'bg-rose-500 text-white border-rose-300 animate-pulse' : 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/50 hover:bg-fuchsia-500/30'"
+                >
+                  {{ isListeningVoiceActivity ? '⏹ Stop Mic' : '🎤 Tap Mic' }}
+                </button>
+                <button type="button" @click="showVoiceAddActivityDrawer = false" class="text-slate-400 hover:text-white font-bold text-sm px-1">&times;</button>
+              </div>
+            </div>
+
+            <textarea
+              v-model="voiceActivityTranscript"
+              rows="2"
+              placeholder="e.g., 'Played flag football for 45 minutes' or 'Went snow sledding for an hour' or 'Did a 50 minute hike'..."
+              class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-fuchsia-400 focus:outline-none"
+            ></textarea>
+
+            <button
+              type="button"
+              @click="submitVoiceAddActivity"
+              :disabled="!voiceActivityTranscript.trim() || voiceActivitySaving"
+              class="w-full py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black text-xs disabled:opacity-40 shadow"
+            >
+              {{ voiceActivitySaving ? 'Saving Activity...' : '✓ Log Activity to Calendar & Sport/Life Lane' }}
+            </button>
           </div>
 
           <!-- Collapsible "Why This Workout?" Drawer -->
@@ -1116,6 +1161,7 @@
                 <span v-if="cell.hasStrength" class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Strength Logged"></span>
                 <span v-if="cell.hasCardio" class="w-1.5 h-1.5 rounded-full bg-amber-400" title="Cardio Logged"></span>
                 <span v-if="cell.hasSauna" class="w-1.5 h-1.5 rounded-full bg-orange-500" title="Sauna Logged"></span>
+                <span v-if="cell.hasActivity" class="w-1.5 h-1.5 rounded-full bg-fuchsia-400" title="Sport / Life Activity Logged"></span>
               </div>
             </button>
           </div>
@@ -1137,6 +1183,9 @@
               </button>
               <button @click="showQuickSaunaForm = !showQuickSaunaForm; showQuickStrengthForm = false; showQuickCardioForm = false" class="px-2.5 py-1.5 rounded-xl bg-orange-500 text-slate-950 font-black text-[10px]">
                 🔥 + Log Sauna
+              </button>
+              <button @click="showQuickActivityForm = !showQuickActivityForm; showQuickStrengthForm = false; showQuickCardioForm = false; showQuickSaunaForm = false" class="px-2.5 py-1.5 rounded-xl bg-fuchsia-500 text-slate-950 font-black text-[10px]">
+                🏈 + Log Activity
               </button>
             </div>
           </div>
@@ -1288,8 +1337,63 @@
             </button>
           </div>
 
+          <!-- Quick Incidental Sport / Life Activity Logger Drawer -->
+          <div v-if="showQuickActivityForm" class="p-3 rounded-xl bg-slate-950 border border-fuchsia-500/50 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300">🏈 Log Sport / Life Load Event</span>
+              <span class="text-[10px] font-mono text-slate-400">{{ selectedCalendarDate }}</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1">
+              <button
+                v-for="presetLabel in ['Flag Football', 'Pickup Basketball', 'Snow Sledding', 'Trail Hike']"
+                :key="presetLabel"
+                type="button"
+                @click="activityLabel = presetLabel"
+                class="px-2 py-1 rounded-lg text-[10px] font-bold border transition"
+                :class="activityLabel === presetLabel ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-300 font-black' : 'bg-slate-900 text-slate-300 border-slate-800'"
+              >
+                {{ presetLabel }}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Activity</label>
+                <input v-model="activityLabel" type="text" placeholder="e.g., Flag Football" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs" />
+              </div>
+              <div>
+                <label class="block text-[9px] font-bold uppercase text-fuchsia-300 mb-1">Minutes</label>
+                <input v-model.number="activityDurationMin" type="number" min="5" max="360" step="5" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
+              </div>
+              <div>
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Effort (1–10)</label>
+                <input v-model.number="activityRpe" type="number" min="1" max="10" step="0.5" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Optional Notes (e.g., sprinting, sled climbs, leg soreness)</label>
+              <input v-model="activityNotes" type="text" placeholder="Optional context..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs" />
+            </div>
+
+            <button @click="logActivityEntry" :disabled="!activityLabel.trim()" class="w-full py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black text-xs disabled:opacity-40 shadow">
+              ✓ Save {{ activityDurationMin }}m {{ activityLabel || 'Activity' }} to {{ selectedCalendarDate }}
+            </button>
+          </div>
+
           <!-- Logged Entries for Selected Date -->
           <div class="space-y-1.5 pt-1">
+            <div v-for="act in selectedDateActivityLogs" :key="act.id" class="p-2.5 rounded-xl bg-fuchsia-950/25 border border-fuchsia-500/40 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-bold text-fuchsia-300">🏈 {{ act.label }} ({{ act.durationMin }}m • RPE {{ act.perceivedRpe }})</span>
+                <span class="text-[10px] font-mono text-fuchsia-200/80 block">
+                  Sport/Life Lane • Impact: {{ act.extra?.impactLevel || 'moderate' }} • Systemic: {{ act.extra?.systemicLoad || 'moderate' }}
+                  <template v-if="act.extra?.regions && act.extra.regions.length"> • Dominant: {{ act.extra.regions.join(', ') }}</template>
+                </span>
+              </div>
+              <button @click="deleteActivityLog(act.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
+            </div>
             <div v-for="s in selectedDateSaunaLogs" :key="s.id" class="p-2.5 rounded-xl bg-orange-950/25 border border-orange-500/40 flex items-center justify-between">
               <div>
                 <span class="font-bold text-orange-300">🔥 {{ s.duration }} min Traditional Sauna</span>
@@ -1331,7 +1435,7 @@
               <button @click="deleteStrengthLog(l.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
             </div>
 
-            <div v-if="selectedDateStrengthLogs.length === 0 && selectedDateCardioLogs.length === 0 && selectedDateSaunaLogs.length === 0" class="text-center py-4 text-slate-500 text-[11px]">
+            <div v-if="selectedDateStrengthLogs.length === 0 && selectedDateCardioLogs.length === 0 && selectedDateSaunaLogs.length === 0 && selectedDateActivityLogs.length === 0" class="text-center py-4 text-slate-500 text-[11px]">
               No strength, cardio, or sauna sessions logged on {{ selectedCalendarDate }}.
             </div>
           </div>
@@ -2054,6 +2158,7 @@
         const workoutLogs = ref([]);
         const cardioLogs = ref([]);
         const saunaLogs = ref([]);
+        const activityLogs = ref([]);
 
         const saunaDuration = ref(20);
         const saunaType = ref('Traditional Dry Sauna');
@@ -3257,21 +3362,28 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
           const soreAvoid = new Set(model.soreAvoidMuscles || []);
           const exModels = model.exerciseModels || {};
 
+          const sportNudgeMap = model.sportLifeLoad?.regionNudge || {};
           const scoreExerciseForToday = (candName) => {
             const meta = getLiftMeta(candName);
             const pMovers = Array.isArray(meta.primaryMovers) ? meta.primaryMovers : [];
             const sMovers = Array.isArray(meta.secondaryMovers) ? meta.secondaryMovers : [];
             const exHist = exModels[candName];
 
-            // Base score + lagging muscle volume deficit priority
+            // Base score + lagging muscle volume deficit priority + gentle sport/life nudge (below direct strength sets)
             let score = 50;
             pMovers.forEach((m) => {
               if (soreAvoid.has(m)) score -= 80;
-              else if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 4.5;
+              else {
+                if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 4.5;
+                if (sportNudgeMap[m] > 0) score -= sportNudgeMap[m] * 14;
+              }
             });
             sMovers.forEach((m) => {
               if (soreAvoid.has(m)) score -= 35;
-              else if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 2.0;
+              else {
+                if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 2.0;
+                if (sportNudgeMap[m] > 0) score -= sportNudgeMap[m] * 6;
+              }
             });
 
             // Exercise memory & rotation (avoid repeating exact same lift back-to-back)
@@ -3673,6 +3785,7 @@ STRICT CONSTRAINTS:
 - Compiled Fractional Muscle Volume Ledger (Lagging Targets First): ${JSON.stringify(compiledAthleteModel.value.laggingMuscles.slice(0, 8))}.
 - Sore Muscles to Unload / Reallocate Volume Away From: ${JSON.stringify(compiledAthleteModel.value.soreAvoidMuscles)}.
 - Workload & Fatigue Telemetry: Strength ACWR=${compiledAthleteModel.value.acwr.strengthAcwr}x, Impact ACWR=${compiledAthleteModel.value.acwr.impactAcwr}x (${compiledAthleteModel.value.acwr.status}), Composite Fatigue=${compiledAthleteModel.value.fatigue.score}/100, RPE Drift Lifts=${compiledAthleteModel.value.fatigue.rpeDriftCount}, Rep-Velocity Slowdown Lifts=${compiledAthleteModel.value.fatigue.velocityDecayCount}.
+- Recent Sport / Life Activity Lane (Separate from Hypertrophy Set Ledger): ${JSON.stringify(compiledAthleteModel.value.sportLifeLoad || {})}.
 - Per-Lift Double-Progression Next Targets & Recency: ${JSON.stringify(Object.values(compiledAthleteModel.value.exerciseModels).slice(0, 18))}.
 - Past 7 Days Strength Logs: ${JSON.stringify(recent7dLogs)}.
 - Recent Cardio Logs: ${JSON.stringify(recentCardio)}.
@@ -4165,6 +4278,15 @@ Return ONLY valid JSON:
         const showQuickStrengthForm = ref(false);
         const showQuickCardioForm = ref(false);
         const showQuickSaunaForm = ref(false);
+        const showQuickActivityForm = ref(false);
+        const showVoiceAddActivityDrawer = ref(false);
+        const voiceActivityTranscript = ref('');
+        const isListeningVoiceActivity = ref(false);
+        const voiceActivitySaving = ref(false);
+        const activityLabel = ref('Flag Football');
+        const activityDurationMin = ref(45);
+        const activityRpe = ref(7.5);
+        const activityNotes = ref('');
         const manualLiftName = ref('Goblet Squat');
         const manualWeight = ref(45);
         const manualReps = ref(10);
@@ -4196,7 +4318,8 @@ Return ONLY valid JSON:
               iso,
               hasStrength: workoutLogs.value.some(l => l.date === iso),
               hasCardio: cardioLogs.value.some(c => c.date === iso),
-              hasSauna: saunaLogs.value.some(s => s.date === iso)
+              hasSauna: saunaLogs.value.some(s => s.date === iso),
+              hasActivity: activityLogs.value.some(a => a.date === iso)
             });
           }
           return cells;
@@ -4325,9 +4448,115 @@ Return ONLY valid JSON:
           await saveLogsToStorage(true);
         };
 
+        const selectedDateActivityLogs = computed(() => activityLogs.value.filter(a => a.date === selectedCalendarDate.value));
+
+        const logActivityEntry = async () => {
+          const cleanLabel = activityLabel.value.trim();
+          if (!cleanLabel) return;
+          const mins = Math.max(5, Math.min(360, Number(activityDurationMin.value) || 30));
+          const rpeVal = Math.max(1, Math.min(10, Number(activityRpe.value) || 7.0));
+          const notesVal = activityNotes.value.trim();
+          const profile = (window.BasementExercises && typeof window.BasementExercises.inferActivityProfile === 'function')
+            ? window.BasementExercises.inferActivityProfile(cleanLabel, mins, rpeVal, notesVal)
+            : { regions: ['core', 'glutes'], impactLevel: 'moderate', systemicLoad: 'moderate', injuryRiskFlags: [], notes: notesVal };
+
+          activityLogs.value.unshift({
+            id: 'act-' + Date.now(),
+            date: selectedCalendarDate.value,
+            label: cleanLabel,
+            durationMin: mins,
+            perceivedRpe: rpeVal,
+            extra: profile
+          });
+          activityNotes.value = '';
+          showQuickActivityForm.value = false;
+          const res = await saveLogsToStorage(true);
+          const tag = res && res.ok ? ' • Synced ✓' : '';
+          showToast(`🏈 Logged ${mins}m ${cleanLabel} on ${selectedCalendarDate.value}${tag}`);
+        };
+
+        const deleteActivityLog = async (id) => {
+          if (window.BasementDB && typeof window.BasementDB.markRecordDeleted === 'function') window.BasementDB.markRecordDeleted('activity_logs', id);
+          activityLogs.value = activityLogs.value.filter(a => a.id !== id);
+          await saveLogsToStorage(true);
+        };
+
+        const parseActivityFromSpeech = (rawText) => {
+          const text = String(rawText || '').trim();
+          const lower = text.toLowerCase();
+          let mins = 30;
+          const durHit = lower.match(/(\d+)\s*(?:min|mins|minutes|hr|hrs|hours?)/);
+          if (durHit) {
+            mins = /hr|hour/.test(durHit[0]) ? Number(durHit[1]) * 60 : Number(durHit[1]);
+          }
+          let rpeVal = 7.5;
+          const rpeHit = lower.match(/(?:rpe|effort)\s*(?:of\s*)?(\d(?:\.\d)?)/);
+          if (rpeHit) {
+            rpeVal = Math.max(1, Math.min(10, parseFloat(rpeHit[1])));
+          }
+          const presetHit = lower.match(/(flag\s*football|pickup\s*basketball|basketball|snow\s*sledding|sledding|sled|trail\s*hike|hike|hiking|yard\s*work)/);
+          let label = presetHit
+            ? presetHit[1].replace(/\w/g, (c) => c.toUpperCase())
+            : text.replace(/^(?:i\s+)?(?:played|went|did|had|just\s+did|just\s+played|just\s+went)\s+(?:a\s+|an\s+|some\s+)?/i, '').split(/(?:for|at|with|where)/i)[0].trim();
+          if (!label) label = 'Sport / Life Activity';
+          if (label.toLowerCase() === 'sled') label = 'Snow Sledding';
+          if (label.toLowerCase() === 'hike' || label.toLowerCase() === 'hiking') label = 'Trail Hike';
+
+          const profile = (window.BasementExercises && typeof window.BasementExercises.inferActivityProfile === 'function')
+            ? window.BasementExercises.inferActivityProfile(label, mins, rpeVal, text)
+            : { regions: ['core', 'glutes'], impactLevel: 'moderate', systemicLoad: 'moderate', injuryRiskFlags: [], notes: text };
+
+          return { label, mins, rpeVal, profile };
+        };
+
+        const openVoiceAddActivityDrawer = () => {
+          showVoiceAddActivityDrawer.value = !showVoiceAddActivityDrawer.value;
+          if (showVoiceAddActivityDrawer.value) {
+            startSharedVoiceRecognition(voiceActivityTranscript, isListeningVoiceActivity, () => {
+              if (voiceActivityTranscript.value.trim()) {
+                submitVoiceAddActivity();
+              }
+            });
+          } else {
+            stopCurrentAudioPlayback();
+          }
+        };
+
+        const toggleVoiceAddActivityMic = () => {
+          startSharedVoiceRecognition(voiceActivityTranscript, isListeningVoiceActivity, () => {
+            if (voiceActivityTranscript.value.trim()) {
+              submitVoiceAddActivity();
+            }
+          });
+        };
+
+        const submitVoiceAddActivity = async () => {
+          const text = voiceActivityTranscript.value.trim();
+          if (!text || voiceActivitySaving.value) return;
+          voiceActivitySaving.value = true;
+          try {
+            const parsed = parseActivityFromSpeech(text);
+            activityLogs.value.unshift({
+              id: 'act-' + Date.now(),
+              date: todayIso.value,
+              label: parsed.label,
+              durationMin: parsed.mins,
+              perceivedRpe: parsed.rpeVal,
+              extra: parsed.profile
+            });
+            voiceActivityTranscript.value = '';
+            showVoiceAddActivityDrawer.value = false;
+            const res = await saveLogsToStorage(true);
+            const tag = res && res.ok ? ' • Synced ✓' : '';
+            showToast(`🏈 Logged ${parsed.mins}m ${parsed.label} on ${todayIso.value}${tag}`);
+          } finally {
+            voiceActivitySaving.value = false;
+          }
+        };
+
         const computeDynamicReadinessScore = (ctxObj) => {
           if (window.BasementDB && typeof window.BasementDB.computeReadinessScore === 'function') {
-            return window.BasementDB.computeReadinessScore(ctxObj || coachCtx.value, workoutLogs.value, cardioLogs.value, saunaLogs.value, todayIso.value);
+            return window.BasementDB.computeReadinessScore(ctxObj || coachCtx.value, workoutLogs.value, cardioLogs.value, saunaLogs.value, todayIso.value, activityLogs.value);
           }
           return 95;
         };
@@ -4339,6 +4568,7 @@ Return ONLY valid JSON:
             writer('basement_logs', workoutLogs.value);
             writer('basement_cardio_logs', cardioLogs.value);
             writer('basement_sauna_logs', saunaLogs.value);
+            writer('basement_activity_logs', activityLogs.value);
             writer('basement_trainer_notes', trainerNotesLogs.value);
             const rawCtx = localStorage.getItem('basement_coach_context');
             parsedCtx = rawCtx ? JSON.parse(rawCtx) : { ...coachCtx.value };
@@ -4355,7 +4585,7 @@ Return ONLY valid JSON:
           try {
             const db = window.BasementDB || (window.parent && window.parent.BasementDB);
             if (db && typeof db.syncLogsToCloud === 'function') {
-              const syncPromise = db.syncLogsToCloud(workoutLogs.value, cardioLogs.value, saunaLogs.value, trainerNotesLogs.value);
+              const syncPromise = db.syncLogsToCloud(workoutLogs.value, cardioLogs.value, saunaLogs.value, trainerNotesLogs.value, activityLogs.value);
               if (parsedCtx && typeof db.syncCoachContextToCloud === 'function') {
                 db.syncCoachContextToCloud(parsedCtx);
               }
@@ -4406,6 +4636,8 @@ Return ONLY valid JSON:
             if (savedC) cardioLogs.value = JSON.parse(savedC);
             const savedS = localStorage.getItem('basement_sauna_logs');
             if (savedS) saunaLogs.value = JSON.parse(savedS);
+            const savedA = localStorage.getItem('basement_activity_logs');
+            if (savedA) activityLogs.value = JSON.parse(savedA);
             const savedNotes = localStorage.getItem('basement_trainer_notes');
             if (savedNotes) {
               const parsedNotes = JSON.parse(savedNotes);
@@ -4476,6 +4708,7 @@ Return ONLY valid JSON:
           recent72hCardioMiles,
           saunaLogs, saunaDuration, saunaType, saunaTiming, postWorkoutSaunaLogged,
           saunaTodayAdvisory, submitPostWorkoutSauna, logSaunaEntry, deleteSaunaLog,
+          activityLogs, showQuickActivityForm, showVoiceAddActivityDrawer, voiceActivityTranscript, isListeningVoiceActivity, voiceActivitySaving, openVoiceAddActivityDrawer, toggleVoiceAddActivityMic, submitVoiceAddActivity, activityLabel, activityDurationMin, activityRpe, activityNotes, selectedDateActivityLogs, logActivityEntry, deleteActivityLog,
           stepZeroPrimerList, cardioStepZeroDrills, activeWarmupDrillsList, isCardioWarmupMode, cardioWarmupCompletedToday, startGuidedCardioWarmup,
           activeCircuitStations, synthesizeCoachedCircuit, generateAiCircuitAndBlindSpots, aiCircuitGenerating, aiCircuitSourceTag,
           customCircuitList, openManualBuildPage, toggleCustomBuilderExercise, addSafeAlternativeToCustom, moveCustomStation, launchCustomBuiltCircuit,

@@ -1,4 +1,4 @@
-# Basement Lab · Builder Rules (System Architecture, UI Layout & Guardrails — v6)
+# Basement Lab · Builder Rules (System Architecture, UI Layout & Guardrails — v7)
 
 **Agent Directive:** Read this entire specification before writing, editing, or refactoring any code. Every `localStorage` key, module filename, shared engine contract, mobile layout constraint, sub-tab structure, and biomechanical guardrail below is a hard invariant.
 
@@ -13,20 +13,21 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
 | Scope | Module / Engine Name | Filename | Required Sub-Tabs / Responsibilities |
 | :---: | :---- | :---- | :---- |
 | **Wrapper** | Master Suite Wrapper (4-Tab Bottom Dock) | `index.html` | Bottom Dock: `🏋️ 1. Hub` \| `🎯 2. Profile` \| `📚 3. Catalog` \| `🧠 4. Trainer` + `🔑 Gemini API Key` modal with `⚡ Test Key` |
-| **Module 1** | Daily Hub, Guided Player & Calendar | `basement-hub-circuit.html` | Top 2 Tabs: `1. Today's Circuit` \| `2. Calendar & Logs` (+ Full-Screen `Guided Player` & `🛠️ Manual Build` overlays) |
+| **Module 1** | Daily Hub, Guided Player & Calendar | `basement-hub-circuit.html` | Top 2 Tabs: `1. Today's Circuit` (with `🏈 + Add Activity` voice/text pill next to `🛠️ Manual Build`) \| `2. Calendar & Logs` (with `🏈 + Log Activity` & calendar dots) (+ Full-Screen `Guided Player` & `🛠️ Manual Build` overlays) |
 | **Module 2** | Coach Context & Goals Engine | `basement-coach-profile.html` | Top 4 Tabs: `1. Goals` \| `2. Injuries (N)` \| `3. Life & Prefs` (`Days/Wk`, `Min/Max`, `Sleep (h)`) \| `4. AI Sim` |
 | **Module 3** | Smart Catalog & Visual Form Coach | `basement-catalog.html` | Search + Category Pills + `★` / `⊘` Preferences + `+ AI Add Lift` Modal |
-| **Module 4** | AI Pro Trainer & Performance Lab | `basement-analytics.html` | Top 3 Tabs: `1. AI Pro Trainer` \| `2. E1RM & Volume` (ACWR, Fatigue Index, Fractional Muscle Ledger, E1RM) \| `3. Correlations` |
-| **Shared Data & Telemetry** | Data Bus, Auth Gate, Readiness & `compileAthleteAnalytics` | `basement-db.js` | Single-source `DEFAULT_COACH_CONTEXT`, `computeReadinessScore`, `compileAthleteAnalytics`, tombstone-safe Supabase sync across 6 tables |
+| **Module 4** | AI Pro Trainer & Performance Lab | `basement-analytics.html` | Top 3 Tabs: `1. AI Pro Trainer` \| `2. E1RM & Volume` (Sport/Life Load, ACWR, Fatigue Index, Fractional Muscle Ledger, E1RM) \| `3. Correlations` |
+| **Shared Data & Telemetry** | Data Bus, Auth Gate, Readiness & `compileAthleteAnalytics` | `basement-db.js` | Single-source `DEFAULT_COACH_CONTEXT`, `computeReadinessScore`, `compileAthleteAnalytics`, tombstone-safe Supabase sync across 7 tables |
 | **Shared Coaching Engine** | Pure Circuit, Effort/Deload, Cardio & Redline Rules | `basement-engine.js` | `normalizeMesocyclePhase`, `parseTrainerDirectives`, `buildSessionEffortGameplan`, `getStationEffortProfile`, `buildCardioPrescription`, `evaluateRedlineAlert`, `LIFT_NAME_ALIASES` |
 | **Shared AI & Voice** | Gemini Fallback Chains, TTS & Dictation | `basement-ai.js` | `gemini-3-flash-preview` -> `gemini-2.5-flash` text fallback, `gemini-3.1-flash-image` -> `gemini-2.5-flash-image` image fallback, `pingTest`, `speakText`, `startDictation` (`3000ms` silence buffer) |
-| **Shared Catalog & Taxonomy** | Exercise Catalog & 14-Muscle Taxonomy | `basement-exercises.js` | `BASE_EXERCISES` with `primaryMovers` & `secondaryMovers`, `MUSCLE_TAXONOMY_LABELS`, `resolveExerciseAsync` |
+| **Shared Catalog & Taxonomy** | Exercise Catalog, 14-Muscle Taxonomy & Activity Profiles | `basement-exercises.js` | `BASE_EXERCISES` with `primaryMovers` & `secondaryMovers`, `MUSCLE_TAXONOMY_LABELS`, `normalizeTo14Muscles`, `inferActivityProfile`, `resolveExerciseAsync` |
 
 ## Shared Storage Contract (`localStorage` Keys & Supabase Tables)
 
 - **`basement_coach_context`** (synced to Supabase `user_state` `key: 'coach_context'`): Athlete profile (`birthDate`, `heightFeet`, `heightInches`, `weightLbs`), `sleepHours`, Primary Goal (`primaryGoal`), optional Secondary Goal (`secondaryGoal`), `mesocyclePhase` (`'Accumulation'` | `'Intensification'` | `'Deload'`), `dumbbellCapMode`, Exercise Preferences (`preferences` & `exercisePreferences`), `readinessScore`, `sorenessMap`, `externalLifeLoads`, `activeTemporaryInjuries` (`attribution`, `contributingContext`, `prior7dStrainSnapshot`), `tissueToleranceBaselines`, `chronicGuardrails`, `trainingPreferences`, and session window (`targetDurationMin`, `targetDurationMax`).
 - **`basement_logs`** (synced to Supabase `strength_logs` with `user_id, id` PK): Strength logs (`id`, `date`, `exercise`, `weight`, `bandLevel`, `reps`, `rpe`, `durationSec`, `secPerRep`, `extra`).
 - **`basement_cardio_logs`** (synced to Supabase `cardio_logs` with `user_id, id` PK): Cardio logs (`id`, `date`, `modality`, `duration`, `distance`, `incline`, `resistance`, `meters`, `rpe`, `extra`).
+- **`basement_activity_logs`** (synced to Supabase `activity_logs` with `user_id, id` PK): Dated incidental sport/life load events (`id`, `date`, `label`, `durationMin`, `perceivedRpe`, `extra: { regions, impactLevel, systemicLoad, injuryRiskFlags, notes }`).
 - **`basement_sauna_logs`** (synced to Supabase `sauna_logs` with `user_id, id` PK): Sauna logs (`id`, `date`, `duration`, `type`, `timing`, `extra`).
 - **`basement_trainer_notes`** (synced to Supabase `trainer_notes` with `user_id, id` PK): Pre-workout check-in and post-workout debrief notes (`id`, `date`, `phase`, `transcript`, `extra`).
 - **`basement_custom_catalog`** (synced to Supabase `custom_catalog` with `owner_id, id` PK, `is_shared: true`): Custom and AI-resolved exercises.
@@ -38,10 +39,11 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
 # 2. Module-Specific Functional Invariants
 
 1. **Module 1 (`basement-hub-circuit.html` & `basement-engine.js`):**
+   - **Dedicated `🏈 + Add Activity` Voice Pill:** Positioned next to `🛠️ Manual Build` in Today's Gameplan using the 3-second silence voice dictation flow to log dated activities into `basement_activity_logs` / `activity_logs` without mixing activity logging into the pre-workout check-in prompt.
    - **Compiled Model & Deload Enforcement:** Consumes `BasementDB.compileAthleteAnalytics()` and delegates effort/deload gameplans, time-first cardio prescriptions, and redline alerts to `BasementEngine`. When `shouldAutoDeload` is true or `mesocyclePhase` is `'Deload'`, rounds drop to `2` and target effort caps at `RPE 7.0`.
    - **Cache-Key Invalidation:** `getAiCircuitCacheKey()` hashes date, goal, phase, `readinessScore`, `targetRpeCap`, `sorenessMap`, check-in transcript, injuries, and `autoInjectLifts` so new inputs immediately bust stale circuit caches.
    - **Time-First `Run / Walk` & `Row` Modality:** Scales duration within `[targetDurationMin, targetDurationMax]` with pace/RPE intent (`Tempo Run`, `Steady Aerobic Run / Walk`, or `Recovery Walk`) and optional actual distance/meters telemetry.
 2. **Module 2 (`basement-coach-profile.html`):**
    - **Injury Attribution & Adaptive Baselines:** Captures `attribution` (`training_overload`, `mixed`, `external_only`), `contributingContext`, and `prior7dStrainSnapshot` to build progressive `tissueToleranceBaselines` while also collecting `sleepHours` and canonical lift names (`Wall Tibialis Raise`).
 3. **Module 4 (`basement-analytics.html`):**
-   - **Compiled Metrics & Structured RPE Cap:** Displays ACWR (`insufficient_history` / `sweet_spot` / `elevated_caution` / `danger_spike`), Fatigue Index, 7-day fractional per-muscle volume bars (`1.0` primary / `0.5` secondary), E1RM progression, injury accountability, and monthly Deep AI Correlations, trusting structured JSON `recommendedMaxRpe` rather than prose regex scraping.
+   - **Compiled Metrics & Structured RPE Cap:** Displays the 4th Sport / Life Load lane, ACWR (`insufficient_history` / `sweet_spot` / `elevated_caution` / `danger_spike`), Fatigue Index, 7-day fractional per-muscle volume bars (`1.0` primary / `0.5` secondary), E1RM progression, injury accountability, and monthly Deep AI Correlations, trusting structured JSON `recommendedMaxRpe` rather than prose regex scraping.

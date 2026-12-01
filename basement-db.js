@@ -18,6 +18,7 @@
     COACH_CONTEXT: 'basement_coach_context',
     LOGS: 'basement_logs',
     CARDIO_LOGS: 'basement_cardio_logs',
+    ACTIVITY_LOGS: 'basement_activity_logs',
     SAUNA_LOGS: 'basement_sauna_logs',
     CUSTOM_CATALOG: 'basement_custom_catalog',
     TRAINER_DIRECTIVES: 'basement_trainer_directives',
@@ -246,6 +247,7 @@
     return readJson(TOMBSTONE_KEY, {
       strength_logs: [],
       cardio_logs: [],
+      activity_logs: [],
       sauna_logs: [],
       trainer_notes: []
     });
@@ -288,6 +290,7 @@
       coachContext: readJson(STORAGE_KEYS.COACH_CONTEXT, DEFAULT_COACH_CONTEXT),
       logs: readJson(STORAGE_KEYS.LOGS, []),
       cardioLogs: readJson(STORAGE_KEYS.CARDIO_LOGS, []),
+      activityLogs: readJson(STORAGE_KEYS.ACTIVITY_LOGS, []),
       saunaLogs: readJson(STORAGE_KEYS.SAUNA_LOGS, []),
       trainerDirectives: readJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null),
       trainerNotes: readJson(STORAGE_KEYS.TRAINER_NOTES, []),
@@ -303,6 +306,7 @@
       writeJson(STORAGE_KEYS.COACH_CONTEXT, { ...DEFAULT_COACH_CONTEXT, ...snap.coachContext });
       writeJson(STORAGE_KEYS.LOGS, Array.isArray(snap.logs) ? snap.logs : []);
       writeJson(STORAGE_KEYS.CARDIO_LOGS, Array.isArray(snap.cardioLogs) ? snap.cardioLogs : []);
+      writeJson(STORAGE_KEYS.ACTIVITY_LOGS, Array.isArray(snap.activityLogs) ? snap.activityLogs : []);
       writeJson(STORAGE_KEYS.SAUNA_LOGS, Array.isArray(snap.saunaLogs) ? snap.saunaLogs : []);
       writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, snap.trainerDirectives || null);
       writeJson(STORAGE_KEYS.TRAINER_NOTES, Array.isArray(snap.trainerNotes) ? snap.trainerNotes : []);
@@ -323,6 +327,7 @@
       STORAGE_KEYS.COACH_CONTEXT,
       STORAGE_KEYS.LOGS,
       STORAGE_KEYS.CARDIO_LOGS,
+      STORAGE_KEYS.ACTIVITY_LOGS,
       STORAGE_KEYS.SAUNA_LOGS,
       STORAGE_KEYS.TRAINER_DIRECTIVES,
       STORAGE_KEYS.TRAINER_NOTES,
@@ -373,6 +378,30 @@
       prescribedReps: extra.prescribedReps != null ? Number(extra.prescribedReps) : null,
       prescribedRpe: extra.prescribedRpe != null ? Number(extra.prescribedRpe) : null,
       prescribedRestSec: extra.prescribedRestSec != null ? Number(extra.prescribedRestSec) : null
+    };
+  }
+
+  function _normalizeActivityRow(r) {
+    if (!r) return null;
+    const extra = r.extra && typeof r.extra === 'object' ? r.extra : {};
+    const normFn = global.BasementExercises && typeof global.BasementExercises.normalizeTo14Muscles === 'function'
+      ? global.BasementExercises.normalizeTo14Muscles
+      : (arr) => (Array.isArray(arr) ? arr : []);
+    return {
+      ...extra,
+      id: String(r.id),
+      date: r.date,
+      label: r.label || extra.label || 'Activity',
+      durationMin: r.duration_min != null ? Number(r.duration_min) : (r.duration != null ? Number(r.duration) : 30),
+      perceivedRpe: r.perceived_rpe != null ? Number(r.perceived_rpe) : (r.rpe != null ? Number(r.rpe) : 7.0),
+      extra: {
+        ...extra,
+        regions: normFn(extra.regions),
+        impactLevel: extra.impactLevel || 'moderate',
+        systemicLoad: extra.systemicLoad || 'moderate',
+        injuryRiskFlags: Array.isArray(extra.injuryRiskFlags) ? extra.injuryRiskFlags : [],
+        notes: extra.notes || ''
+      }
     };
   }
 
@@ -486,6 +515,13 @@
         const localCardio = readJson(STORAGE_KEYS.CARDIO_LOGS, []);
         if (cloudCardio.length > 0 || (Array.isArray(localCardio) && localCardio.length > 0)) {
           writeJson(STORAGE_KEYS.CARDIO_LOGS, _mergeById(cloudCardio, localCardio, tombstones.cardio_logs));
+        }
+
+        const activityRows = await _fetchRowsByUserId(client, 'activity_logs', userId);
+        const cloudActivities = activityRows.map(_normalizeActivityRow).filter(Boolean);
+        const localActivities = readJson(STORAGE_KEYS.ACTIVITY_LOGS, []);
+        if (cloudActivities.length > 0 || (Array.isArray(localActivities) && localActivities.length > 0)) {
+          writeJson(STORAGE_KEYS.ACTIVITY_LOGS, _mergeById(cloudActivities, localActivities, tombstones.activity_logs));
         }
 
         const saunaRows = await _fetchRowsByUserId(client, 'sauna_logs', userId);
@@ -812,6 +848,55 @@
       }
     }
 
+    const actList = Array.isArray(arguments[4]) ? arguments[4] : readJson(STORAGE_KEYS.ACTIVITY_LOGS, null);
+    if (Array.isArray(actList)) {
+      const keepA = new Set(actList.map((x) => String(x.id)));
+      const delA = (tombstones.activity_logs || []).filter((id) => id && !keepA.has(String(id)));
+      if (delA.length > 0) {
+        const { error: delAErr } = await client
+          .from('activity_logs')
+          .delete()
+          .eq('user_id', user.id)
+          .in('id', delA);
+        if (delAErr) {
+          console.warn('activity_logs delete error:', delAErr.message);
+          errors.push(delAErr.message);
+        } else {
+          _clearTombstones('activity_logs', delA);
+        }
+      }
+      if (actList.length > 0) {
+        const normFn = global.BasementExercises && typeof global.BasementExercises.normalizeTo14Muscles === 'function'
+          ? global.BasementExercises.normalizeTo14Muscles
+          : (arr) => (Array.isArray(arr) ? arr : []);
+        const rowsA = actList.map((item) => {
+          const ex = item.extra && typeof item.extra === 'object' ? item.extra : {};
+          return {
+            id: String(item.id || ('act-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
+            user_id: user.id,
+            date: item.date || fallbackDate,
+            label: String(item.label || item.activity || 'Activity'),
+            duration_min: item.durationMin != null ? Math.round(Number(item.durationMin)) : (item.duration != null ? Math.round(Number(item.duration)) : 30),
+            perceived_rpe: item.perceivedRpe != null ? Number(item.perceivedRpe) : (item.rpe != null ? Number(item.rpe) : 7.0),
+            extra: {
+              regions: normFn(ex.regions || item.regions),
+              impactLevel: ex.impactLevel || item.impactLevel || 'moderate',
+              systemicLoad: ex.systemicLoad || item.systemicLoad || 'moderate',
+              injuryRiskFlags: Array.isArray(ex.injuryRiskFlags) ? ex.injuryRiskFlags : [],
+              notes: ex.notes || item.notes || ''
+            }
+          };
+        });
+        const { error: actErr } = await client
+          .from('activity_logs')
+          .upsert(rowsA, { onConflict: 'user_id,id' });
+        if (actErr) {
+          console.warn('activity_logs upsert error:', actErr.message);
+          errors.push(actErr.message);
+        }
+      }
+    }
+
     return { ok: errors.length === 0, errors };
   }
 
@@ -1035,6 +1120,10 @@
     const logs42d = wLogs.filter((l) => (l.date || '') >= cut42Iso);
     const cardio7d = cLogs.filter((c) => (c.date || '') >= cut7Iso);
     const cardio42d = cLogs.filter((c) => (c.date || '') >= cut42Iso);
+    const rawActLogs = readJson(STORAGE_KEYS.ACTIVITY_LOGS, []);
+    const actLogs = Array.isArray(rawActLogs) ? rawActLogs : [];
+    const act7d = actLogs.filter((a) => (a.date || '') >= cut7Iso);
+    const act42d = actLogs.filter((a) => (a.date || '') >= cut42Iso);
 
     // 1. Fractional Per-Muscle Weekly Volume Ledger (calibrated to home-gym 25-40m circuits)
     const ALL_MUSCLES = ['quads', 'hamstrings', 'glutes', 'lats', 'upper_back', 'chest', 'front_delts', 'side_delts', 'rear_delts', 'calves', 'tibialis', 'adductors', 'abductors', 'core'];
@@ -1285,16 +1374,92 @@
     if (soreZonesCount >= 3) deloadReasons.push(`${soreZonesCount} sore muscle zones`);
     if (sleepHrs !== null && sleepHrs > 0 && sleepHrs < 6.5) deloadReasons.push(`low sleep (${sleepHrs}h)`);
 
+    // Sport / Life Load lane: tracks dated incidental activities without polluting strength hypertrophy set ledger
+    const norm14 = global.BasementExercises && typeof global.BasementExercises.normalizeTo14Muscles === 'function'
+      ? global.BasementExercises.normalizeTo14Muscles
+      : (arr) => (Array.isArray(arr) ? arr : []);
+
+    const sportRegionNudge = {};
+    ALL_MUSCLES.forEach((m) => { sportRegionNudge[m] = 0; });
+    let sportImpactScore7d = 0;
+    let sportImpactScore42d = 0;
+    let sportSystemicPenalty = 0;
+    let sportMinutes7d = 0;
+    let sportMinutes42d = 0;
+    const sportRiskFlags7d = new Set();
+
+    act42d.forEach((a) => {
+      const ex = a.extra && typeof a.extra === 'object' ? a.extra : {};
+      const dur = Math.max(5, Number(a.durationMin ?? a.duration) || 30);
+      const rpe = Math.max(1, Math.min(10, Number(a.perceivedRpe ?? a.rpe) || 7.0));
+      const impLvl = String(ex.impactLevel || 'moderate').toLowerCase();
+      const sysLvl = String(ex.systemicLoad || 'moderate').toLowerCase();
+      const impWeight = impLvl === 'high' ? 1.5 : (impLvl === 'low' ? 0.4 : 0.9);
+      const durScale = Math.min(2.0, Math.max(0.5, dur / 30));
+      const impactUnits = Number((durScale * impWeight).toFixed(2));
+
+      sportMinutes42d += dur;
+      sportImpactScore42d += impactUnits;
+
+      if ((a.date || '') >= cut7Iso) {
+        sportMinutes7d += dur;
+        sportImpactScore7d += impactUnits;
+        (Array.isArray(ex.injuryRiskFlags) ? ex.injuryRiskFlags : []).forEach((f) => sportRiskFlags7d.add(String(f)));
+
+        const sysMult = sysLvl === 'high' ? 8 : (sysLvl === 'low' ? 2 : 5);
+        const daysAgo = Math.max(0, Math.round((new Date(todayIso) - new Date(a.date || todayIso)) / 86400000));
+        const recencyDecay = daysAgo === 0 ? 1.0 : (daysAgo === 1 ? 0.75 : 0.4);
+        sportSystemicPenalty += sysMult * recencyDecay * Math.min(1.5, rpe / 7.5);
+
+        // Dominant movers nudge (weighted well below direct strength sets: max ~0.55 nudge per activity)
+        const domRegions = norm14(ex.regions || a.regions).slice(0, 4);
+        const nudgeScale = Math.min(0.55, 0.25 * durScale * (sysLvl === 'high' ? 1.25 : 1.0) * recencyDecay);
+        domRegions.forEach((m) => {
+          if (sportRegionNudge[m] !== undefined) {
+            sportRegionNudge[m] = Number((sportRegionNudge[m] + nudgeScale).toFixed(2));
+          }
+        });
+      }
+    });
+
+    const chronicWeeklySportImpact = sportImpactScore42d / 6;
+    const combinedImpact7d = acuteRunMiles + sportImpactScore7d;
+    const combinedImpact42dChronicWeekly = chronicWeeklyRunMiles + chronicWeeklySportImpact;
+    const sportAwareImpactAcwr = (hasImpactHistory || combinedImpact42dChronicWeekly >= 1.5)
+      ? Number((combinedImpact7d / Math.max(1.0, combinedImpact42dChronicWeekly)).toFixed(2))
+      : impactAcwr;
+
+    const actFatigueAdd = Math.min(18, Math.round(sportSystemicPenalty));
+    if (actFatigueAdd > 0) {
+      fatigueScore = Math.max(0, Math.min(100, fatigueScore + actFatigueAdd));
+      if (sportSystemicPenalty >= 7) {
+        deloadReasons.push(`recent sport/life load (${act7d.length} session(s))`);
+      }
+    }
+    const finalShouldAutoDeload = fatigueScore >= 68 || (logs7d.length >= 4 && avgRpe7d >= 8.9);
+
     return {
       todayIso,
       muscleLedger,
       laggingMuscles,
       soreAvoidMuscles,
+      sportLifeLoad: {
+        sessions7d: act7d.length,
+        sessions42d: act42d.length,
+        minutes7d: sportMinutes7d,
+        minutes42d: sportMinutes42d,
+        impactScore7d: Number(sportImpactScore7d.toFixed(1)),
+        regionNudge: sportRegionNudge,
+        riskFlags7d: [...sportRiskFlags7d],
+        recentLogs: act7d.slice(0, 8)
+      },
       acwr: {
         strengthAcwr,
-        impactAcwr,
-        peakAcwr,
-        status: acwrStatus,
+        impactAcwr: sportAwareImpactAcwr,
+        peakAcwr: Math.max(strengthAcwr || 0, sportAwareImpactAcwr || 0) || 1.0,
+        status: acwrStatus === 'insufficient_history' && combinedImpact42dChronicWeekly >= 1.5
+          ? (sportAwareImpactAcwr >= 1.5 ? 'danger_spike' : (sportAwareImpactAcwr >= 1.3 ? 'elevated_caution' : 'sweet_spot'))
+          : acwrStatus,
         acuteTonnage,
         chronicWeeklyTonnage: Math.round(chronicWeeklyTonnage)
       },
@@ -1304,7 +1469,7 @@
         avgRpe7d,
         rpeDriftCount,
         velocityDecayCount,
-        shouldAutoDeload,
+        shouldAutoDeload: finalShouldAutoDeload,
         deloadReasonSummary: deloadReasons.join(', ')
       }
     };

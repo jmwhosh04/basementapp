@@ -313,6 +313,28 @@
         </div>
       </div>
 
+      <!-- Sport / Life Load Lane (Separate from Hypertrophy Strength Sets) -->
+      <div class="rounded-2xl bg-slate-900 border border-fuchsia-500/40 p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300 block">4th Lane • Incidental Sport &amp; Life Load</span>
+            <h3 class="text-xs font-black text-white">7-Day Sport / Life Activity ({{ compiledModel.sportLifeLoad?.sessions7d || 0 }} sessions • {{ compiledModel.sportLifeLoad?.minutes7d || 0 }}m)</h3>
+          </div>
+          <span class="text-[10px] font-mono text-fuchsia-200 bg-fuchsia-500/15 border border-fuchsia-500/30 px-2 py-0.5 rounded">
+            Impact {{ compiledModel.sportLifeLoad?.impactScore7d || 0 }}
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-snug">
+          Tracked separately from strength set targets so flag football, basketball, sledding, or hiking inform fatigue, impact ACWR, and circuit nudges without inflating hypertrophy set counts.
+        </p>
+        <div v-if="compiledModel.sportLifeLoad?.recentLogs?.length" class="space-y-1 pt-1">
+          <div v-for="act in compiledModel.sportLifeLoad.recentLogs.slice(0, 3)" :key="act.id" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-[11px] font-mono">
+            <span class="text-white font-bold truncate">{{ act.date }} • {{ act.label }} ({{ act.durationMin }}m)</span>
+            <span class="text-fuchsia-300 shrink-0 ml-2">RPE {{ act.perceivedRpe }} • {{ act.extra?.impactLevel || 'mod' }}</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Acute:Chronic Workload Ratio (ACWR) & Composite Fatigue Card -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <div class="flex items-center justify-between">
@@ -732,6 +754,7 @@ Primary Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} 
 42-Day Summary: ${r42.sets} sets, Avg RPE ${r42.avgRpe}, ${r42.runMiles} mi run/walk, ${r42.rowMins} min row.
 Compiled Workload & Fatigue Model: Strength ACWR=${compiledModel.value.acwr.strengthAcwr}, Impact ACWR=${compiledModel.value.acwr.impactAcwr} (${compiledModel.value.acwr.status}), Composite Fatigue=${compiledModel.value.fatigue.score}/100 (${compiledModel.value.fatigue.deloadReasonSummary || 'nominal'}), RPE Drift Lifts=${compiledModel.value.fatigue.rpeDriftCount}, Rep-Velocity Decay Lifts=${compiledModel.value.fatigue.velocityDecayCount}.
 Lagging Weekly Muscle Targets (Fractional Sets): ${JSON.stringify(compiledModel.value.laggingMuscles.slice(0, 5))}.
+Sport / Life Load Lane (7d/42d non-gym activity, separate from hypertrophy sets): ${JSON.stringify(compiledModel.value.sportLifeLoad || {})}.
 Injury History & Training-Load Attribution: ${JSON.stringify(injuryHistorySummary)}
 Adaptive Tissue Tolerance Baselines (progressive monitoring thresholds, not hard ceilings): ${JSON.stringify(coachCtx.value.tissueToleranceBaselines || {})}
 Discovered Injury Lead-Up & Early Warning Signs: ${JSON.stringify(injuryLeadUpInsights.value)}

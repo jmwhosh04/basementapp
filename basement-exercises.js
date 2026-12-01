@@ -381,9 +381,128 @@
     };
   }
 
+
+  const VALID_14_MUSCLES = [
+    'quads', 'hamstrings', 'glutes', 'lats', 'upper_back',
+    'chest', 'front_delts', 'side_delts', 'rear_delts',
+    'calves', 'tibialis', 'adductors', 'abductors', 'core'
+  ];
+
+  // Normalizes any legacy or incidental tag (including lower_back / erectors / hip_flexors) strictly onto the 14-key taxonomy
+  function normalizeTo14Muscles(rawTags) {
+    const aliasMap = {
+      lower_back: ['hamstrings', 'glutes', 'core'],
+      lumbar: ['hamstrings', 'glutes', 'core'],
+      erectors: ['hamstrings', 'glutes', 'core'],
+      hip_flexors: ['quads', 'core'],
+      hips: ['glutes', 'abductors'],
+      abs: ['core'],
+      obliques: ['core'],
+      traps: ['upper_back'],
+      delts: ['side_delts'],
+      deltoids: ['side_delts'],
+      biceps: ['upper_back'],
+      triceps: ['chest']
+    };
+    const out = [];
+    (Array.isArray(rawTags) ? rawTags : []).forEach((tag) => {
+      const clean = String(tag || '').trim().toLowerCase().replace(/\s+/g, '_');
+      if (!clean) return;
+      if (VALID_14_MUSCLES.includes(clean)) {
+        if (!out.includes(clean)) out.push(clean);
+      } else if (aliasMap[clean]) {
+        aliasMap[clean].forEach((m) => {
+          if (VALID_14_MUSCLES.includes(m) && !out.includes(m)) out.push(m);
+        });
+      }
+    });
+    return out;
+  }
+
+  const ACTIVITY_PRESETS = [
+    {
+      match: /flag\s*football|touch\s*football|football/i,
+      label: 'Flag Football',
+      regions: ['hamstrings', 'calves', 'adductors', 'glutes'],
+      impactLevel: 'high',
+      systemicLoad: 'high',
+      injuryRiskFlags: ['sprinting', 'cutting', 'acceleration_decel']
+    },
+    {
+      match: /basketball|hoops|pickup/i,
+      label: 'Pickup Basketball',
+      regions: ['quads', 'calves', 'glutes', 'abductors'],
+      impactLevel: 'high',
+      systemicLoad: 'high',
+      injuryRiskFlags: ['cutting', 'jump_landing']
+    },
+    {
+      match: /sled|sledding|snow\s*play|toboggan/i,
+      label: 'Snow Sledding',
+      regions: ['quads', 'glutes', 'calves', 'core'],
+      impactLevel: 'moderate',
+      systemicLoad: 'moderate',
+      injuryRiskFlags: ['hill_climb_fatigue', 'cold_tissue', 'twisting_bracing']
+    },
+    {
+      match: /hik(e|ing)|trail|canyon|mountain/i,
+      label: 'Trail Hike',
+      regions: ['quads', 'glutes', 'calves', 'hamstrings'],
+      impactLevel: 'moderate',
+      systemicLoad: 'moderate',
+      injuryRiskFlags: ['eccentric_descent', 'ankle_stability']
+    },
+    {
+      match: /yard|shovel|raking|hauling|lumber|wood|trim/i,
+      label: 'Yard / Outdoor Labor',
+      regions: ['lats', 'upper_back', 'core', 'glutes'],
+      impactLevel: 'moderate',
+      systemicLoad: 'moderate',
+      injuryRiskFlags: ['repetitive_bracing', 'grip_posture']
+    }
+  ];
+
+  function inferActivityProfile(label, durationMin = 30, perceivedRpe = 7, notes = '') {
+    const combined = `${label || ''} ${notes || ''}`.trim();
+    const dur = Math.max(5, Number(durationMin) || 30);
+    const rpe = Math.max(1, Math.min(10, Number(perceivedRpe) || 7));
+
+    for (const preset of ACTIVITY_PRESETS) {
+      if (preset.match.test(combined)) {
+        const regions = normalizeTo14Muscles(preset.regions);
+        let systemicLoad = preset.systemicLoad;
+        if (dur >= 60 || rpe >= 8.5) systemicLoad = 'high';
+        else if (dur <= 20 && rpe <= 6.5) systemicLoad = 'low';
+        return {
+          regions,
+          impactLevel: preset.impactLevel,
+          systemicLoad,
+          injuryRiskFlags: [...preset.injuryRiskFlags],
+          notes: String(notes || '').trim()
+        };
+      }
+    }
+
+    const inferredMovers = inferMoversFromText(combined, '');
+    const regions = normalizeTo14Muscles([...(inferredMovers.primaryMovers || []), ...(inferredMovers.secondaryMovers || [])]).slice(0, 4);
+    const highImpact = /run|sprint|jump|climb|sled|football|basketball|ski|sport/i.test(combined) || rpe >= 8.0;
+    const highSystemic = dur >= 50 || rpe >= 8.0;
+    return {
+      regions: regions.length ? regions : ['core', 'glutes'],
+      impactLevel: highImpact ? 'high' : (dur >= 25 ? 'moderate' : 'low'),
+      systemicLoad: highSystemic ? 'high' : (dur >= 25 || rpe >= 6.5 ? 'moderate' : 'low'),
+      injuryRiskFlags: highImpact ? ['dynamic_load'] : ['general_activity'],
+      notes: String(notes || '').trim()
+    };
+  }
+
   global.BasementExercises = {
     PHOTO_CDN,
     MUSCLE_TAXONOMY_LABELS,
+    VALID_14_MUSCLES,
+    normalizeTo14Muscles,
+    ACTIVITY_PRESETS,
+    inferActivityProfile,
     BASE_EXERCISES,
     inferMoversFromText,
     fetchFullDb,

@@ -1,10 +1,10 @@
-# Basement Lab · Independent QA Auditor Test Script (Tests 14.01 – 14.137)
+# Basement Lab · Independent QA Auditor Test Script (Tests 14.01 – 14.138)
 
 **Companion Spec:** `Basement Lab -Builder Rules.md` & `AI_COACHING_BLUEPRINT.md`
 
 ---
 
-# Extended Test Cases (v4 – v6 Features)
+# Extended Test Cases (v4 – v7 Features)
 
 | Test ID | Scope | Test Focus & Action Steps | Pass Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- |
@@ -16,3 +16,4 @@
 | **14.135** | `[SMOKE]` | **Closed-Loop `autoInjectLifts`, Alias Normalization & `Deload` Rounds** — Set `mesocyclePhase` to `'Deload'` or trigger `shouldAutoDeload`, publish lower-leg directives (`Banded Clamshell` / `Wall Tibialis Raise`), and inspect `1. Hub`. | `normalizeMesocyclePhase` and `shouldAutoDeload` reduce circuit volume to `2` rounds and cap target effort at `RPE 7.0`; `autoInjectLifts` and `LIFT_NAME_ALIASES` map `Weighted Wall Tibialis Raise` -> `Wall Tibialis Raise` and inject queued lifts into the lineup. | `[ ] PASS [ ] FAIL` |
 | **14.136** | `[SMOKE]` | **Fractional Muscle Volume Ledger, ACWR & Cache Busting** — Log strength/cardio sets, inspect Module 4 (`2. E1RM & Volume`) muscle bars and ACWR (`insufficient_history` when sparse), then update soreness or check-in note on `1. Hub`. | Module 4 displays fractional muscle progress (`1.0` primary / `0.5` secondary), ACWR/Fatigue metrics, and accurate category totals (e.g., `Seated Calf Raise` in lower/calves); changing soreness or check-in note on `1. Hub` busts the circuit cache key and regenerates the lineup. | `[ ] PASS [ ] FAIL` |
 | **14.137** | `[SMOKE]` | **Single-Copy `BasementEngine` Delegation Across Hub & Trainer** — Inspect `basement-hub-circuit.html` and `basement-analytics.html` runtime behavior for redline banners, cardio prescriptions, and directive parsing. | Both modules delegate to `BasementEngine.evaluateRedlineAlert`, `BasementEngine.buildCardioPrescription`, `BasementEngine.parseTrainerDirectives`, and `BasementEngine.normalizeMesocyclePhase` with no duplicate inline overrides. | `[ ] PASS [ ] FAIL` |
+| **14.138** | `[SMOKE]` | **Dedicated `🏈 + Add Activity` Voice Pill & Sport / Life Load Lane** — Tap `🏈 + Add Activity` next to `🛠️ Manual Build` on `1. Hub` (or `🏈 + Log Activity` on Calendar), log a dated sport/life activity (e.g., *Flag Football* or *Snow Sledding*), and check Calendar + Module 4 (`2. E1RM & Volume`). | Logs a dated `activity_logs` entry with dominant 14-key taxonomy movers (no `lower_back` dead tags), shows a calendar indicator dot, feeds impact/fatigue/circuit nudges without adding hypertrophy sets to the strength ledger, and leaves pre-workout check-ins separate. | `[ ] PASS [ ] FAIL` |

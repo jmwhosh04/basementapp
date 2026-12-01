@@ -1,19 +1,10 @@
--- Basement Lab · Canonical Supabase Schema & Row Level Security (RLS) Policies
--- Matches basement-db.js & basement-lab-supabase-schema exact tables, columns, and composite PKs:
---   1. public.strength_logs (user_id, id)
---   2. public.cardio_logs (user_id, id)
---   3. public.sauna_logs (user_id, id)
---   4. public.trainer_notes (user_id, id)
---   5. public.custom_catalog (owner_id, id)
---   6. public.user_state (user_id, key)
+-- Basement Lab · Supabase Row Level Security (RLS) Policies (7 Live Tables)
 
--- ---------------------------------------------------------------------------
 -- 1. strength_logs
--- ---------------------------------------------------------------------------
 create table if not exists public.strength_logs (
-  user_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
-  date date not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date text not null,
   exercise text not null,
   weight numeric not null default 0,
   band_level text,
@@ -22,144 +13,80 @@ create table if not exists public.strength_logs (
   duration_sec integer,
   sec_per_rep numeric,
   extra jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   primary key (user_id, id)
 );
-
 alter table public.strength_logs enable row level security;
-
 drop policy if exists "strength_logs_owner_all" on public.strength_logs;
-create policy "strength_logs_owner_all"
-  on public.strength_logs
-  for all
-  to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+create policy "strength_logs_owner_all" on public.strength_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- ---------------------------------------------------------------------------
 -- 2. cardio_logs
--- ---------------------------------------------------------------------------
 create table if not exists public.cardio_logs (
-  user_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
-  date date not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date text not null,
   modality text not null,
   duration numeric not null default 30,
   distance numeric,
-  incline numeric not null default 0,
+  incline numeric default 0,
   resistance integer,
   meters integer,
-  rpe numeric not null default 7.5,
+  rpe numeric default 7.5,
   extra jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   primary key (user_id, id)
 );
-
 alter table public.cardio_logs enable row level security;
-
 drop policy if exists "cardio_logs_owner_all" on public.cardio_logs;
-create policy "cardio_logs_owner_all"
-  on public.cardio_logs
-  for all
-  to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+create policy "cardio_logs_owner_all" on public.cardio_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- ---------------------------------------------------------------------------
 -- 3. sauna_logs
--- ---------------------------------------------------------------------------
 create table if not exists public.sauna_logs (
-  user_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
-  date date not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date text not null,
   duration integer not null default 20,
   type text not null default 'Traditional Dry Sauna',
   timing text not null default 'Post-Lift',
   extra jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   primary key (user_id, id)
 );
-
 alter table public.sauna_logs enable row level security;
-
 drop policy if exists "sauna_logs_owner_all" on public.sauna_logs;
-create policy "sauna_logs_owner_all"
-  on public.sauna_logs
-  for all
-  to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+create policy "sauna_logs_owner_all" on public.sauna_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- ---------------------------------------------------------------------------
 -- 4. trainer_notes
--- ---------------------------------------------------------------------------
 create table if not exists public.trainer_notes (
-  user_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
-  date date not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date text not null,
   note_type text not null default 'pre_workout',
   content text not null default '',
   extra jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   primary key (user_id, id)
 );
-
 alter table public.trainer_notes enable row level security;
-
 drop policy if exists "trainer_notes_owner_all" on public.trainer_notes;
-create policy "trainer_notes_owner_all"
-  on public.trainer_notes
-  for all
-  to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+create policy "trainer_notes_owner_all" on public.trainer_notes for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- ---------------------------------------------------------------------------
--- 5. custom_catalog (household-readable when is_shared = true, owner-writable)
--- ---------------------------------------------------------------------------
+-- 5. custom_catalog (household shared catalog)
 create table if not exists public.custom_catalog (
-  owner_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
+  owner_id uuid not null references auth.users(id) on delete cascade,
   is_shared boolean not null default true,
   data jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now(),
   primary key (owner_id, id)
 );
-
 alter table public.custom_catalog enable row level security;
+drop policy if exists "custom_catalog_read" on public.custom_catalog;
+create policy "custom_catalog_read" on public.custom_catalog for select using (auth.uid() = owner_id or is_shared = true);
+drop policy if exists "custom_catalog_write" on public.custom_catalog;
+create policy "custom_catalog_write" on public.custom_catalog for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
-drop policy if exists "custom_catalog_authenticated_read" on public.custom_catalog;
-create policy "custom_catalog_authenticated_read"
-  on public.custom_catalog
-  for select
-  to authenticated
-  using (auth.uid() = owner_id or is_shared = true);
-
-drop policy if exists "custom_catalog_owner_insert" on public.custom_catalog;
-create policy "custom_catalog_owner_insert"
-  on public.custom_catalog
-  for insert
-  to authenticated
-  with check (auth.uid() = owner_id);
-
-drop policy if exists "custom_catalog_owner_update" on public.custom_catalog;
-create policy "custom_catalog_owner_update"
-  on public.custom_catalog
-  for update
-  to authenticated
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
-
-drop policy if exists "custom_catalog_owner_delete" on public.custom_catalog;
-create policy "custom_catalog_owner_delete"
-  on public.custom_catalog
-  for delete
-  to authenticated
-  using (auth.uid() = owner_id);
-
--- ---------------------------------------------------------------------------
--- 6. user_state (stores coach_context, trainer_directives, ai_correlations)
--- ---------------------------------------------------------------------------
+-- 6. user_state
 create table if not exists public.user_state (
   user_id uuid not null references auth.users(id) on delete cascade,
   key text not null,
@@ -167,13 +94,22 @@ create table if not exists public.user_state (
   updated_at timestamptz not null default now(),
   primary key (user_id, key)
 );
-
 alter table public.user_state enable row level security;
-
 drop policy if exists "user_state_owner_all" on public.user_state;
-create policy "user_state_owner_all"
-  on public.user_state
-  for all
-  to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+create policy "user_state_owner_all" on public.user_state for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 7. activity_logs (dated incidental sport / life load lane)
+create table if not exists public.activity_logs (
+  id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date text not null,
+  label text not null,
+  duration_min integer not null default 30,
+  perceived_rpe numeric not null default 7.0,
+  extra jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+alter table public.activity_logs enable row level security;
+drop policy if exists "activity_logs_owner_all" on public.activity_logs;
+create policy "activity_logs_owner_all" on public.activity_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
