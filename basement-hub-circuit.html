@@ -3951,14 +3951,111 @@ Return ONLY valid JSON:
           showModalPhotoFixer.value = !showModalPhotoFixer.value;
         };
 
-        const filteredModalPhotoCandidates = computed(() => externalExerciseDb.value.slice(0, 20));
-        const applyModalPhotoSlug = (newSlug) => {
-          if (!activeFormModalLift.value) return;
-          LIFT_DB[activeFormModalLift.value.name] = { ...getLiftMeta(activeFormModalLift.value.name), slug: newSlug };
-          showModalPhotoFixer.value = false;
+        const persistHubCatalogOverride = async (updatedItem) => {
+          LIFT_DB[updatedItem.name] = { ...getLiftMeta(updatedItem.name), ...updatedItem };
+          customCatalogVersion.value++;
+          if (activeFormModalLift.value && activeFormModalLift.value.name === updatedItem.name) {
+            activeFormModalLift.value = { ...activeFormModalLift.value, ...updatedItem };
+          }
+          if (window.BasementDB) {
+            const rawArr = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.CUSTOM_CATALOG, []);
+            const arr = Array.isArray(rawArr) ? [...rawArr] : [];
+            const idx = arr.findIndex(x => x && x.name && x.name.toLowerCase() === updatedItem.name.toLowerCase());
+            if (idx >= 0) arr[idx] = { ...arr[idx], ...updatedItem };
+            else arr.push(updatedItem);
+            window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.CUSTOM_CATALOG, arr);
+            await window.BasementDB.syncCustomCatalogItemToCloud(updatedItem);
+            window.BasementDB.notifyFrames('storage');
+          }
         };
-        const applyModalCustomUrls = () => { showModalPhotoFixer.value = false; };
-        const generateAiModalPhotos = async () => {};
+
+        const filteredModalPhotoCandidates = computed(() => {
+          const q = (modalPhotoSearchQuery.value || '').trim().toLowerCase();
+          if (!q) return externalExerciseDb.value.slice(0, 20);
+          return externalExerciseDb.value.filter(c =>
+            (c.label || '').toLowerCase().includes(q) || (c.muscles || '').toLowerCase().includes(q)
+          ).slice(0, 20);
+        });
+
+        const applyModalPhotoSlug = async (newSlug) => {
+          if (!activeFormModalLift.value) return;
+          await persistHubCatalogOverride({
+            ...getLiftMeta(activeFormModalLift.value.name),
+            name: activeFormModalLift.value.name,
+            slug: newSlug,
+            customPhotoTop: '',
+            customPhotoBottom: '',
+            updatedAt: new Date().toISOString()
+          });
+          showModalPhotoFixer.value = false;
+          showToast(`✓ Updated photo to ${newSlug}`);
+        };
+
+        const applyModalCustomUrls = async () => {
+          if (!activeFormModalLift.value || !customTopUrlInput.value.trim()) return;
+          const topU = customTopUrlInput.value.trim();
+          const botU = customBottomUrlInput.value.trim() || topU;
+          await persistHubCatalogOverride({
+            ...getLiftMeta(activeFormModalLift.value.name),
+            name: activeFormModalLift.value.name,
+            customPhotoTop: topU,
+            customPhotoBottom: botU,
+            updatedAt: new Date().toISOString()
+          });
+          showModalPhotoFixer.value = false;
+          showToast('✓ Saved custom photo URLs');
+        };
+
+        const generateAiModalPhotos = async () => {
+          const ex = activeFormModalLift.value;
+          if (!ex) return;
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) {
+            showToast('Add your Gemini API key in the top bar first.');
+            return;
+          }
+          const user = window.BasementDB?.getCurrentUser?.();
+          if (!user || !user.id) {
+            showToast('Sign in required to upload & sync AI images.');
+            return;
+          }
+          aiPhotoGenerating.value = true;
+          try {
+            const equipDesc = ex.equipment === 'Band'
+              ? 'using a resistance loop or tube band'
+              : ex.equipment === 'Dumbbell'
+              ? 'using a sleek black hex dumbbell'
+              : 'using strict bodyweight only';
+            const styleBase = 'Clean, realistic instructional fitness photography in a modern home gym studio with dark slate wall and rubber flooring, athletic adult in fitted dark workout gear, bright even studio lighting, full body in frame, square 1:1, no text or watermarks.';
+            const topRes = await window.BasementAI.generateImage({
+              prompt: `${styleBase} Exercise: "${ex.name}" (${equipDesc}). STAGE 1 STARTING SETUP POSITION: ${ex.topCue || 'Starting setup alignment'}.`
+            });
+            if (!topRes.ok || !topRes.dataUrl) throw new Error(topRes.reason);
+            const topJpeg = await window.BasementAI.compressDataUrlToJpeg(topRes.dataUrl, 640, 0.82);
+
+            const botRes = await window.BasementAI.generateImage({
+              prompt: `${styleBase} Exercise: "${ex.name}" (${equipDesc}). STAGE 2 PEAK CONTRACTION POSITION: ${ex.bottomCue || 'Peak contraction position'}. Match the exact same athlete, outfit, camera angle, and gym studio.`
+            });
+            if (!botRes.ok || !botRes.dataUrl) throw new Error(botRes.reason);
+            const botJpeg = await window.BasementAI.compressDataUrlToJpeg(botRes.dataUrl, 640, 0.82);
+
+            const topUrl = await window.BasementDB.uploadCatalogImage(user.id, ex.name, 'setup', topJpeg);
+            const bottomUrl = await window.BasementDB.uploadCatalogImage(user.id, ex.name, 'peak', botJpeg);
+
+            await persistHubCatalogOverride({
+              ...getLiftMeta(ex.name),
+              name: ex.name,
+              customPhotoTop: topUrl,
+              customPhotoBottom: bottomUrl,
+              updatedAt: new Date().toISOString()
+            });
+            showModalPhotoFixer.value = false;
+            showToast(`✨ Generated & saved AI photos for ${ex.name}!`);
+          } catch (err) {
+            showToast(`AI photo failed: ${err.message}`);
+          } finally {
+            aiPhotoGenerating.value = false;
+          }
+        };
 
         // Guided Player
         const CIRCUIT_PROGRESS_KEY = 'basement_active_circuit_progress';
@@ -4628,6 +4725,10 @@ Return ONLY valid JSON:
 
         const loadAllSharedLogs = () => {
           readTrainerDirectivesFromStorage();
+          if (window.BasementExercises && typeof window.BasementExercises.mergeIntoLiftDb === 'function') {
+            Object.assign(LIFT_DB, window.BasementExercises.mergeIntoLiftDb(LIFT_DB));
+            customCatalogVersion.value++;
+          }
           aiWhyWorkoutText.value = '';
           try {
             const savedW = localStorage.getItem('basement_logs');
