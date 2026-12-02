@@ -1,7 +1,7 @@
 /**
- * Basement Lab · Canonical Exercise Catalog & 14-Muscle Taxonomy (v7.2 — 130 Exercises)
- * Includes 70 Dumbbell, 30 Bodyweight, and 30 Resistance Band exercises with unique coaching copy
- * and verified 2-stage human photo slugs (yuhonas/free-exercise-db) + Supabase custom photo support.
+ * Basement Lab · Canonical Exercise Catalog & 14-Muscle Taxonomy (v7.3 — 130 Exercises)
+ * 70 Dumbbell, 30 Bodyweight, and 30 Resistance Band exercises with verified free-exercise-db slugs,
+ * 14-muscle taxonomy normalization, and array-safe custom_catalog merging (matching BasementDB).
  */
 (function (global) {
   'use strict';
@@ -27,12 +27,15 @@
   };
 
   const SLUG_CORRECTIONS = {
-    'Banded_Clamshell': 'Side_Leg_Raises',
-    'Clamshell': 'Side_Leg_Raises',
-    'Tibialis_Raise': 'Toe_Raises',
-    'Dumbbell_Tibialis_Raise': 'Toe_Raises',
-    'Band_Monster_Walk': 'Monster_Walk',
-    'Band_Pallof_Press': 'Pallof_Press',
+    'Banded_Clamshell': 'Groiners',
+    'Clamshell': 'Groiners',
+    'Side_Lying_Hip_Abduction': 'Thigh_Abductor',
+    'Bodyweight_Side-Lying_Hip_Abduction': 'Thigh_Abductor',
+    'Tibialis_Raise': 'Ankle_Circles',
+    'Wall_Tibialis_Raise': 'Ankle_Circles',
+    'Dumbbell_Tibialis_Raise': 'Ankle_Circles',
+    'Suitcase_Carry': 'Dumbbell_Side_Bend',
+    'Dumbbell_Suitcase_Carry': 'Dumbbell_Side_Bend',
     'Copenhagen_Side_Plank': 'Side_Bridge'
   };
 
@@ -61,7 +64,9 @@
       "Drive through mid-foot to full hip extension without letting knees cave inward."
     ],
     "trap": "The 'Elbows-Flare' Trap: Letting elbows flare out pulls the torso forward and dumps load into the low back.",
-    "science": "Front-loaded goblet positioning shifts center of mass forward, allowing deep knee flexion with minimal lumbar shear."
+    "science": "Front-loaded goblet positioning shifts center of mass forward, allowing deep knee flexion with minimal lumbar shear.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_bulgarian_split_squat",
@@ -88,7 +93,9 @@
       "Push through the front heel and big-toe knuckle to stand without pushing off the rear bench."
     ],
     "trap": "The 'Tightrope Stance' Trap: Placing feet inline kills lateral stability and forces hip wobble.",
-    "science": "Unilateral split loading delivers high mechanical tension to quads and glutes even under a 50-lb dumbbell ceiling."
+    "science": "Unilateral split loading delivers high mechanical tension to quads and glutes even under a 50-lb dumbbell ceiling.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_romanian_deadlift",
@@ -114,7 +121,9 @@
       "Snap hips forward to stand tall as soon as hamstring stretch peaks\u2014never round the lumbar spine."
     ],
     "trap": "The 'Squatting the Hinge' Trap: Bending the knees deeper past mid-shin turns a hamstring hinge into a half-squat.",
-    "science": "Long-length hamstring loading creates superior hypertrophy stimulus and protects against sprint/run strains."
+    "science": "Long-length hamstring loading creates superior hypertrophy stimulus and protects against sprint/run strains.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_walking_lunge",
@@ -142,7 +151,9 @@
       "Drive through front mid-foot to bring trail leg through into the next controlled step."
     ],
     "trap": "The 'Crash Landing' Trap: Dropping uncontrolled onto the rear kneecap or slamming the front heel.",
-    "science": "Dynamic single-leg deceleration trains hip-knee frontal-plane stability essential for running longevity."
+    "science": "Dynamic single-leg deceleration trains hip-knee frontal-plane stability essential for running longevity.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_reverse_lunge",
@@ -168,7 +179,9 @@
       "Drive exclusively through the front mid-foot to return to standing."
     ],
     "trap": "The 'Rear-Foot Push-Off' Trap: Springing off the back toes instead of pulling up with the front glute.",
-    "science": "Stepping backward eliminates anterior shear on the patellar tendon compared to forward lunges."
+    "science": "Stepping backward eliminates anterior shear on the patellar tendon compared to forward lunges.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_front_foot_elevated_split_squat",
@@ -194,7 +207,9 @@
       "Press through the entire front foot to return to lockout without locking the knee aggressively."
     ],
     "trap": "The 'Heel Lift' Trap: Rising onto the front toes reduces ankle dorsiflexion and unloads the glute.",
-    "science": "Elevating the front foot unlocks extra hip and knee range of motion without needing heavier dumbbells."
+    "science": "Elevating the front foot unlocks extra hip and knee range of motion without needing heavier dumbbells.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_sumo_squat",
@@ -220,7 +235,9 @@
       "Squeeze inner thighs and glutes to drive back up to standing."
     ],
     "trap": "The 'Good-Morning Sumo' Trap: Folding chest forward over the dumbbell instead of dropping hips straight down.",
-    "science": "Wide external hip rotation shifts emphasis onto adductor magnus and medial quads."
+    "science": "Wide external hip rotation shifts emphasis onto adductor magnus and medial quads.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_step_up",
@@ -247,7 +264,9 @@
       "Take a full 3 seconds to lower your trailing heel softly back to the floor."
     ],
     "trap": "The 'Back-Leg Vault' Trap: Pushing off the bottom ankle turns the top leg into a passenger.",
-    "science": "Dorsiflexing the trail ankle isolates the working quad and glute through full hip extension."
+    "science": "Dorsiflexing the trail ankle isolates the working quad and glute through full hip extension.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_hip_thrust",
@@ -272,7 +291,9 @@
       "Hold peak glute squeeze for 2 seconds at the top without arching your lumbar spine."
     ],
     "trap": "The 'Rib-Flare Overarch' Trap: Flaring ribs upward hyperextends the lumbar spine instead of extending the hips.",
-    "science": "Horizontal vector loading peaks gluteus maximus activation right at shortened lockout."
+    "science": "Horizontal vector loading peaks gluteus maximus activation right at shortened lockout.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_single_leg_romanian_deadlift",
@@ -300,7 +321,9 @@
       "Drive working heel into the floor and squeeze glute to pull torso back upright."
     ],
     "trap": "The 'Hip Airplane Open' Trap: Rotating the elevated hip upward unloads the stance glute medius.",
-    "science": "Contralateral loading forces glute medius and deep rotators to stabilize the pelvis against rotation."
+    "science": "Contralateral loading forces glute medius and deep rotators to stabilize the pelvis against rotation.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_curtsy_lunge",
@@ -326,7 +349,9 @@
       "Push through your front heel to return to start without twisting your front knee."
     ],
     "trap": "The 'Knee Twist' Trap: Letting the front knee cave inward across the big toe stresses the medial meniscus.",
-    "science": "Cross-body hip adduction stretches the gluteus medius under load for deep lateral hip hypertrophy."
+    "science": "Cross-body hip adduction stretches the gluteus medius under load for deep lateral hip hypertrophy.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_b_stance_romanian_deadlift",
@@ -352,7 +377,9 @@
       "Drive hips forward to stand tall once lead hamstring reaches full tension."
     ],
     "trap": "The '50/50 Split' Trap: Sharing weight evenly between both feet defeats the unilateral overload.",
-    "science": "B-stance stability allows pushing a single hamstring near failure using standard 50-lb dumbbells."
+    "science": "B-stance stability allows pushing a single hamstring near failure using standard 50-lb dumbbells.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_suitcase_squat",
@@ -378,7 +405,9 @@
       "Drive evenly through both feet to stand tall without shifting hips sideways."
     ],
     "trap": "The 'Side-Bend Lean' Trap: Letting the loaded shoulder dip turns the squat into a lateral spine bend.",
-    "science": "Asymmetric lower-body loading trains quadratus lumborum and obliques alongside quad strength."
+    "science": "Asymmetric lower-body loading trains quadratus lumborum and obliques alongside quad strength.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_heel_elevated_cyclist_squat",
@@ -403,7 +432,9 @@
       "Drive up stopping just short of full knee lockout to maintain continuous quad tension."
     ],
     "trap": "The 'Hip-Hinge Escape' Trap: Pushing hips backward shifts tension off the quads and onto the glutes.",
-    "science": "Heel elevation removes ankle mobility limits and maximizes knee flexion moment for vastus lateralis growth."
+    "science": "Heel elevation removes ankle mobility limits and maximizes knee flexion moment for vastus lateralis growth.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_stiff_leg_deadlift",
@@ -429,7 +460,9 @@
       "Contract glutes and hamstrings to pull torso upright without jerking the lower back."
     ],
     "trap": "The 'Rounded Upper Back' Trap: Reaching for the floor by rounding thoracic spine instead of hinging hips.",
-    "science": "Minimal knee bend increases hamstring moment arm, maximizing distal and proximal tendon loading."
+    "science": "Minimal knee bend increases hamstring moment arm, maximizing distal and proximal tendon loading.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_lateral_lunge",
@@ -456,7 +489,9 @@
       "Drive forcefully off the outside edge of the bent foot to return to center."
     ],
     "trap": "The 'Knee-Forward Dive' Trap: Letting the stepping knee shoot inward while the trail heel rolls up.",
-    "science": "Frontal-plane lunging builds groin resilience and hip mobility often missed by sagittal gym training."
+    "science": "Frontal-plane lunging builds groin resilience and hip mobility often missed by sagittal gym training.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_glute_bridge",
@@ -481,7 +516,9 @@
       "Pause 2 seconds at the top squeezing glutes before lowering under control."
     ],
     "trap": "The 'Hamstring Cramp' Trap: Placing feet too far from glutes overloads hamstrings instead of glutes.",
-    "science": "Floor-supported bridging isolates hip extension cleanly without bench setup or lumbar hyperextension."
+    "science": "Floor-supported bridging isolates hip extension cleanly without bench setup or lumbar hyperextension.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_kickstand_squat",
@@ -507,7 +544,9 @@
       "Drive through the working mid-foot to stand tall without pushing off the kickstand toes."
     ],
     "trap": "The 'Equal Weight' Trap: Dropping the rear heel turns the movement into a standard bilateral squat.",
-    "science": "Bridges the gap between bilateral squats and full single-leg pistols while overloading 50-lb dumbbells."
+    "science": "Bridges the gap between bilateral squats and full single-leg pistols while overloading 50-lb dumbbells.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_cossack_squat",
@@ -534,7 +573,9 @@
       "Drive through your right mid-foot to rise and alternate smoothly to the left side."
     ],
     "trap": "The 'Heel Pop' Trap: Lifting the working heel onto the toes indicates tight ankles\u2014widen stance slightly.",
-    "science": "Combines deep end-range hip mobility with loaded adductor and unilateral quad strength."
+    "science": "Combines deep end-range hip mobility with loaded adductor and unilateral quad strength.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_flat_bench_press",
@@ -559,7 +600,9 @@
       "Press dumbbells up and slightly inward in a smooth arc without clanking them together."
     ],
     "trap": "The '90-Degree T-Flare' Trap: Flaring elbows straight out to the sides impinges the anterior shoulder capsule.",
-    "science": "Independent dumbbell paths allow natural shoulder adduction and deeper pec stretch than a straight barbell."
+    "science": "Independent dumbbell paths allow natural shoulder adduction and deeper pec stretch than a straight barbell.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_incline_bench_press",
@@ -584,7 +627,9 @@
       "Drive bells back up over your upper chest while keeping glutes and upper back glued to pad."
     ],
     "trap": "The 'Too-Steep Bench' Trap: Setting the bench to 45\u201360 degrees shifts tension from clavicular pecs to delts.",
-    "science": "A 30-degree incline maximizes clavicular pectoralis major fiber alignment while sparing the AC joint."
+    "science": "A 30-degree incline maximizes clavicular pectoralis major fiber alignment while sparing the AC joint.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_neutral_grip_floor_press",
@@ -609,7 +654,9 @@
       "Press dumbbells explosively back to lockout over mid-chest."
     ],
     "trap": "The 'Elbow Bounce' Trap: Bouncing elbows off the floor risks ulnar nerve irritation and kills dead-stop power.",
-    "science": "Floor range-of-motion stop protects anterior shoulder capsules while overloading triceps and mid-range press."
+    "science": "Floor range-of-motion stop protects anterior shoulder capsules while overloading triceps and mid-range press.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_incline_fly",
@@ -633,7 +680,9 @@
       "Squeeze pecs to bring dumbbells back together over your sternum without straightening arms."
     ],
     "trap": "The 'Over-Stretch Drop' Trap: Dropping elbows far below the bench places excessive strain on the biceps tendon.",
-    "science": "Loaded long-length pec stretching stimulates stretch-mediated hypertrophy even with moderate weights."
+    "science": "Loaded long-length pec stretching stimulates stretch-mediated hypertrophy even with moderate weights.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_squeeze_press",
@@ -658,7 +707,9 @@
       "Press straight back up while continuing to crush the bells together."
     ],
     "trap": "The 'Relaxed Grip' Trap: Letting the dumbbells drift apart removes the isometric adduction stimulus.",
-    "science": "Constant inward force maximizes motor-unit recruitment in the sternal pecs with lighter dumbbells."
+    "science": "Constant inward force maximizes motor-unit recruitment in the sternal pecs with lighter dumbbells.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_close_grip_press",
@@ -683,7 +734,9 @@
       "Press straight up to full elbow extension."
     ],
     "trap": "The 'Elbow Flare' Trap: Letting elbows wing outward shifts work away from triceps and inner pecs.",
-    "science": "Neutral-grip close pressing builds pressing lockout strength with zero wrist torque."
+    "science": "Neutral-grip close pressing builds pressing lockout strength with zero wrist torque.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_pullover",
@@ -709,7 +762,9 @@
       "Pull the dumbbell back over your chest by squeezing lats and lower pecs together."
     ],
     "trap": "The 'Lumbar Arch' Trap: Flaring ribs upward fakes shoulder flexion while unloading the lats.",
-    "science": "Trains shoulder extension across a huge arc, hitting both sternal pecs and lats simultaneously."
+    "science": "Trains shoulder extension across a huge arc, hitting both sternal pecs and lats simultaneously.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_overhead_triceps_extension",
@@ -734,7 +789,9 @@
       "Extend elbows smoothly back to lockout without flaring ribs."
     ],
     "trap": "The 'Rib-Cage Flare' Trap: Leaning back and flaring ribs compensates for tight lats.",
-    "science": "Overhead shoulder flexion stretches the long head of the triceps for superior arm hypertrophy."
+    "science": "Overhead shoulder flexion stretches the long head of the triceps for superior arm hypertrophy.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_skull_crusher",
@@ -758,7 +815,9 @@
       "Extend elbows back to the angled start position while keeping upper arms still."
     ],
     "trap": "The 'Vertical-Arm Rest' Trap: Pressing straight to vertical lets joints stack and removes triceps tension.",
-    "science": "Slight backward upper-arm angle keeps continuous torque on the triceps through full extension."
+    "science": "Slight backward upper-arm angle keeps continuous torque on the triceps through full extension.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_triceps_kickback",
@@ -783,7 +842,9 @@
       "Pause 1 second at peak contraction before lowering forearms to 90 degrees."
     ],
     "trap": "The 'Pendulum Swing' Trap: Dropping elbows and swinging weights with momentum eliminates peak tension.",
-    "science": "Maximizes shortened-position triceps activation when upper arms stay locked parallel to the floor."
+    "science": "Maximizes shortened-position triceps activation when upper arms stay locked parallel to the floor.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_incline_press_&_hold_isometric",
@@ -808,7 +869,9 @@
       "Keep shoulder blades pinned to the bench and core braced throughout."
     ],
     "trap": "The 'Resting on Chest' Trap: Letting the paused dumbbell rest on the pec removes the isometric load.",
-    "science": "Extends time under tension and anti-rotation core demand without needing heavier weights."
+    "science": "Extends time under tension and anti-rotation core demand without needing heavier weights.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_chest_supported_row",
@@ -834,7 +897,9 @@
       "Lower dumbbells for 3 seconds until shoulder blades protract fully at the bottom."
     ],
     "trap": "The 'Chest-Lift Heave' Trap: Lifting your chest off the pad uses lower-back momentum instead of upper back.",
-    "science": "Bench support eliminates lumbar fatigue so you can train upper back and lats to true muscular failure."
+    "science": "Bench support eliminates lumbar fatigue so you can train upper back and lats to true muscular failure.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_one_arm_row",
@@ -860,7 +925,9 @@
       "Pause 1 second at the top before lowering under control."
     ],
     "trap": "The 'Lawnmower Twist' Trap: Rotating the torso open yanks the weight with momentum instead of the lat.",
-    "science": "Tripod support allows heavy unilateral lat loading with minimal spinal compression."
+    "science": "Tripod support allows heavy unilateral lat loading with minimal spinal compression.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_bent_over_row",
@@ -888,7 +955,9 @@
       "Lower weights smoothly to full arm extension without rising out of your hip hinge."
     ],
     "trap": "The 'Stand-Up Row' Trap: Raising the torso upright turns a horizontal row into a standing shrug.",
-    "science": "Trains thoracic extensors, lats, and posterior chain simultaneously in one athletic hinge."
+    "science": "Trains thoracic extensors, lats, and posterior chain simultaneously in one athletic hinge.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_seal_row",
@@ -912,7 +981,9 @@
       "Lower smoothly to a dead-stop stretch at the bottom."
     ],
     "trap": "The 'Neck Crane' Trap: Lifting the head up hyperextends the cervical spine.",
-    "science": "Strict prone positioning forces pure scapular retraction and lat work with zero cheating."
+    "science": "Strict prone positioning forces pure scapular retraction and lat work with zero cheating.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_rear_delt_fly",
@@ -937,7 +1008,9 @@
       "Lower slowly for 3 seconds without letting weights swing together at the bottom."
     ],
     "trap": "The 'Trap Takeover' Trap: Shrugging shoulders toward ears steals tension from the posterior deltoid.",
-    "science": "Long-lever horizontal abduction isolates the rear delts to balance heavy pressing volume."
+    "science": "Long-lever horizontal abduction isolates the rear delts to balance heavy pressing volume.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_supinated_biceps_curl",
@@ -961,7 +1034,9 @@
       "Take 3 full seconds to lower the weights to complete elbow extension."
     ],
     "trap": "The 'Elbow-Forward Swing' Trap: Driving elbows forward recruits front delts and cuts biceps tension.",
-    "science": "Full supination at peak flexion maximizes biceps brachii short- and long-head recruitment."
+    "science": "Full supination at peak flexion maximizes biceps brachii short- and long-head recruitment.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_hammer_curl",
@@ -985,7 +1060,9 @@
       "Lower under control to full arm extension before starting the next rep."
     ],
     "trap": "The 'Body-Rock Momentum' Trap: Leaning backward to heave heavy dumbbells off the thighs.",
-    "science": "Neutral grip aligns the brachioradialis and brachialis for elbow stability and forearm strength."
+    "science": "Neutral grip aligns the brachioradialis and brachialis for elbow stability and forearm strength.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_incline_biceps_curl",
@@ -1007,7 +1084,9 @@
       "Lower slowly back to a full stretched hang at the bottom."
     ],
     "trap": "The 'Shoulder-Roll Forward' Trap: Rolling shoulders off the bench turns a stretched curl into a standard curl.",
-    "science": "Shoulder extension places the long head of the biceps in a deep stretch for maximum hypertrophy."
+    "science": "Shoulder extension places the long head of the biceps in a deep stretch for maximum hypertrophy.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_concentration_curl",
@@ -1029,7 +1108,9 @@
       "Lower for 3 seconds to full extension."
     ],
     "trap": "The 'Shoulder-Drop Heave' Trap: Dropping the torso down to meet the dumbbell.",
-    "science": "Strict limb bracing eliminates momentum and isolates peak biceps contraction."
+    "science": "Strict limb bracing eliminates momentum and isolates peak biceps contraction.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_renegade_row",
@@ -1057,7 +1138,9 @@
       "Place the dumbbell softly back down and repeat on the opposite side without swaying."
     ],
     "trap": "The 'Hip-Twist Roll' Trap: Rotating one hip toward the ceiling eliminates the anti-rotation core challenge.",
-    "science": "Combines horizontal pulling with intense anti-rotation oblique and anterior-core stability."
+    "science": "Combines horizontal pulling with intense anti-rotation oblique and anterior-core stability.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_meadows_t_bar_angle_row",
@@ -1083,7 +1166,9 @@
       "Lower slowly until your shoulder blade stretches forward at the bottom."
     ],
     "trap": "The 'Wrist Curl' Trap: Curling the wrist inward instead of driving through the elbow.",
-    "science": "Pronated wide-elbow angle shifts emphasis to upper lats, teres major, and rhomboids."
+    "science": "Pronated wide-elbow angle shifts emphasis to upper lats, teres major, and rhomboids.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_prone_trap_3_y_raise",
@@ -1108,7 +1193,9 @@
       "Lower slowly for 3 seconds while keeping upper traps relaxed."
     ],
     "trap": "The 'Heavy Ego Weight' Trap: Using dumbbells too heavy forces upper-trap shrugging and neck tension.",
-    "science": "Strengthens lower trapezius fibers crucial for upward scapular rotation and overhead shoulder health."
+    "science": "Strengthens lower trapezius fibers crucial for upward scapular rotation and overhead shoulder health.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_seated_overhead_press",
@@ -1134,7 +1221,9 @@
       "Lower under control back to ear height while keeping lower back neutral against the pad."
     ],
     "trap": "The 'Low-Back Rib Flare' Trap: Arching the lumbar spine off the bench turns an overhead press into an incline press.",
-    "science": "Pressing in the 30-degree scapular plane centers the humeral head in the glenoid socket."
+    "science": "Pressing in the 30-degree scapular plane centers the humeral head in the glenoid socket.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_standing_lateral_raise",
@@ -1159,7 +1248,9 @@
       "Lower for 3 full seconds without letting weights rest against your thighs."
     ],
     "trap": "The 'Trap Shrug & Swing' Trap: Shrugging shoulders upward and swinging hips steals lateral delt stimulus.",
-    "science": "Scapular-plane abduction isolates the lateral deltoid while preventing subacromial impingement."
+    "science": "Scapular-plane abduction isolates the lateral deltoid while preventing subacromial impingement.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_arnold_press",
@@ -1185,7 +1276,9 @@
       "Reverse the rotation smoothly as you lower bells back in front of your chin."
     ],
     "trap": "The 'Jerky Twist' Trap: Snapping the wrists prematurely before elbows clear torso height.",
-    "science": "Combines anterior deltoid flexion with external rotation to hit all three deltoid heads through a long arc."
+    "science": "Combines anterior deltoid flexion with external rotation to hit all three deltoid heads through a long arc.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_lean_away_lateral_raise",
@@ -1209,7 +1302,9 @@
       "Lower slowly back to vertical without swinging."
     ],
     "trap": "The 'Torso Counter-Swing' Trap: Pulling with the anchor arm to bounce the weight upward.",
-    "science": "Changing torso angle shifts the resistance curve so the side delt is loaded even at the bottom."
+    "science": "Changing torso angle shifts the resistance curve so the side delt is loaded even at the bottom.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_seated_bent_over_lateral_raise",
@@ -1233,7 +1328,9 @@
       "Lower slowly for 3 seconds under full control."
     ],
     "trap": "The 'Rowing the Raise' Trap: Bending elbows past 30 degrees turns a rear-delt fly into a row.",
-    "science": "Seated support removes lower-back sway to target posterior deltoids cleanly."
+    "science": "Seated support removes lower-back sway to target posterior deltoids cleanly.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_front_raise_neutral_grip",
@@ -1258,7 +1355,9 @@
       "Lower slowly for 3 seconds back to thigh level."
     ],
     "trap": "The 'Hip-Thrust Heave' Trap: Leaning backward to swing heavy dumbbells above eye level.",
-    "science": "Neutral thumb-up alignment reduces biceps tendon impingement while isolating the anterior deltoid."
+    "science": "Neutral thumb-up alignment reduces biceps tendon impingement while isolating the anterior deltoid.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_upright_row_wide_path",
@@ -1284,7 +1383,9 @@
       "Lower slowly back to the starting hang."
     ],
     "trap": "The 'High-Pull Impingement' Trap: Pulling hands higher than elbows forces internal rotation under load.",
-    "science": "Wider dumbbell spacing allows natural external rotation while hammering side delts and upper traps."
+    "science": "Wider dumbbell spacing allows natural external rotation while hammering side delts and upper traps.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_push_press",
@@ -1312,7 +1413,9 @@
       "Lower the bells smoothly back to your shoulders and absorb the weight with soft knees."
     ],
     "trap": "The 'Forward Dip' Trap: Leaning chest forward during the dip pushes the dumbbells out in front of your face.",
-    "science": "Transfers lower-body power into upper-body pressing, allowing heavier overload on 50-lb dumbbells."
+    "science": "Transfers lower-body power into upper-body pressing, allowing heavier overload on 50-lb dumbbells.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_lu_raise_full_arc_lateral",
@@ -1337,7 +1440,9 @@
       "Lower along the exact same wide arc for 3\u20134 seconds."
     ],
     "trap": "The 'Heavy Shortcut' Trap: Using heavy dumbbells forces bent elbows and jerky momentum.",
-    "science": "Trains full scapular upward rotation alongside lateral deltoid endurance."
+    "science": "Trains full scapular upward rotation alongside lateral deltoid endurance.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_farmers_carry",
@@ -1364,7 +1469,9 @@
       "Set weights down using a clean hip hinge at the end of the carry."
     ],
     "trap": "The 'Slumped Shoulder' Trap: Letting heavy dumbbells pull shoulders forward rounds the thoracic spine.",
-    "science": "Builds grip endurance, upper-trap stability, and dynamic core bracing under real-world gait."
+    "science": "Builds grip endurance, upper-trap stability, and dynamic core bracing under real-world gait.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_shrug_2_second_pause",
@@ -1388,7 +1495,9 @@
       "Lower shoulders slowly to a full downward stretch before the next rep."
     ],
     "trap": "The 'Shoulder Roll' Trap: Rolling shoulders forward and backward adds shear without extra trap tension.",
-    "science": "Straight-line elevation with a 2-second pause maximizes upper-trapezius fiber recruitment."
+    "science": "Straight-line elevation with a 2-second pause maximizes upper-trapezius fiber recruitment.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_standing_calf_raise_single_or_double",
@@ -1410,7 +1519,9 @@
       "Hold peak calf squeeze for 1 second at the top before lowering slowly."
     ],
     "trap": "The 'Achilles Bounce' Trap: Bouncing rapidly at the bottom relies on elastic tendon recoil instead of muscle.",
-    "science": "Dead-stop pauses force gastrocnemius muscle fibers to generate force from a stretched position."
+    "science": "Dead-stop pauses force gastrocnemius muscle fibers to generate force from a stretched position.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_seated_calf_raise",
@@ -1432,14 +1543,16 @@
       "Drive through the balls of your feet as high as possible and squeeze for 1 second."
     ],
     "trap": "The 'Half-Range Pulse' Trap: Cutting the bottom stretch short skips soleus hypertrophy.",
-    "science": "Bent-knee plantarflexion isolates the soleus, which absorbs up to 6x bodyweight during running."
+    "science": "Bent-knee plantarflexion isolates the soleus, which absorbs up to 6x bodyweight during running.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_tibialis_raise_heel_elevated_loaded",
     "name": "Dumbbell Tibialis Raise (Heel-Elevated / Loaded)",
     "category": "Calves & Hips",
     "equipment": "Dumbbell",
-    "slug": "Toe_Raises",
+    "slug": "Ankle_Circles",
     "primaryMovers": [
       "tibialis"
     ],
@@ -1456,7 +1569,9 @@
       "Lower toes slowly to just above the floor without resting between reps."
     ],
     "trap": "The 'Knee-Bend Assist' Trap: Bending the knees unloads the tibialis anterior.",
-    "science": "Strengthening the tibialis anterior directly buffers tibial deceleration forces to prevent shin splints."
+    "science": "Strengthening the tibialis anterior directly buffers tibial deceleration forces to prevent shin splints.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_copenhagen_side_plank_hold_press",
@@ -1481,14 +1596,16 @@
       "Hold steady for 20\u201330 seconds per side while keeping pelvis stacked."
     ],
     "trap": "The 'Hip-Sag Collapse' Trap: Letting the bottom hip droop toward the floor unloads the adductor.",
-    "science": "Clinically proven to reduce groin strain incidence by strengthening isometric hip adduction."
+    "science": "Clinically proven to reduce groin strain incidence by strengthening isometric hip adduction.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_side_lying_hip_abduction_loaded",
     "name": "Dumbbell Side-Lying Hip Abduction (Loaded)",
     "category": "Calves & Hips",
     "equipment": "Dumbbell",
-    "slug": "Side_Leg_Raises",
+    "slug": "Thigh_Abductor",
     "primaryMovers": [
       "abductors"
     ],
@@ -1506,7 +1623,9 @@
       "Lift the leg smoothly 35\u201340 degrees without rolling your pelvis backward."
     ],
     "trap": "The 'TFL Hip-Flexor Cheat' Trap: Letting the top leg drift forward or toes turn up shifts work off glute medius.",
-    "science": "Posteriorly angled abduction maximizes gluteus medius activation to prevent knee valgus during runs."
+    "science": "Posteriorly angled abduction maximizes gluteus medius activation to prevent knee valgus during runs.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_weighted_bird_dog_glute_kickback",
@@ -1532,7 +1651,9 @@
       "Lower the knee to hover above the floor without letting your pelvis twist."
     ],
     "trap": "The 'Low-Back Dip' Trap: Arching the lumbar spine at the top fakes extra hip extension.",
-    "science": "Trains isolated hip extension without lumbar hyperextension."
+    "science": "Trains isolated hip extension without lumbar hyperextension.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_monster_walk_lateral_squat_step",
@@ -1558,7 +1679,9 @@
       "Complete all steps in one direction before returning smoothly."
     ],
     "trap": "The 'Bobbing Head' Trap: Standing up between steps releases constant glute medius tension.",
-    "science": "Sustained isometric abduction builds lateral hip endurance for single-leg stance control."
+    "science": "Sustained isometric abduction builds lateral hip endurance for single-leg stance control.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_single_leg_calf_raise_wall_assisted",
@@ -1582,7 +1705,9 @@
       "Lower slowly for 3 seconds and complete all reps before switching legs."
     ],
     "trap": "The 'Pinky-Toe Roll' Trap: Rolling outward onto the pinky toe unloads the medial gastrocnemius.",
-    "science": "Unilateral calf loading corrects left-right plantarflexion asymmetries common in distance runners."
+    "science": "Unilateral calf loading corrects left-right plantarflexion asymmetries common in distance runners.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_weighted_march_psoas_raise",
@@ -1608,7 +1733,9 @@
       "Lower with control and alternate legs."
     ],
     "trap": "The 'Backward Torso Lean' Trap: Leaning back compensates for weak hip flexors.",
-    "science": "Strengthens iliacus and psoas major through active end-range flexion for running stride drive."
+    "science": "Strengthens iliacus and psoas major through active end-range flexion for running stride drive.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_russian_twist_feet_anchored",
@@ -1632,7 +1759,9 @@
       "Rotate through center to the left side under full control."
     ],
     "trap": "The 'Arm-Wave Slouch' Trap: Rounding the upper back and moving only the hands stresses lumbar discs.",
-    "science": "Trains rotational oblique strength while maintaining neutral spinal alignment."
+    "science": "Trains rotational oblique strength while maintaining neutral spinal alignment.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_weighted_dead_bug",
@@ -1656,14 +1785,16 @@
       "Return to center before switching legs without ever letting your lower back lift."
     ],
     "trap": "The 'Arching Back' Trap: Lowering the leg past pelvic control hyperextends the lumbar spine.",
-    "science": "Anti-extension core bracing teaches deep transverse abdominis control under limb leverage."
+    "science": "Anti-extension core bracing teaches deep transverse abdominis control under limb leverage.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_suitcase_carry",
     "name": "Dumbbell Suitcase Carry",
     "category": "Core",
     "equipment": "Dumbbell",
-    "slug": "Farmers_Walk",
+    "slug": "Dumbbell_Side_Bend",
     "primaryMovers": [
       "core",
       "upper_back"
@@ -1682,7 +1813,9 @@
       "Switch hands and repeat on the opposite side."
     ],
     "trap": "The 'Hip-Kick Lean' Trap: Leaning away or tilting toward the dumbbell defeats lateral core stabilization.",
-    "science": "Unilateral carry creates massive anti-lateral-flexion torque across the obliques and quadratus lumborum."
+    "science": "Unilateral carry creates massive anti-lateral-flexion torque across the obliques and quadratus lumborum.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_plank_pull_through",
@@ -1708,7 +1841,9 @@
       "Return your right hand to the floor and repeat with the left hand."
     ],
     "trap": "The 'Pendulum Hip Swing' Trap: Hiking hips up or twisting side-to-side during the reach.",
-    "science": "Combines single-arm shoulder stability with intense anti-rotation abdominal bracing."
+    "science": "Combines single-arm shoulder stability with intense anti-rotation abdominal bracing.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_weighted_crunch_vertical_reach",
@@ -1730,7 +1865,9 @@
       "Lower your shoulder blades slowly back to the floor under control."
     ],
     "trap": "The 'Momentum Sit-Up' Trap: Swinging the weight forward uses hip flexors instead of rectus abdominis.",
-    "science": "Vertical load vector increases abdominal flexion torque at peak spinal curl."
+    "science": "Vertical load vector increases abdominal flexion torque at peak spinal curl.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_side_bend_controlled",
@@ -1754,7 +1891,9 @@
       "Complete all reps on one side before switching hands."
     ],
     "trap": "The 'Two-Dumbbell Cancel' Trap: Holding dumbbells in both hands cancels out the gravitational torque.",
-    "science": "Single-side loading isolates lateral trunk flexion and oblique hypertrophy."
+    "science": "Single-side loading isolates lateral trunk flexion and oblique hypertrophy.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_hollow_body_press",
@@ -1779,7 +1918,9 @@
       "Lower under control and alternate arms."
     ],
     "trap": "The 'Low-Back Pop' Trap: Letting the lumbar spine lift off the floor\u2014bend knees slightly to regress.",
-    "science": "Integrates full-body anterior chain tension with upper-body pressing."
+    "science": "Integrates full-body anterior chain tension with upper-body pressing.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "dumbbell_sit_up_to_overhead_press",
@@ -1804,7 +1945,9 @@
       "Lower bells to shoulders and take 3 seconds to roll back down to the floor."
     ],
     "trap": "The 'Heel-Lift Jerking' Trap: Whipping arms forward to yank torso off the floor.",
-    "science": "Pairs dynamic trunk flexion with overhead scapular stability."
+    "science": "Pairs dynamic trunk flexion with overhead scapular stability.",
+    "weight": 25,
+    "reps": 12
   },
   {
     "id": "bodyweight_push_up",
@@ -1829,7 +1972,9 @@
       "Push the floor away to full lockout while letting shoulder blades protract slightly at the top."
     ],
     "trap": "The 'Head-Bob & Hip-Sag' Trap: Dropping the hips or poking the chin forward to fake depth.",
-    "science": "Allows natural scapular upward rotation and protraction, building serratus anterior and pec strength."
+    "science": "Allows natural scapular upward rotation and protraction, building serratus anterior and pec strength.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_incline_push_up_hands_on_bench",
@@ -1854,7 +1999,9 @@
       "Press back to full arm extension."
     ],
     "trap": "The 'Elbow-Flare Drop' Trap: Flaring elbows wide toward the shoulders during the descent.",
-    "science": "Reduces bodyweight load to ~60%, ideal for high-rep tempo sets or deload upper-push volume."
+    "science": "Reduces bodyweight load to ~60%, ideal for high-rep tempo sets or deload upper-push volume.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_decline_push_up_feet_on_bench",
@@ -1880,7 +2027,9 @@
       "Press forcefully back to lockout."
     ],
     "trap": "The 'Lumbar Hammock' Trap: Letting the lower back arch downward under elevated leg load.",
-    "science": "Elevating the feet increases load to ~75% of bodyweight and shifts emphasis to upper pecs and front delts."
+    "science": "Elevating the feet increases load to ~75% of bodyweight and shifts emphasis to upper pecs and front delts.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_diamond_push_up",
@@ -1905,7 +2054,9 @@
       "Press back to full triceps lockout."
     ],
     "trap": "The 'Wrist-Pinch Flare' Trap: Turning hands inward too sharply while flaring elbows out.",
-    "science": "Maximizes medial triceps and inner pectoral activation using pure bodyweight."
+    "science": "Maximizes medial triceps and inner pectoral activation using pure bodyweight.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_pike_push_up",
@@ -1931,7 +2082,9 @@
       "Press back along the same diagonal path to push head through your arms at the top."
     ],
     "trap": "The 'Forehead-Between-Hands' Trap: Dropping head straight between hands turns a shoulder press into a push-up.",
-    "science": "Replicates vertical overhead pressing mechanics using bodyweight leverage."
+    "science": "Replicates vertical overhead pressing mechanics using bodyweight leverage.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_bench_dip_strict_scapular_set",
@@ -1956,7 +2109,9 @@
       "Press through palms to full triceps lockout."
     ],
     "trap": "The 'Deep Shoulder-Roll' Trap: Dropping past 90 degrees lets humeral heads glide forward, stressing the capsule.",
-    "science": "Controlled 90-degree bench dips deliver high triceps tension when shoulders stay depressed."
+    "science": "Controlled 90-degree bench dips deliver high triceps tension when shoulders stay depressed.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_inverted_row_under_sturdy_bar_table",
@@ -1982,7 +2137,9 @@
       "Lower for 3 seconds to full arm extension."
     ],
     "trap": "The 'Hip-Thrust Cheat' Trap: Kipping hips upward while leaving the chest behind.",
-    "science": "Horizontal bodyweight pulling balances push-up volume with high scapular retraction demand."
+    "science": "Horizontal bodyweight pulling balances push-up volume with high scapular retraction demand.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_prone_cobra_superman_hold",
@@ -2008,7 +2165,9 @@
       "Hold peak isometric contraction for 2\u20133 seconds per rep."
     ],
     "trap": "The 'Neck-Hyperextension' Trap: Looking straight ahead at the wall compresses cervical vertebrae.",
-    "science": "Strengthens thoracic extensors, rear delts, and lower traps to counteract desk posture."
+    "science": "Strengthens thoracic extensors, rear delts, and lower traps to counteract desk posture.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_prone_y_t_w_raises",
@@ -2033,7 +2192,9 @@
       "Pull elbows into a W-shape squeezing shoulder blades together for 2 seconds."
     ],
     "trap": "The 'Upper-Trap Shrug' Trap: Hiking shoulders toward ears during the Y phase.",
-    "science": "Targets lower traps, middle traps, and rear delts through all three scapular stabilization angles."
+    "science": "Targets lower traps, middle traps, and rear delts through all three scapular stabilization angles.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_scapular_push_up",
@@ -2058,7 +2219,9 @@
       "Move slowly for 12\u201315 controlled reps."
     ],
     "trap": "The 'Bending-Elbows' Trap: Bending the elbows turns an isolated scapular drill into a quarter push-up.",
-    "science": "Directly activates the serratus anterior to stabilize the scapula against the ribcage."
+    "science": "Directly activates the serratus anterior to stabilize the scapula against the ribcage.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_air_squat_tempo_3_2_1",
@@ -2084,7 +2247,9 @@
       "Drive through mid-foot to stand tall and squeeze glutes at the top."
     ],
     "trap": "The 'Butt-Wink Bounce' Trap: Dropping fast into the bottom and bouncing off ligaments.",
-    "science": "3-2-1 tempo creates high metabolic and muscular tension with zero external weight."
+    "science": "3-2-1 tempo creates high metabolic and muscular tension with zero external weight.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_bulgarian_split_squat",
@@ -2110,7 +2275,9 @@
       "Drive through your front heel to return to standing."
     ],
     "trap": "The 'Front-Knee Cave' Trap: Letting the front knee collapse inward during ascent.",
-    "science": "Unilateral bodyweight loading challenges hip stability and quad endurance."
+    "science": "Unilateral bodyweight loading challenges hip stability and quad endurance.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_reverse_lunge",
@@ -2136,7 +2303,9 @@
       "Drive through your front heel to stand tall."
     ],
     "trap": "The 'Narrow Balance-Beam' Trap: Stepping directly behind the front heel causes lateral wobble.",
-    "science": "Joint-friendly unilateral movement ideal for active recovery or high-rep metabolic finishers."
+    "science": "Joint-friendly unilateral movement ideal for active recovery or high-rep metabolic finishers.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_single_leg_glute_bridge",
@@ -2161,7 +2330,9 @@
       "Pause 2 seconds at the top with a level pelvis before lowering slowly."
     ],
     "trap": "The 'Pelvic Tilt' Trap: Letting the unsupported side of the pelvis sag downward.",
-    "science": "Doubles hip extension load over bilateral bridges while training pelvic anti-rotation."
+    "science": "Doubles hip extension load over bilateral bridges while training pelvic anti-rotation.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_sliding_towel_hamstring_curl",
@@ -2187,7 +2358,9 @@
       "Lower hips briefly if needed, or keep constant tension across the set."
     ],
     "trap": "The 'Hip-Drop Slide' Trap: Dropping hips to the floor before curling heels back eliminates hamstring load.",
-    "science": "Trains both hip extension and knee flexion simultaneously\u2014one of the strongest bodyweight hamstring builders."
+    "science": "Trains both hip extension and knee flexion simultaneously\u2014one of the strongest bodyweight hamstring builders.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_wall_sit_90_degree_isometric",
@@ -2212,7 +2385,9 @@
       "Hold steady for 30\u201360 seconds while breathing steadily."
     ],
     "trap": "The 'Hands-on-Thighs' Trap: Resting palms on quads offloads 20\u201330% of quad tension.",
-    "science": "Sustained isometric quad loading builds patellar tendon resilience and muscular endurance."
+    "science": "Sustained isometric quad loading builds patellar tendon resilience and muscular endurance.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_step_up_high_bench",
@@ -2238,14 +2413,16 @@
       "Complete all reps on one leg before switching."
     ],
     "trap": "The 'Floor-Bounce' Trap: Springing off the bottom calf steals work from the lead glute.",
-    "science": "High-bench unilateral stepping builds deep hip flexion strength with zero axial spine load."
+    "science": "High-bench unilateral stepping builds deep hip flexion strength with zero axial spine load.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_side_lying_hip_abduction",
     "name": "Bodyweight Side-Lying Hip Abduction",
     "category": "Calves & Hips",
     "equipment": "Bodyweight",
-    "slug": "Side_Leg_Raises",
+    "slug": "Thigh_Abductor",
     "primaryMovers": [
       "abductors"
     ],
@@ -2263,7 +2440,9 @@
       "Lower slowly for 3 seconds and repeat."
     ],
     "trap": "The 'Pelvic Roll-Back' Trap: Rolling torso backward recruits the hip flexor instead of glute medius.",
-    "science": "Isolates gluteus medius and minimus to stabilize the knee and pelvis during walking and running."
+    "science": "Isolates gluteus medius and minimus to stabilize the knee and pelvis during walking and running.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_standing_single_leg_calf_raise",
@@ -2285,14 +2464,16 @@
       "Lower slowly for 3 seconds."
     ],
     "trap": "The 'Fast Bounce' Trap: Bouncing rapidly uses elastic Achilles recoil rather than muscle fibers.",
-    "science": "Full-range unilateral calf raises build Achilles tendon stiffness and ankle stability."
+    "science": "Full-range unilateral calf raises build Achilles tendon stiffness and ankle stability.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_tibialis_wall_raise",
     "name": "Bodyweight Tibialis Wall Raise",
     "category": "Calves & Hips",
     "equipment": "Bodyweight",
-    "slug": "Toe_Raises",
+    "slug": "Ankle_Circles",
     "primaryMovers": [
       "tibialis"
     ],
@@ -2309,7 +2490,9 @@
       "Lower feet slowly without letting toes slap the floor."
     ],
     "trap": "The 'Knee-Bend' Trap: Unlocking the knees shortens the tibialis and reduces shin activation.",
-    "science": "Essential prehab for preventing anterior shin splints on treadmill runs."
+    "science": "Essential prehab for preventing anterior shin splints on treadmill runs.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_copenhagen_side_plank",
@@ -2334,7 +2517,9 @@
       "Hold for 20\u201330 seconds per side."
     ],
     "trap": "The 'Hip-Dip' Trap: Allowing the pelvis to sag toward the ground.",
-    "science": "Gold-standard bodyweight adductor strengthening exercise."
+    "science": "Gold-standard bodyweight adductor strengthening exercise.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_plank_rkc_hardstyle",
@@ -2360,7 +2545,9 @@
       "Hold maximum tension for 20\u201330 seconds while breathing behind the brace."
     ],
     "trap": "The 'Passive Hang' Trap: Hanging out on hip flexors and lower back for 2 minutes with zero abdominal tension.",
-    "science": "Hardstyle isometric co-contraction triples rectus abdominis and oblique activation compared to passive planks."
+    "science": "Hardstyle isometric co-contraction triples rectus abdominis and oblique activation compared to passive planks.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_side_plank",
@@ -2385,7 +2572,9 @@
       "Hold for 25\u201340 seconds per side."
     ],
     "trap": "The 'Shoulder-Shrug Collapse' Trap: Letting the bottom ear sink toward the supporting shoulder.",
-    "science": "Trains obliques and gluteus medius together with minimal lumbar disc compression."
+    "science": "Trains obliques and gluteus medius together with minimal lumbar disc compression.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_dead_bug",
@@ -2407,7 +2596,9 @@
       "Return to center and alternate sides under strict breath control."
     ],
     "trap": "The 'Rushed Flail' Trap: Moving arms and legs fast without breathing or maintaining pelvic tilt.",
-    "science": "Builds deep transverse abdominis stability and contralateral limb coordination."
+    "science": "Builds deep transverse abdominis stability and contralateral limb coordination.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_bird_dog_3_second_hold",
@@ -2432,7 +2623,9 @@
       "Return to tabletop and alternate sides."
     ],
     "trap": "The 'High-Kick Arch' Trap: Kicking the back leg above hip height hyperextends the lumbar spine.",
-    "science": "McGill Big-3 foundational exercise for lumbar endurance and multifidus stabilization."
+    "science": "McGill Big-3 foundational exercise for lumbar endurance and multifidus stabilization.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_hollow_body_hold",
@@ -2456,7 +2649,9 @@
       "Hold steady for 20\u201335 seconds."
     ],
     "trap": "The 'Lumbar Gap' Trap: Letting a gap open under the lower back turns a hollow hold into a hip-flexor strain.",
-    "science": "Develops full-length anterior chain stiffness essential for overhead pressing and running posture."
+    "science": "Develops full-length anterior chain stiffness essential for overhead pressing and running posture.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_bicycle_crunch_slow_3_second_tempo",
@@ -2480,7 +2675,9 @@
       "Switch smoothly to the opposite side."
     ],
     "trap": "The 'Neck-Yank Sprint' Trap: Pulling the head forward with hands while pedaling legs frantically.",
-    "science": "Slow tempo eliminates hip-flexor momentum and maximizes internal/external oblique activation."
+    "science": "Slow tempo eliminates hip-flexor momentum and maximizes internal/external oblique activation.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_reverse_crunch",
@@ -2502,7 +2699,9 @@
       "Repeat for 12\u201315 controlled reps."
     ],
     "trap": "The 'Leg-Swing Kick' Trap: Throwing legs overhead with momentum instead of flexing the lower spine.",
-    "science": "Targets lower rectus abdominis fibers through posterior pelvic tilt."
+    "science": "Targets lower rectus abdominis fibers through posterior pelvic tilt.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_mountain_climber_slow_anti_rotation",
@@ -2528,7 +2727,9 @@
       "Keep weight evenly distributed across both palms."
     ],
     "trap": "The 'Butt-Pike Hop' Trap: Bouncing hips up and down turns a plank drill into sloppy cardio.",
-    "science": "Trains hip flexion under anti-extension plank stability."
+    "science": "Trains hip flexion under anti-extension plank stability.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "bodyweight_glute_bridge_march",
@@ -2553,7 +2754,9 @@
       "Set the right foot down and alternate sides smoothly."
     ],
     "trap": "The 'Hip-Drop March' Trap: Letting the pelvis twist or drop every time a foot leaves the floor.",
-    "science": "Anti-rotation pelvic control drill ideal for running single-leg stance stability."
+    "science": "Anti-rotation pelvic control drill ideal for running single-leg stance stability.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_pull_apart",
@@ -2578,7 +2781,9 @@
       "Take 2 full seconds to return to the starting width without letting the band go slack."
     ],
     "trap": "The 'Upper-Trap Shrug' Trap: Elevating shoulders toward ears during the pull.",
-    "science": "High-rep horizontal abduction strengthens rear delts and rhomboids to reverse rounded desk posture."
+    "science": "High-rep horizontal abduction strengthens rear delts and rhomboids to reverse rounded desk posture.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_face_pull_with_external_rotation",
@@ -2603,7 +2808,9 @@
       "Hold peak external rotation for 1 second before extending arms slowly."
     ],
     "trap": "The 'Elbows-First Row' Trap: Pulling hands to the chest with elbows behind hands misses the rotator cuff.",
-    "science": "Combines rear-delt horizontal abduction with infraspinatus/teres minor external rotation."
+    "science": "Combines rear-delt horizontal abduction with infraspinatus/teres minor external rotation.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_seated_row",
@@ -2629,7 +2836,9 @@
       "Return slowly for 3 seconds until arms are fully extended."
     ],
     "trap": "The 'Torso-Rock Row' Trap: Leaning backward to pull the band instead of retracting the shoulder blades.",
-    "science": "Accommodating band resistance peaks right at full scapular retraction."
+    "science": "Accommodating band resistance peaks right at full scapular retraction.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_straight_arm_lat_pulldown",
@@ -2654,7 +2863,9 @@
       "Control the return overhead without letting your lower back arch."
     ],
     "trap": "The 'Triceps Pushdown' Trap: Bending the elbows past 15 degrees shifts load from lats to triceps.",
-    "science": "Isolates shoulder extension through the latissimus dorsi without bicep fatigue."
+    "science": "Isolates shoulder extension through the latissimus dorsi without bicep fatigue.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_single_arm_lat_pulldown",
@@ -2679,7 +2890,9 @@
       "Pause 1 second at the bottom before returning smoothly."
     ],
     "trap": "The 'Side-Crunch Lean' Trap: Leaning sideways to yank the band down.",
-    "science": "Unilateral arc allows full lat elongation and peak contraction."
+    "science": "Unilateral arc allows full lat elongation and peak contraction.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_high_row_rear_delt_&_upper_back",
@@ -2704,7 +2917,9 @@
       "Lower slowly for 3 seconds."
     ],
     "trap": "The 'Neck-Shrug' Trap: Hiking shoulders upward as elbows flare.",
-    "science": "Targets rhomboids, mid-traps, and rear delts in the transverse plane."
+    "science": "Targets rhomboids, mid-traps, and rear delts in the transverse plane.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_biceps_curl",
@@ -2728,7 +2943,9 @@
       "Control the lowering phase for 3 seconds so the band does not snap your arms down."
     ],
     "trap": "The 'Rapid Snap-Back' Trap: Letting the band yank arms downward skips eccentric muscle growth.",
-    "science": "Band tension increases near the top of the curl where biceps leverage is strongest."
+    "science": "Band tension increases near the top of the curl where biceps leverage is strongest.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_hammer_curl",
@@ -2752,7 +2969,9 @@
       "Lower under strict 3-second control."
     ],
     "trap": "The 'Shoulder Swing' Trap: Driving elbows forward to overcome peak top tension.",
-    "science": "Overloads brachialis and brachioradialis at peak elbow flexion."
+    "science": "Overloads brachialis and brachioradialis at peak elbow flexion.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_chest_press_anchored_behind",
@@ -2777,7 +2996,9 @@
       "Control the return until hands align with outer chest."
     ],
     "trap": "The 'Low-Back Arch' Trap: Letting the band pull your torso backward into lumbar hyperextension.",
-    "science": "Horizontal standing pressing builds chest strength alongside anti-extension core stability."
+    "science": "Horizontal standing pressing builds chest strength alongside anti-extension core stability.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_push_up_loop_across_upper_back",
@@ -2802,7 +3023,9 @@
       "Drive explosively to full lockout against peak accommodating band resistance."
     ],
     "trap": "The 'Neck-Band Slip' Trap: Letting the band slide up onto the cervical spine.",
-    "science": "Matches the human strength curve by adding maximum resistance at triceps lockout."
+    "science": "Matches the human strength curve by adding maximum resistance at triceps lockout.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_overhead_triceps_extension",
@@ -2826,7 +3049,9 @@
       "Lower slowly behind your head for 3 seconds."
     ],
     "trap": "The 'Elbow-Flare Out' Trap: Letting elbows bow wide outward during extension.",
-    "science": "Loads the long head of the triceps in a stretched overhead position."
+    "science": "Loads the long head of the triceps in a stretched overhead position.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_triceps_pressdown",
@@ -2850,7 +3075,9 @@
       "Return slowly to 90 degrees without letting elbows drift forward."
     ],
     "trap": "The 'Shoulder-Roll Push' Trap: Rounding shoulders forward to press the band down.",
-    "science": "High-tension elbow extension with zero joint stress."
+    "science": "High-tension elbow extension with zero joint stress.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_chest_fly_anchored_behind",
@@ -2874,7 +3101,9 @@
       "Control the opening back to chest plane without letting elbows drop behind shoulders."
     ],
     "trap": "The 'Pressing the Fly' Trap: Bending elbows deeply and pressing instead of hugging.",
-    "science": "Maintains peak pectoral tension right at full horizontal adduction."
+    "science": "Maintains peak pectoral tension right at full horizontal adduction.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_overhead_shoulder_press",
@@ -2900,7 +3129,9 @@
       "Lower slowly back to shoulder height."
     ],
     "trap": "The 'Rib-Flare Lean' Trap: Arching the lower back as band tension peaks overhead.",
-    "science": "Vertical pressing with accommodating resistance that challenges lockout stability."
+    "science": "Vertical pressing with accommodating resistance that challenges lockout stability.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_lateral_raise",
@@ -2924,7 +3155,9 @@
       "Lower slowly for 3 seconds."
     ],
     "trap": "The 'Trap Hike' Trap: Shrugging shoulders upward to overcome top band tension.",
-    "science": "Targets lateral deltoids with progressive tension at peak abduction."
+    "science": "Targets lateral deltoids with progressive tension at peak abduction.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_external_rotation_elbow_at_side",
@@ -2947,7 +3180,9 @@
       "Return slowly for 3 seconds."
     ],
     "trap": "The 'Elbow-Wing' Trap: Letting the elbow lift away from the ribs fakes rotation.",
-    "science": "Isolates infraspinatus and teres minor to protect the rotator cuff during heavy pressing."
+    "science": "Isolates infraspinatus and teres minor to protect the rotator cuff during heavy pressing.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_front_raise",
@@ -2972,7 +3207,9 @@
       "Lower slowly for 3 seconds."
     ],
     "trap": "The 'Sway-Back' Trap: Leaning torso backward as band tension increases.",
-    "science": "Controlled anterior deltoid isolation with progressive resistance."
+    "science": "Controlled anterior deltoid isolation with progressive resistance.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_squats_looped_under_feet_&_shoulders",
@@ -2998,7 +3235,9 @@
       "Drive forcefully through mid-foot to full hip and knee extension."
     ],
     "trap": "The 'Forward Fold' Trap: Letting the band pull your upper back forward into a hinge.",
-    "science": "Accommodating resistance overloads the top half of the squat where quads and glutes are strongest."
+    "science": "Accommodating resistance overloads the top half of the squat where quads and glutes are strongest.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_romanian_deadlift",
@@ -3024,7 +3263,9 @@
       "Snap hips forward to full standing lockout against strong band resistance."
     ],
     "trap": "The 'Rounded Back' Trap: Reaching lower by rounding the lumbar spine.",
-    "science": "Creates intense lockout glute and hamstring contraction without spinal compression."
+    "science": "Creates intense lockout glute and hamstring contraction without spinal compression.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_good_morning",
@@ -3050,7 +3291,9 @@
       "Drive hips forward to stand tall."
     ],
     "trap": "The 'Neck-Pull' Trap: Letting the band sit on the cervical spine instead of the upper traps.",
-    "science": "Trains posterior chain hip-hinge mechanics with smooth ascending resistance."
+    "science": "Trains posterior chain hip-hinge mechanics with smooth ascending resistance.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_glute_bridge_mini_band_above_knees",
@@ -3076,14 +3319,16 @@
       "Hold peak squeeze for 2 seconds before lowering slowly."
     ],
     "trap": "The 'Knee-Cave' Trap: Letting the band pull knees inward during the lift.",
-    "science": "Simultaneously trains hip extension (glute max) and hip abduction (glute medius)."
+    "science": "Simultaneously trains hip extension (glute max) and hip abduction (glute medius).",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "banded_clamshell",
     "name": "Banded Clamshell",
     "category": "Calves & Hips",
     "equipment": "Band",
-    "slug": "Side_Leg_Raises",
+    "slug": "Groiners",
     "primaryMovers": [
       "abductors",
       "glutes"
@@ -3101,7 +3346,9 @@
       "Pause 2 seconds at the top and lower slowly for 3 seconds."
     ],
     "trap": "The 'Pelvic Roll-Back' Trap: Rolling your torso backward to fake extra knee opening.",
-    "science": "Targeted gluteus medius external-rotation armor to prevent runner's knee and hip drop."
+    "science": "Targeted gluteus medius external-rotation armor to prevent runner's knee and hip drop.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_lateral_monster_walk",
@@ -3127,7 +3374,9 @@
       "Keep hips low and level for 12\u201315 steps each direction."
     ],
     "trap": "The 'Toe-Out Duck Walk' Trap: Turning toes outward lets the hip flexors take over from glute medius.",
-    "science": "Ankle-level band placement creates a long lever arm for intense gluteus medius endurance."
+    "science": "Ankle-level band placement creates a long lever arm for intense gluteus medius endurance.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_terminal_knee_extension_tke",
@@ -3151,14 +3400,16 @@
       "Hold the quad squeeze for 2 seconds before letting the knee bend smoothly forward."
     ],
     "trap": "The 'Hip-Snap' Trap: Throwing the hips backward instead of extending the knee joint.",
-    "science": "Zero-impact closed-chain VMO isolation ideal for patellar tendon health and knee rehab."
+    "science": "Zero-impact closed-chain VMO isolation ideal for patellar tendon health and knee rehab.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_seated_ankle_dorsiflexion_tibialis_pull",
     "name": "Band Seated Ankle Dorsiflexion (Tibialis Pull)",
     "category": "Calves & Hips",
     "equipment": "Band",
-    "slug": "Toe_Raises",
+    "slug": "Ankle_Circles",
     "primaryMovers": [
       "tibialis"
     ],
@@ -3173,7 +3424,9 @@
       "Pause 1 second at peak dorsiflexion before returning slowly."
     ],
     "trap": "The 'Knee-Bend Assist' Trap: Bending the knee to pull the band backward.",
-    "science": "Direct resistance training for the tibialis anterior to bulletproof shins against running impact."
+    "science": "Direct resistance training for the tibialis anterior to bulletproof shins against running impact.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_seated_plantarflexion_calf_press",
@@ -3195,7 +3448,9 @@
       "Return slowly into a deep ankle stretch."
     ],
     "trap": "The 'Toe-Curl Grip' Trap: Curling toes instead of moving at the ankle joint.",
-    "science": "Isolates gastrocnemius and soleus smoothly with zero axial spine load."
+    "science": "Isolates gastrocnemius and soleus smoothly with zero axial spine load.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_standing_hip_flexor_march",
@@ -3220,7 +3475,9 @@
       "Hold for 1 second at the top and lower smoothly."
     ],
     "trap": "The 'Backward Lean' Trap: Leaning torso back to yank the knee up.",
-    "science": "Strengthens psoas major and iliacus through active hip flexion for late-run stride mechanics."
+    "science": "Strengthens psoas major and iliacus through active hip flexion for late-run stride mechanics.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_pallof_press_anti_rotation",
@@ -3245,7 +3502,9 @@
       "Hold 2 full seconds at full extension before returning hands to your chest."
     ],
     "trap": "The 'Shoulder-Twist' Trap: Letting arms drift toward the anchor or leaning into the band.",
-    "science": "Gold-standard anti-rotation core exercise protecting the lumbar spine during rotational sports."
+    "science": "Gold-standard anti-rotation core exercise protecting the lumbar spine during rotational sports.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_half_kneeling_woodchop_high_to_low",
@@ -3270,7 +3529,9 @@
       "Control the return upward without letting your front knee wobble."
     ],
     "trap": "The 'Hip-Sway Chop' Trap: Swinging the hips side-to-side instead of rotating the thoracic spine.",
-    "science": "Integrates diagonal oblique slings across the torso while stabilizing the pelvis."
+    "science": "Integrates diagonal oblique slings across the torso while stabilizing the pelvis.",
+    "weight": 0,
+    "reps": 12
   },
   {
     "id": "band_dead_bug_overhead_anchor",
@@ -3294,16 +3555,18 @@
       "Return to center and alternate legs while keeping the band motionless."
     ],
     "trap": "The 'Arm-Drift' Trap: Letting the band pull hands back behind your head as your leg extends.",
-    "science": "Lat-anchored band tension reflexively fires the anterior core for superior lumbar control."
+    "science": "Lat-anchored band tension reflexively fires the anterior core for superior lumbar control.",
+    "weight": 0,
+    "reps": 12
   }
 ];
 
   let cachedRemoteDb = null;
 
   function normalizeSlug(slug, name) {
-    if (!slug && name) {
-      const key = String(name).trim().replace(/\s+/g, '_');
-      if (SLUG_CORRECTIONS[key]) return SLUG_CORRECTIONS[key];
+    if (name) {
+      const nameKey = String(name).trim().replace(/\s+/g, '_');
+      if (SLUG_CORRECTIONS[nameKey]) return SLUG_CORRECTIONS[nameKey];
     }
     if (slug && SLUG_CORRECTIONS[slug]) return SLUG_CORRECTIONS[slug];
     return slug || 'Dumbbell_Bench_Press';
@@ -3321,32 +3584,85 @@
     };
   }
 
-  function getCustomCatalogMap() {
+  function normalizeTo14Muscles(arr) {
+    if (!Array.isArray(arr)) return [];
+    const alias = {
+      quad: 'quads', quadriceps: 'quads',
+      hamstring: 'hamstrings',
+      glute: 'glutes',
+      lat: 'lats',
+      back: 'upper_back', traps: 'upper_back', rhomboids: 'upper_back', biceps: 'upper_back',
+      pec: 'chest', pecs: 'chest',
+      shoulder: 'front_delts', shoulders: 'side_delts', triceps: 'front_delts',
+      calf: 'calves', soleus: 'calves', gastrocnemius: 'calves',
+      shin: 'tibialis',
+      groin: 'adductors', adductor: 'adductors',
+      hip: 'abductors', abductor: 'abductors',
+      abs: 'core', obliques: 'core'
+    };
+    const out = [];
+    arr.forEach((raw) => {
+      const k = String(raw || '').trim().toLowerCase();
+      const mapped = MUSCLE_TAXONOMY[k] ? k : (alias[k] || null);
+      if (mapped && !out.includes(mapped)) out.push(mapped);
+    });
+    return out;
+  }
+
+  function inferMoversFromText(text) {
+    const q = String(text || '').toLowerCase();
+    const prim = [];
+    const sec = [];
+    if (/squat|lunge|quad|leg extension/.test(q)) prim.push('quads');
+    if (/deadlift|rdl|hamstring|curl/.test(q) && !/bicep|hammer/.test(q)) prim.push('hamstrings');
+    if (/glute|hip thrust|bridge|clamshell/.test(q)) prim.push('glutes');
+    if (/row|pulldown|lat|pullover/.test(q)) prim.push('lats', 'upper_back');
+    if (/bench|press|push-up|pushup|fly|chest/.test(q) && !/shoulder|overhead|pallof/.test(q)) prim.push('chest');
+    if (/overhead|shoulder|arnold|pike|front raise/.test(q)) prim.push('front_delts', 'side_delts');
+    if (/lateral raise/.test(q)) prim.push('side_delts');
+    if (/rear delt|face pull|pull-apart/.test(q)) prim.push('rear_delts', 'upper_back');
+    if (/calf|plantar/.test(q)) prim.push('calves');
+    if (/tibialis|dorsiflexion/.test(q)) prim.push('tibialis');
+    if (/copenhagen|sumo|cossack|adduct/.test(q)) prim.push('adductors');
+    if (/abduct|clamshell|monster walk/.test(q)) prim.push('abductors');
+    if (/plank|crunch|dead bug|bird-dog|hollow|russian|pallof|woodchop|carry|core/.test(q)) prim.push('core');
+    if (prim.length === 0) prim.push('core');
+    return { primaryMovers: [...new Set(prim)], secondaryMovers: sec };
+  }
+
+  // Reads basement_custom_catalog strictly as an Array (matching BasementDB)
+  function getCustomCatalogArray() {
     try {
       const raw = localStorage.getItem('basement_custom_catalog');
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && typeof parsed === 'object') {
+        return Object.values(parsed).filter((x) => x && typeof x === 'object' && x.name);
+      }
+      return [];
+    } catch (_e) {
+      return [];
     }
   }
 
   function getAllExercises() {
-    const customMap = getCustomCatalogMap();
+    const customArr = getCustomCatalogArray();
     const merged = new Map();
 
     BASE_EXERCISES.forEach((base) => {
       merged.set(base.name.toLowerCase(), { ...base });
     });
 
-    Object.entries(customMap).forEach(([key, override]) => {
-      if (!override || typeof override !== 'object') return;
-      const lookupName = (override.name || key).toLowerCase();
+    customArr.forEach((override) => {
+      if (!override || typeof override !== 'object' || !override.name) return;
+      const lookupName = override.name.toLowerCase();
       const existing = merged.get(lookupName);
       if (existing) {
         merged.set(lookupName, {
           ...existing,
           ...override,
-          slug: override.slug ? normalizeSlug(override.slug, override.name || existing.name) : existing.slug,
+          slug: override.slug ? normalizeSlug(override.slug, override.name) : existing.slug,
           quickCue: override.quickCue || existing.quickCue,
           topCue: override.topCue || existing.topCue,
           bottomCue: override.bottomCue || existing.bottomCue,
@@ -3357,11 +3673,11 @@
       } else {
         merged.set(lookupName, {
           id: override.id || lookupName.replace(/[^a-z0-9]+/g, '_'),
-          name: override.name || key,
+          name: override.name,
           category: override.category || 'Upper Push',
           equipment: override.equipment || 'Dumbbell',
-          slug: normalizeSlug(override.slug, override.name || key),
-          primaryMovers: Array.isArray(override.primaryMovers) ? override.primaryMovers : ['core'],
+          slug: normalizeSlug(override.slug, override.name),
+          primaryMovers: Array.isArray(override.primaryMovers) && override.primaryMovers.length ? override.primaryMovers : ['core'],
           secondaryMovers: Array.isArray(override.secondaryMovers) ? override.secondaryMovers : [],
           quickCue: override.quickCue || 'Control the eccentric tempo and maintain braced posture throughout.',
           topCue: override.topCue || 'Set joint alignment and brace core before initiating movement.',
@@ -3400,7 +3716,7 @@
       const data = await res.json();
       cachedRemoteDb = Array.isArray(data) ? data : [];
       return cachedRemoteDb;
-    } catch (e) {
+    } catch (_e) {
       return [];
     }
   }
@@ -3431,14 +3747,15 @@
     }
 
     const slug = bestMatch && bestMatch.id ? bestMatch.id : normalizeSlug(meta.slug, name);
+    const inferred = inferMoversFromText(name);
     const resolved = {
       id: q.replace(/[^a-z0-9]+/g, '_'),
       name: String(name || 'Custom Exercise').trim(),
       category: meta.category || 'Upper Push',
       equipment: meta.equipment || 'Dumbbell',
       slug,
-      primaryMovers: Array.isArray(meta.primaryMovers) && meta.primaryMovers.length ? meta.primaryMovers : ['core'],
-      secondaryMovers: Array.isArray(meta.secondaryMovers) ? meta.secondaryMovers : [],
+      primaryMovers: Array.isArray(meta.primaryMovers) && meta.primaryMovers.length ? meta.primaryMovers : inferred.primaryMovers,
+      secondaryMovers: Array.isArray(meta.secondaryMovers) ? meta.secondaryMovers : inferred.secondaryMovers,
       quickCue: meta.quickCue || 'Control the 3-second lowering phase and hold crisp alignment at peak tension.',
       topCue: (bestMatch && bestMatch.instructions && bestMatch.instructions[0]) || meta.topCue || 'Set stable posture and brace core.',
       bottomCue: (bestMatch && bestMatch.instructions && bestMatch.instructions[1]) || meta.bottomCue || 'Reach full controlled range of motion.',
@@ -3457,10 +3774,15 @@
     };
 
     try {
-      const map = getCustomCatalogMap();
-      map[resolved.name] = resolved;
-      localStorage.setItem('basement_custom_catalog', JSON.stringify(map));
-    } catch (e) {}
+      const arr = getCustomCatalogArray();
+      const idx = arr.findIndex((x) => x.name && x.name.toLowerCase() === resolved.name.toLowerCase());
+      if (idx >= 0) arr[idx] = { ...arr[idx], ...resolved };
+      else arr.push(resolved);
+      localStorage.setItem('basement_custom_catalog', JSON.stringify(arr));
+      if (global.BasementDB && typeof global.BasementDB.syncCustomCatalogItemToCloud === 'function') {
+        global.BasementDB.syncCustomCatalogItemToCloud(resolved);
+      }
+    } catch (_e) {}
 
     return resolved;
   }
@@ -3473,6 +3795,9 @@
     BASE_EXERCISES,
     normalizeSlug,
     getImagesForExercise,
+    normalizeTo14Muscles,
+    inferMoversFromText,
+    getCustomCatalogArray,
     getAllExercises,
     findByName,
     fetchRemoteExerciseDb,
