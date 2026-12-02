@@ -61,8 +61,8 @@
       <div v-for="ex in filteredExercises" :key="ex.name" class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5 shadow-lg">
         <div class="flex items-start gap-3">
           <div @click="openExerciseDetail(ex)" class="flex gap-0.5 rounded-xl overflow-hidden border border-slate-700 shrink-0 w-28 cursor-pointer relative">
-            <img :src="getExercisePhoto(ex, 'top')" class="w-1/2 h-16 object-cover bg-slate-950" />
-            <img :src="getExercisePhoto(ex, 'bottom')" class="w-1/2 h-16 object-cover bg-slate-950" />
+            <img :src="getExercisePhoto(ex, 'top')" @error="onImgError" class="w-1/2 h-16 object-cover bg-slate-950" />
+            <img :src="getExercisePhoto(ex, 'bottom')" @error="onImgError" class="w-1/2 h-16 object-cover bg-slate-950" />
             <span v-if="ex.customPhotoTop" class="absolute bottom-0.5 right-0.5 px-1 rounded bg-emerald-500/90 text-slate-950 font-mono font-black text-[8px]">AI</span>
           </div>
           <div class="flex-1 min-w-0 space-y-1">
@@ -95,35 +95,40 @@
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
             <div class="px-2 py-1 bg-slate-900/90 text-[9px] font-mono font-bold text-emerald-400 uppercase">1. Setup</div>
-            <img :src="getExercisePhoto(activeExercise, 'top')" class="w-full h-36 object-cover" />
+            <img :src="getExercisePhoto(activeExercise, 'top')" @error="onImgError" class="w-full h-36 object-cover" />
             <div class="p-2 text-[10px] text-slate-200">{{ activeExercise.topCue }}</div>
           </div>
           <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
             <div class="px-2 py-1 bg-slate-900/90 text-[9px] font-mono font-bold text-sky-400 uppercase">2. Peak</div>
-            <img :src="getExercisePhoto(activeExercise, 'bottom')" class="w-full h-36 object-cover" />
+            <img :src="getExercisePhoto(activeExercise, 'bottom')" @error="onImgError" class="w-full h-36 object-cover" />
             <div class="p-2 text-[10px] text-slate-200">{{ activeExercise.bottomCue }}</div>
           </div>
         </div>
 
         <!-- IMAGE OVERRIDE CONTROLS: PRIMARY (SET IMAGE / DB SEARCH) + FALLBACK (GENERATE AI IMAGE) -->
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            @click="togglePhotoOverrideDrawer"
-            class="py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-black text-[11px] flex items-center justify-center gap-1.5 transition"
-          >
-            <span>🖼️ Set Image</span>
-            <span class="text-[9px] font-mono opacity-80">{{ showPhotoOverrideDrawer ? '▲' : '▼' }}</span>
-          </button>
-          <button
-            type="button"
-            @click="generateAiExercisePhotos"
-            :disabled="isGeneratingImage"
-            class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-black text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 transition"
-          >
-            <span v-if="!isGeneratingImage">✨ Generate AI Image</span>
-            <span v-else class="truncate">⏳ {{ imageGenStatus || 'Generating...' }}</span>
-          </button>
+        <div class="space-y-1.5">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              @click="togglePhotoOverrideDrawer"
+              class="py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-black text-[11px] flex items-center justify-center gap-1.5 transition"
+            >
+              <span>🖼️ Set Image</span>
+              <span class="text-[9px] font-mono opacity-80">{{ showPhotoOverrideDrawer ? '▲' : '▼' }}</span>
+            </button>
+            <button
+              type="button"
+              @click="generateAiExercisePhotos"
+              :disabled="isGeneratingImage"
+              class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-black text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 transition"
+            >
+              <span v-if="!isGeneratingImage">✨ Generate AI Image</span>
+              <span v-else class="truncate">⏳ {{ imageGenStatus || 'Generating...' }}</span>
+            </button>
+          </div>
+          <p class="text-[9px] text-slate-500 leading-snug px-0.5">
+            Verify AI exercise anatomy before relying on it. Saved overrides sync across your shared household catalog.
+          </p>
         </div>
 
         <!-- SET IMAGE DRAWER (873+ DB SLUG SEARCH OR DIRECT URLs) -->
@@ -231,16 +236,23 @@
         const isFavorite = (n) => favoriteLifts.value.includes(n);
         const isBanned = (n) => bannedLifts.value.includes(n);
 
-        // Prefer saved custom/AI photos first, then fall back to verified slug
+        const PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="100%" height="100%" fill="#0f172a"/><text x="50%" y="50%" fill="#64748b" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle">Tap to add image</text></svg>');
+        const onImgError = (e) => { if (e && e.target && e.target.src !== PLACEHOLDER_IMG) e.target.src = PLACEHOLDER_IMG; };
+
+        // Prefer saved custom/AI photos first, then fall back to verified slug (or SVG placeholder)
         const getExercisePhoto = (ex, stage) => {
-          if (!ex) return '';
+          if (!ex) return PLACEHOLDER_IMG;
           if (stage === 'bottom' && ex.customPhotoBottom) return ex.customPhotoBottom;
           if (stage !== 'bottom' && ex.customPhotoTop) return ex.customPhotoTop;
+          if (!ex.slug && (!window.BasementExercises || typeof window.BasementExercises.getImagesForExercise !== 'function')) {
+            return PLACEHOLDER_IMG;
+          }
           if (window.BasementExercises && typeof window.BasementExercises.getImagesForExercise === 'function') {
             const imgs = window.BasementExercises.getImagesForExercise(ex);
-            return stage === 'bottom' ? imgs.bottom : imgs.top;
+            const url = stage === 'bottom' ? imgs.bottom : imgs.top;
+            return url || PLACEHOLDER_IMG;
           }
-          return `${PHOTO_CDN}/${ex.slug || 'Goblet_Squat'}/${stage === 'bottom' ? '1.jpg' : '0.jpg'}`;
+          return `${PHOTO_CDN}/${ex.slug}/${stage === 'bottom' ? '1.jpg' : '0.jpg'}`;
         };
 
         const filteredExercises = computed(() => {
@@ -390,8 +402,16 @@
             const botJpeg = await window.BasementAI.compressDataUrlToJpeg(botRes.dataUrl, 640, 0.82);
 
             imageGenStatus.value = 'Uploading...';
-            const topUrl = await window.BasementDB.uploadCatalogImage(user.id, ex.name, 'setup', topJpeg);
-            const bottomUrl = await window.BasementDB.uploadCatalogImage(user.id, ex.name, 'peak', botJpeg);
+            let topUrl = topJpeg;
+            let bottomUrl = botJpeg;
+            let uploadWarn = false;
+            try {
+              topUrl = await window.BasementDB.uploadCatalogImage(user.id, ex.name, 'setup', topJpeg);
+              bottomUrl = await window.BasementDB.uploadCatalogImage(user.id, ex.name, 'peak', botJpeg);
+            } catch (upErr) {
+              console.warn('Supabase Storage upload failed, keeping compressed local JPEG:', upErr);
+              uploadWarn = true;
+            }
 
             const updated = {
               ...ex,
@@ -400,7 +420,7 @@
               updatedAt: new Date().toISOString()
             };
             await persistCatalogOverride(updated);
-            showToast(`✨ Generated & saved 2-stage AI photos for ${ex.name}!`);
+            showToast(uploadWarn ? `✨ AI photos saved locally (check Supabase exercise-images bucket permissions for cloud sync).` : `✨ Generated & saved 2-stage AI photos for ${ex.name}!`);
           } catch (err) {
             console.error('AI image generation error:', err);
             showToast(`AI photo error: ${err.message}`);
@@ -469,7 +489,7 @@
 
         return {
           toast, searchQuery, selectedCategory, categories, allExercises, filteredExercises,
-          isFavorite, isBanned, toggleFavorite, toggleBanned, getExercisePhoto,
+          isFavorite, isBanned, toggleFavorite, toggleBanned, getExercisePhoto, onImgError,
           activeExercise, openExerciseDetail, showPhotoOverrideDrawer, togglePhotoOverrideDrawer,
           photoSearchQuery, remoteDbList, filteredRemoteCandidates, photoCdn,
           applyLibrarySlugOverride, customTopUrl, customBottomUrl, applyCustomUrlOverride, clearCustomPhotoOverride,
