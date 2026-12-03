@@ -708,9 +708,13 @@
 
         async function generateProTrainerCoaching(force = false) {
           if (trainerAiLoading.value) return;
-          const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
-          if (!apiKey) {
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) {
             aiCoachingTake.value = trainerSummary.value;
+            publishDirectives(false);
+            if (force) {
+              syncToast.value = 'Used local summary (no Gemini API key set)';
+              setTimeout(() => { syncToast.value = ''; }, 2400);
+            }
             return;
           }
           trainerAiLoading.value = true;
@@ -772,31 +776,35 @@ Return ONLY valid JSON with these exact keys:
   "cardioSwapDirective": "short directive if swapping high-impact running for low-impact recovery walk/row, otherwise empty string"
 }`;
 
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { responseMimeType: 'application/json' }
-              })
+            const res = await window.BasementAI.generateText({
+              prompt,
+              jsonMode: true,
+              timeoutMs: 15000
             });
-            if (res.ok) {
-              const data = await res.json();
-              const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-              if (rawTxt) {
-                let parsed = null;
-                try { parsed = JSON.parse(rawTxt); } catch (_e) {}
-                const prose = (parsed && parsed.coachTake) ? String(parsed.coachTake).trim() : rawTxt;
-                aiCoachingTake.value = prose;
-                const jsonCap = (parsed && typeof parsed.recommendedMaxRpe === 'number' && !Number.isNaN(parsed.recommendedMaxRpe))
-                  ? Math.max(5.5, Math.min(9.0, parsed.recommendedMaxRpe))
-                  : null;
-                aiRecommendedMaxRpe.value = jsonCap;
-                aiRecoveryFocus.value = (parsed && parsed.recoveryFocus) ? String(parsed.recoveryFocus).trim() : '';
-                aiCardioSwapDirective.value = (parsed && parsed.cardioSwapDirective)
-                  ? String(parsed.cardioSwapDirective).trim()
-                  : extractCardioDirectiveFromProse(prose);
-                publishDirectives();
+            if (res.ok && res.text) {
+              let parsed = null;
+              try { parsed = JSON.parse(res.text); } catch (_e) {}
+              const prose = (parsed && parsed.coachTake) ? String(parsed.coachTake).trim() : res.text;
+              aiCoachingTake.value = prose;
+              const jsonCap = (parsed && typeof parsed.recommendedMaxRpe === 'number' && !Number.isNaN(parsed.recommendedMaxRpe))
+                ? Math.max(5.5, Math.min(9.0, parsed.recommendedMaxRpe))
+                : null;
+              aiRecommendedMaxRpe.value = jsonCap;
+              aiRecoveryFocus.value = (parsed && parsed.recoveryFocus) ? String(parsed.recoveryFocus).trim() : '';
+              aiCardioSwapDirective.value = (parsed && parsed.cardioSwapDirective)
+                ? String(parsed.cardioSwapDirective).trim()
+                : extractCardioDirectiveFromProse(prose);
+              publishDirectives(true);
+              if (force) {
+                syncToast.value = `✓ Coach Refreshed (${res.model})`;
+                setTimeout(() => { syncToast.value = ''; }, 2400);
+              }
+            } else {
+              aiCoachingTake.value = trainerSummary.value;
+              publishDirectives(false);
+              if (force) {
+                syncToast.value = `Used local summary (${res.reason || 'AI unavailable'})`;
+                setTimeout(() => { syncToast.value = ''; }, 2600);
               }
             }
           } catch (_e) {
@@ -1056,9 +1064,8 @@ Return ONLY valid JSON with these exact keys:
           if (correlationScanLoading.value) return;
           if (!force && !shouldRunScheduledMonthlyCorrelationScan()) return;
 
-          const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
           const totalLogs = strengthLogs.value.length + cardioLogs.value.length + saunaLogs.value.length + allHistoricalInjuries.value.length;
-          if (!apiKey) {
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) {
             if (force) {
               syncToast.value = 'Add Gemini API Key in top bar to run unbounded AI correlation scan (showing empirical baseline).';
               setTimeout(() => { syncToast.value = ''; }, 2600);
@@ -1130,18 +1137,14 @@ Return ONLY valid JSON:
   ]
 }`;
 
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { responseMimeType: 'application/json' }
-              })
+            const res = await window.BasementAI.generateText({
+              prompt,
+              jsonMode: true,
+              timeoutMs: 18000
             });
 
-            if (res.ok) {
-              const data = await res.json();
-              const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+            if (res.ok && res.text) {
+              const parsed = JSON.parse(res.text || '{}');
               if (Array.isArray(parsed.findings) && parsed.findings.length > 0) {
                 const payload = {
                   lastScannedAt: new Date().toISOString(),
@@ -1171,50 +1174,57 @@ Return ONLY valid JSON:
           }
         }
 
-        function publishDirectives() {
-          if (!window.BasementDB) return;
-          const { calfSets, hipSets, tibialisSets } = balanceStats.value;
-          const autoInjectLifts = [];
-          if (hasLowerLegArmorFocus.value) {
-            if (hipSets < calfSets) autoInjectLifts.push('Banded Clamshell');
-            if (tibialisSets < calfSets) autoInjectLifts.push('Wall Tibialis Raise');
-          }
-          const activeProse = aiCoachingTake.value || trainerSummary.value || '';
-          const effectiveCap = aiRecommendedMaxRpe.value !== null ? Number(aiRecommendedMaxRpe.value) : Number(targetRpe.value);
-          const effectiveCardioSwap = aiCardioSwapDirective.value || extractCardioDirectiveFromProse(activeProse);
+        let _isPublishingDirectives = false;
 
-          const earlyWarningKeywords = [...new Set(
-            injuryLeadUpInsights.value.flatMap((x) => x.warningKeywords || [])
-          )];
+        function publishDirectives(emitStorageEvent = true) {
+          if (!window.BasementDB || _isPublishingDirectives) return;
+          _isPublishingDirectives = true;
+          try {
+            const { calfSets, hipSets, tibialisSets } = balanceStats.value;
+            const autoInjectLifts = [];
+            if (hasLowerLegArmorFocus.value) {
+              if (hipSets < calfSets) autoInjectLifts.push('Banded Clamshell');
+              if (tibialisSets < calfSets) autoInjectLifts.push('Wall Tibialis Raise');
+            }
+            const activeProse = aiCoachingTake.value || trainerSummary.value || '';
+            const effectiveCap = aiRecommendedMaxRpe.value !== null ? Number(aiRecommendedMaxRpe.value) : Number(targetRpe.value);
+            const effectiveCardioSwap = aiCardioSwapDirective.value || extractCardioDirectiveFromProse(activeProse);
 
-          const dirPayload = {
-            updatedAt: new Date().toISOString(),
-            date: todayIso.value,
-            hasLowerLegArmorFocus: hasLowerLegArmorFocus.value,
-            calfSets,
-            hipStabilitySets: hipSets,
-            tibialisSets,
-            sevenDayAvgRpe: Number(rollup7d.value.avgRpe),
-            targetRpe: Number(effectiveCap),
-            targetRpeCap: Number(effectiveCap),
-            hasActiveRpeCap: Number(effectiveCap) < 8.0,
-            coachTakeSummary: activeProse,
-            recoveryFocus: aiRecoveryFocus.value || '',
-            cardioSwapDirective: effectiveCardioSwap,
-            earlyWarningKeywords,
-            injuryLeadUpSummary: injuryLeadUpInsights.value[0]?.detail || '',
-            autoInjectLifts
-          };
-          window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, dirPayload);
-          if (typeof window.BasementDB.syncTrainerDirectivesToCloud === 'function') {
-            window.BasementDB.syncTrainerDirectivesToCloud(dirPayload);
-          }
-          if (typeof window.BasementDB.notifyFrames === 'function') {
-            window.BasementDB.notifyFrames('storage');
+            const earlyWarningKeywords = [...new Set(
+              injuryLeadUpInsights.value.flatMap((x) => x.warningKeywords || [])
+            )];
+
+            const dirPayload = {
+              updatedAt: new Date().toISOString(),
+              date: todayIso.value,
+              hasLowerLegArmorFocus: hasLowerLegArmorFocus.value,
+              calfSets,
+              hipStabilitySets: hipSets,
+              tibialisSets,
+              sevenDayAvgRpe: Number(rollup7d.value.avgRpe),
+              targetRpe: Number(effectiveCap),
+              targetRpeCap: Number(effectiveCap),
+              hasActiveRpeCap: Number(effectiveCap) < 8.0,
+              coachTakeSummary: activeProse,
+              recoveryFocus: aiRecoveryFocus.value || '',
+              cardioSwapDirective: effectiveCardioSwap,
+              earlyWarningKeywords,
+              injuryLeadUpSummary: injuryLeadUpInsights.value[0]?.detail || '',
+              autoInjectLifts
+            };
+            window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, dirPayload);
+            if (typeof window.BasementDB.syncTrainerDirectivesToCloud === 'function') {
+              window.BasementDB.syncTrainerDirectivesToCloud(dirPayload);
+            }
+            if (emitStorageEvent && typeof window.BasementDB.notifyFrames === 'function') {
+              window.BasementDB.notifyFrames('storage');
+            }
+          } finally {
+            _isPublishingDirectives = false;
           }
         }
 
-        function refreshData(notify = false) {
+        function refreshData(notify = false, fromStorageEvent = false) {
           if (!window.BasementDB) return;
           strengthLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.LOGS, []);
           cardioLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.CARDIO_LOGS, []);
@@ -1243,7 +1253,7 @@ Return ONLY valid JSON:
             selectedE1rmExercise.value = availableE1rmExercises.value[0];
           }
           autoUpdateMesocycle(true);
-          publishDirectives();
+          publishDirectives(!fromStorageEvent);
           if (notify || !aiCoachingTake.value) generateProTrainerCoaching(notify);
           if (shouldRunScheduledMonthlyCorrelationScan()) {
             runDeepCorrelationAudit(false);
@@ -1266,8 +1276,7 @@ Return ONLY valid JSON:
           followUpAnswer.value = 'Analyzing your logs...';
 
           try {
-            const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
-            if (apiKey) {
+            if (window.BasementAI && window.BasementAI.hasApiKey()) {
               const recentLifts = strengthLogs.value.slice(0, 18).map((l) => {
                 const src = l.selectionSource && l.selectionSource !== 'legacy' ? ` [${l.selectionSource}]` : '';
                 return `${l.date}: ${l.exercise}${src} ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}`;
@@ -1275,11 +1284,8 @@ Return ONLY valid JSON:
               const recentCardio = cardioLogs.value.slice(0, 6).map((c) => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`).join('; ');
               const recentNotes = trainerNotes.value.slice(0, 5).map((n) => `${n.date} (${n.phase}): ${n.transcript}`).join('; ');
               const injuryCtx = JSON.stringify(allHistoricalInjuries.value);
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: `You are an experienced personal trainer answering your client's question based on their actual training data, check-in notes, and injury history. Speak directly, insightfully, and practically (2-4 sentences—do not just dump a list of stats).
+              const res = await window.BasementAI.generateText({
+                prompt: `You are an experienced personal trainer answering your client's question based on their actual training data, check-in notes, and injury history. Speak directly, insightfully, and practically (2-4 sentences—do not just dump a list of stats).
 Client Question: "${q}"
 Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (Phase: ${coachCtx.value.mesocyclePhase || 'Accumulation'})
 7d Rollup: ${rollup7d.value.sets} sets, Avg RPE ${rollup7d.value.avgRpe}, ${rollup7d.value.runMiles} mi run/walk, ${rollup7d.value.rowMins}m row, ${rollup7d.value.saunaMins}m sauna.
@@ -1287,16 +1293,12 @@ Injury History & Attribution: ${injuryCtx}
 Injury Lead-Up Insights: ${JSON.stringify(injuryLeadUpInsights.value)}
 Recent Lifts: ${recentLifts}
 Recent Cardio: ${recentCardio}
-Trainer Notes: ${recentNotes}` }] }]
-                })
+Trainer Notes: ${recentNotes}`,
+                timeoutMs: 14000
               });
-              if (res.ok) {
-                const data = await res.json();
-                const ans = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-                if (ans) {
-                  followUpAnswer.value = ans;
-                  return;
-                }
+              if (res.ok && res.text) {
+                followUpAnswer.value = res.text;
+                return;
               }
             }
           } catch (_e) {}
@@ -1484,7 +1486,7 @@ Trainer Notes: ${recentNotes}` }] }]
             if (!ok) return;
           }
           refreshData(false);
-          window.addEventListener('storage', () => refreshData(false));
+          window.addEventListener('storage', () => refreshData(false, true));
         });
 
         return {
