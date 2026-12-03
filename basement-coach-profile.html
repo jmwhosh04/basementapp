@@ -610,6 +610,22 @@
           </span>
         </div>
 
+        <div class="space-y-1.5">
+          <span class="text-[10px] font-bold uppercase text-slate-400 block">Active Hub Modalities (Shown Alongside Lift Circuit)</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              v-for="modOpt in availableHubModalities"
+              :key="modOpt.id"
+              type="button"
+              @click="toggleHubModalityOption(modOpt.id)"
+              class="py-2 px-2 rounded-xl text-[11px] font-bold border transition text-center"
+              :class="isHubModalityEnabled(modOpt.id) ? 'bg-indigo-600/30 border-indigo-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'"
+            >
+              {{ modOpt.label }}
+            </button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-4 gap-1.5">
           <label class="text-[10px] text-slate-400 font-bold">
             Days / Wk
@@ -862,6 +878,34 @@
           { id: 'unilateral', label: 'Unilateral Upgrade' },
           { id: 'band_combo', label: 'Band + DB Combo' }
         ];
+
+        const availableHubModalities = [
+          { id: 'treadmill', label: '🏃 Run / Walk' },
+          { id: 'rower', label: '🚣 Row' },
+          { id: 'pilates_yoga', label: '🧘 Pilates / Yoga' }
+        ];
+
+        const isHubModalityEnabled = (modId) => {
+          const opts = Array.isArray(context.value.modalityPreferences?.cardioOptions)
+            ? context.value.modalityPreferences.cardioOptions
+            : ['treadmill', 'rower'];
+          return opts.includes(modId);
+        };
+
+        function toggleHubModalityOption(modId) {
+          if (!context.value.modalityPreferences) context.value.modalityPreferences = {};
+          const cur = Array.isArray(context.value.modalityPreferences.cardioOptions)
+            ? [...context.value.modalityPreferences.cardioOptions]
+            : ['treadmill', 'rower'];
+          const idx = cur.indexOf(modId);
+          if (idx >= 0) {
+            cur.splice(idx, 1);
+          } else {
+            cur.push(modId);
+          }
+          context.value.modalityPreferences.cardioOptions = cur;
+          saveContext(true);
+        }
 
         const domsZones = ['Quads', 'Hamstrings & Glutes', 'Calves & Shins', 'Chest & Front Delts', 'Lats & Upper Back', 'Side Delts & Arms'];
         const quickPreferenceLifts = [
@@ -1623,6 +1667,18 @@
             updates.push(`~${m}m window`);
           }
 
+          if (/\b(pilates|yoga)\b/i.test(lower)) {
+            if (!context.value.modalityPreferences) context.value.modalityPreferences = {};
+            const opts = Array.isArray(context.value.modalityPreferences.cardioOptions)
+              ? [...context.value.modalityPreferences.cardioOptions]
+              : ['treadmill', 'rower'];
+            if (!opts.includes('pilates_yoga')) {
+              opts.push('pilates_yoga');
+              context.value.modalityPreferences.cardioOptions = opts;
+              updates.push('Pilates / Yoga modality enabled');
+            }
+          }
+
           const goalMatch = text.match(/(?:primary\s+goal\s*(?:is|:)?|my\s+goal\s*(?:is|:)?|focus\s+on)\s+([^.,;]+)/i);
           if (goalMatch && goalMatch[1].trim().length > 3) {
             context.value.primaryGoal.title = goalMatch[1].trim();
@@ -1656,7 +1712,7 @@ Analyze their exact words and route every detail cleanly:
 - Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences
 - Non-gym physical stressors (e.g. flag football, yard work, travel, long shifts) -> externalLifeLoads
 - Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
-Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), temporaryInjury (optional {name, region, days, attribution, contributingContext}).` }] }],
+Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), temporaryInjury (optional {name, region, days, attribution, contributingContext}).` }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
@@ -1671,6 +1727,17 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
                 if (parsed.targetDaysPerWeek) context.value.modalityPreferences.targetDaysPerWeek = Number(parsed.targetDaysPerWeek);
                 if (parsed.targetDurationMin) context.value.targetDurationMin = Number(parsed.targetDurationMin);
                 if (parsed.targetDurationMax) context.value.targetDurationMax = Number(parsed.targetDurationMax);
+                if (parsed.enablePilatesYoga === true) {
+                  if (!context.value.modalityPreferences) context.value.modalityPreferences = {};
+                  const curOpts = Array.isArray(context.value.modalityPreferences.cardioOptions)
+                    ? [...context.value.modalityPreferences.cardioOptions]
+                    : ['treadmill', 'rower'];
+                  if (!curOpts.includes('pilates_yoga')) {
+                    curOpts.push('pilates_yoga');
+                    context.value.modalityPreferences.cardioOptions = curOpts;
+                    if (!updatedFields.includes('Pilates / Yoga modality enabled')) updatedFields.push('Pilates / Yoga modality enabled');
+                  }
+                }
                 if (Array.isArray(parsed.chronicGuardrails)) {
                   parsed.chronicGuardrails.forEach((rule) => {
                     if (appendChronicGuardrailLine(rule) && !updatedFields.includes('Chronic Guardrail added')) {
@@ -1776,6 +1843,7 @@ Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number),
           newLifeLoadText, addCustomLifeLoad, toggleLifeLoad, normalizedGuardrails, activeGuardrailCount,
           newGuardrailText, addGuardrailRule, toggleGuardrailActive, removeGuardrailRule,
           editingGuardrailIdx, editingGuardrailDraft, startEditGuardrail, saveEditGuardrail,
+          availableHubModalities, isHubModalityEnabled, toggleHubModalityOption,
           normalizedPreferences, activePreferenceCount,
           newPreferenceText, addPreferenceRule, togglePreferenceActive, removePreferenceRule,
           editingPreferenceIdx, editingPreferenceDraft, startEditPreference, saveEditPreference,

@@ -222,32 +222,21 @@
             </p>
           </div>
 
-          <!-- Row 1B: Daily Modality Switcher Pills (Run / Walk + Dynamic Duration Within Profile Window) -->
-          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-bold">
+          <!-- Row 1B: Dynamic Daily Modality Switcher Pills (Driven by User Profile Modality Preferences) -->
+          <div
+            class="grid gap-1.5 p-1 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-bold"
+            :class="visibleModalityPills.length >= 4 ? 'grid-cols-2' : (visibleModalityPills.length === 2 ? 'grid-cols-2' : 'grid-cols-3')"
+          >
             <button
-              @click="selectedTodayModality = 'lift'"
+              v-for="pill in visibleModalityPills"
+              :key="pill.id"
+              @click="selectedTodayModality = pill.id"
               class="py-2 px-2 rounded-lg transition flex flex-col items-center justify-center"
-              :class="activeTodayModality === 'lift' ? 'bg-emerald-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'"
+              :class="activeTodayModality === pill.id ? pill.activeCls : 'text-slate-400 hover:text-white'"
             >
-              <span>🏋️ Lift Circuit</span>
-              <span v-if="recommendedDailyModality.mode === 'lift'" class="text-[8px] font-mono uppercase tracking-tighter opacity-90">★ AI Pick Today</span>
-            </button>
-            <button
-              @click="selectedTodayModality = 'run'"
-              class="py-2 px-2 rounded-lg transition flex flex-col items-center justify-center"
-              :class="activeTodayModality === 'run' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'"
-            >
-              <span>🏃 Run / Walk ({{ recommendedCardioDurationMins }}m)</span>
-              <span v-if="recommendedDailyModality.mode === 'run'" class="text-[8px] font-mono uppercase tracking-tighter opacity-90">★ AI Pick Today</span>
-              <span v-else-if="ranYesterday && userEnforcesNoBackToBackRuns" class="text-[8px] font-mono text-rose-400">🛑 Ran Yest.</span>
-            </button>
-            <button
-              @click="selectedTodayModality = 'row'"
-              class="py-2 px-2 rounded-lg transition flex flex-col items-center justify-center"
-              :class="activeTodayModality === 'row' ? 'bg-sky-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'"
-            >
-              <span>🚣 Row ({{ recommendedCardioDurationMins }}m)</span>
-              <span v-if="recommendedDailyModality.mode === 'row'" class="text-[8px] font-mono uppercase tracking-tighter opacity-90">★ AI Pick Today</span>
+              <span>{{ pill.label }}</span>
+              <span v-if="recommendedDailyModality.mode === pill.id" class="text-[8px] font-mono uppercase tracking-tighter opacity-90">★ AI Pick Today</span>
+              <span v-else-if="pill.id === 'run' && ranYesterday && userEnforcesNoBackToBackRuns" class="text-[8px] font-mono text-rose-400">🛑 Ran Yest.</span>
             </button>
           </div>
 
@@ -274,9 +263,10 @@
                   Today's Logged Activity ({{ todayIso }}):
                 </div>
                 <div v-for="c in todayCardioLogsList" :key="c.id" class="flex items-center justify-between font-mono text-[11px] text-slate-200 py-0.5 border-b border-slate-800/70 last:border-0">
-                  <span>{{ (c.modality || '').includes('Row') ? '🚣' : '🏃' }} <strong>{{ c.modality }}</strong> ({{ c.duration }}m)</span>
+                  <span>{{ /pilates|yoga/i.test(c.modality || '') ? '🧘' : ((c.modality || '').includes('Row') ? '🚣' : '🏃') }} <strong>{{ c.modality }}</strong> ({{ c.duration }}m)</span>
                   <span class="text-sky-300">
-                    <template v-if="(c.modality || '').includes('Row')">Res {{ c.resistance ?? 12 }} &bull; {{ c.meters }}m &bull; RPE {{ c.rpe }}</template>
+                    <template v-if="/pilates|yoga/i.test(c.modality || '')">{{ c.extra?.focusStyle || 'Mobility & Core' }} &bull; RPE {{ c.rpe }}</template>
+                    <template v-else-if="(c.modality || '').includes('Row')">Res {{ c.resistance ?? 12 }} &bull; {{ c.meters }}m &bull; RPE {{ c.rpe }}</template>
                     <template v-else>{{ c.distance ? c.distance + ' mi • ' : '' }}{{ c.incline }}% &bull; RPE {{ c.rpe }}</template>
                   </span>
                 </div>
@@ -469,9 +459,9 @@
           </template>
 
           <!-- =============================================================== -->
-          <!-- CASE A: TODAY IS A CARDIO DAY (RUN / WALK OR ROW PRESCRIPTION)  -->
+          <!-- CASE A: TODAY IS A CONDITIONING / MOBILITY DAY (RUN / WALK, ROW, OR PILATES / YOGA) -->
           <!-- =============================================================== -->
-          <template v-else-if="activeTodayModality === 'run' || activeTodayModality === 'row'">
+          <template v-else-if="activeTodayModality === 'run' || activeTodayModality === 'row' || activeTodayModality === 'pilates_yoga'">
             <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[10px]">
               <div class="truncate text-slate-300">
                 <strong class="text-emerald-400">Today's Check-In:</strong>
@@ -485,7 +475,10 @@
 
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[10px] font-mono font-black text-amber-300">
+                <span
+                  class="px-2 py-0.5 rounded border text-[10px] font-mono font-black"
+                  :class="activeTodayModality === 'pilates_yoga' ? 'bg-teal-500/20 border-teal-400/50 text-teal-300' : 'bg-amber-500/20 border-amber-400/50 text-amber-300'"
+                >
                   {{ activeCardioPrescription.sessionHeadline }}
                 </span>
                 <button
@@ -499,7 +492,7 @@
 
               <!-- AI Time & Pace Intent Rationale Banner (Zero Hardcoded Miles) -->
               <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] text-slate-200 leading-snug">
-                <strong class="text-amber-300 uppercase text-[10px] block">⏱️ Time-First Pro Trainer Guidance ({{ activeCardioPrescription.durationMins }} Mins • {{ activeCardioPrescription.targetRpe }}):</strong>
+                <strong class="uppercase text-[10px] block" :class="activeTodayModality === 'pilates_yoga' ? 'text-teal-300' : 'text-amber-300'">⏱️ Time-First Pro Trainer Guidance ({{ activeCardioPrescription.durationMins }} Mins • {{ activeCardioPrescription.targetRpe }}):</strong>
                 {{ activeCardioPrescription.paceIntentGuidance }}
               </div>
 
@@ -507,7 +500,7 @@
               <div v-if="!cardioWarmupCompletedToday" class="p-3 rounded-xl bg-teal-950/35 border border-teal-500/50 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-black uppercase tracking-wider text-teal-300">
-                    ⚡ 1. Guided Step 0 Pre-{{ activeTodayModality === 'row' ? 'Row' : 'Run / Walk' }} Mobility Warm-Up
+                    ⚡ 1. Guided Step 0 Pre-{{ activeTodayModality === 'pilates_yoga' ? 'Pilates / Yoga' : (activeTodayModality === 'row' ? 'Row' : 'Run / Walk') }} Mobility Warm-Up
                   </span>
                   <span class="text-[10px] font-mono text-teal-200">{{ cardioStepZeroDrills.length }} Drills (~3m)</span>
                 </div>
@@ -516,7 +509,7 @@
                     @click="startGuidedCardioWarmup"
                     class="col-span-2 py-2.5 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs shadow transition flex items-center justify-center gap-1.5"
                   >
-                    <span>&#9654; START GUIDED PRE-{{ activeTodayModality === 'row' ? 'ROW' : 'RUN / WALK' }} WARM-UP</span>
+                    <span>&#9654; START GUIDED PRE-{{ activeTodayModality === 'pilates_yoga' ? 'PILATES / YOGA' : (activeTodayModality === 'row' ? 'ROW' : 'RUN / WALK') }} WARM-UP</span>
                   </button>
                   <button
                     @click="cardioWarmupCompletedToday = true"
@@ -527,17 +520,36 @@
                 </div>
               </div>
 
-              <!-- ACTUAL CARDIO TELEMETRY ENTRY (TIME IS PRIMARY; DISTANCE RECORDED AS ACTUAL OUTPUT) -->
-              <div class="p-3.5 rounded-2xl bg-slate-950 border-2 space-y-3" :class="activeTodayModality === 'row' ? 'border-sky-500/50' : 'border-amber-500/50'">
+              <!-- ACTUAL SESSION TELEMETRY ENTRY -->
+              <div class="p-3.5 rounded-2xl bg-slate-950 border-2 space-y-3" :class="activeTodayModality === 'pilates_yoga' ? 'border-teal-500/50' : (activeTodayModality === 'row' ? 'border-sky-500/50' : 'border-amber-500/50')">
                 <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-black uppercase tracking-wider" :class="activeTodayModality === 'row' ? 'text-sky-400' : 'text-amber-400'">
-                    {{ activeTodayModality === 'row' ? '🚣 Enter Actual Rowing Numbers' : '🏃 Enter Actual Run / Walk Numbers' }}
+                  <span class="text-[10px] font-black uppercase tracking-wider" :class="activeTodayModality === 'pilates_yoga' ? 'text-teal-400' : (activeTodayModality === 'row' ? 'text-sky-400' : 'text-amber-400')">
+                    {{ activeTodayModality === 'pilates_yoga' ? '🧘 Enter Actual Pilates / Yoga Session' : (activeTodayModality === 'row' ? '🚣 Enter Actual Rowing Numbers' : '🏃 Enter Actual Run / Walk Numbers') }}
                   </span>
                   <span class="text-[10px] font-mono text-slate-400">Target: {{ activeCardioPrescription.durationMins }}m &bull; {{ activeCardioPrescription.targetRpe }}</span>
                 </div>
 
+                <!-- PILATES / YOGA INPUTS -->
+                <div v-if="activeTodayModality === 'pilates_yoga'" class="space-y-2.5 text-xs">
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[9px] font-bold uppercase text-teal-300 mb-1">Actual Time (Min)</label>
+                      <input v-model.number="todayPilatesDuration" type="number" min="10" max="120" step="5" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-teal-500/50 text-teal-300 font-mono font-bold text-sm focus:border-teal-400 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Session Style / Focus</label>
+                      <select v-model="todayPilatesStyle" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-xs focus:border-teal-400 focus:outline-none">
+                        <option value="Mat Pilates">Mat Pilates (Core &amp; Glutes)</option>
+                        <option value="Reformer Pilates">Reformer Pilates</option>
+                        <option value="Vinyasa / Flow Yoga">Vinyasa / Flow Yoga</option>
+                        <option value="Restorative Mobility Yoga">Restorative / Mobility Yoga</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- ROWING INPUTS -->
-                <div v-if="activeTodayModality === 'row'" class="space-y-2.5 text-xs">
+                <div v-else-if="activeTodayModality === 'row'" class="space-y-2.5 text-xs">
                   <div class="grid grid-cols-3 gap-2">
                     <div>
                       <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Actual Time (Min)</label>
@@ -576,7 +588,7 @@
                   </div>
                 </div>
 
-                <!-- Post-Cardio Actual RPE Rating -->
+                <!-- Post-Session Actual RPE Rating -->
                 <div class="space-y-1 pt-1 border-t border-slate-900">
                   <div class="flex justify-between text-[10px]">
                     <span class="font-bold uppercase text-slate-400">How Hard Was the Session? (Actual RPE)</span>
@@ -599,9 +611,12 @@
                 <button
                   @click="completePrescribedCardioSession"
                   class="w-full py-3.5 px-4 rounded-2xl font-black text-sm tracking-tight shadow-lg transition flex flex-col items-center justify-center"
-                  :class="activeTodayModality === 'run' ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/25' : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-sky-500/25'"
+                  :class="activeTodayModality === 'pilates_yoga' ? 'bg-teal-500 hover:bg-teal-400 text-slate-950 shadow-teal-500/25' : (activeTodayModality === 'run' ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/25' : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-sky-500/25')"
                 >
-                  <span v-if="activeTodayModality === 'row'">
+                  <span v-if="activeTodayModality === 'pilates_yoga'">
+                    &#10003; LOG {{ todayPilatesDuration }}m {{ todayPilatesStyle.toUpperCase() }}
+                  </span>
+                  <span v-else-if="activeTodayModality === 'row'">
                     &#10003; LOG {{ todayRowDuration }}m ROW (RESISTANCE {{ todayRowResistance }} &bull; {{ todayRowMeters }}m)
                   </span>
                   <span v-else>
@@ -612,17 +627,17 @@
                   </span>
                 </button>
 
-                <!-- Phases 2, 3, and 4 Pacing Breakdown -->
+                <!-- Phases 2, 3, and 4 Session Breakdown -->
                 <div class="pt-2.5 border-t border-slate-800/90 space-y-1.5 text-xs">
-                  <div class="text-[10px] font-black uppercase tracking-wider" :class="activeTodayModality === 'row' ? 'text-sky-400' : 'text-amber-400'">
-                    Suggested {{ activeCardioPrescription.durationMins }}-Minute {{ activeTodayModality === 'row' ? 'Rowing' : 'Run / Walk' }} Pacing Breakdown (Steps 2–4):
+                  <div class="text-[10px] font-black uppercase tracking-wider" :class="activeTodayModality === 'pilates_yoga' ? 'text-teal-400' : (activeTodayModality === 'row' ? 'text-sky-400' : 'text-amber-400')">
+                    Suggested {{ activeCardioPrescription.durationMins }}-Minute {{ activeTodayModality === 'pilates_yoga' ? 'Pilates / Yoga' : (activeTodayModality === 'row' ? 'Rowing' : 'Run / Walk') }} Flow Breakdown (Steps 2–4):
                   </div>
                   <div v-for="(blk, bIdx) in activeCardioPrescription.blocks.slice(1)" :key="bIdx" class="flex items-start justify-between gap-2 py-1 border-b border-slate-900/90 last:border-0">
                     <div class="min-w-0">
                       <span class="font-bold text-white">{{ blk.phase }}</span>
                       <p class="text-[10px] text-slate-400 leading-snug">{{ blk.cue }}</p>
                     </div>
-                    <span class="text-[10px] font-mono font-black shrink-0" :class="activeTodayModality === 'row' ? 'text-sky-300' : 'text-amber-300'">{{ blk.mins }}</span>
+                    <span class="text-[10px] font-mono font-black shrink-0" :class="activeTodayModality === 'pilates_yoga' ? 'text-teal-300' : (activeTodayModality === 'row' ? 'text-sky-300' : 'text-amber-300')">{{ blk.mins }}</span>
                   </div>
                 </div>
               </div>
@@ -677,13 +692,13 @@
             >
               <div class="text-rose-100 leading-snug">
                 <strong class="text-rose-300 block text-[10px] uppercase">🛑 Pro Trainer Rule: You Lifted 2 Days in a Row</strong>
-                Your profile caps strength training at <strong>2 consecutive days (never 3 in a row)</strong> so tendons and CNS recover. Switch to today's recommended <strong>{{ recommendedDailyModality.mode === 'row' ? `${recommendedCardioDurationMins}-Min Row` : `${recommendedCardioDurationMins}-Min Run / Walk` }}</strong>.
+                Your profile caps strength training at <strong>2 consecutive days (never 3 in a row)</strong> so tendons and CNS recover. Switch to today's recommended <strong>{{ recommendedDailyModality.mode === 'pilates_yoga' ? `${recommendedCardioDurationMins}-Min Pilates / Yoga` : (recommendedDailyModality.mode === 'row' ? `${recommendedCardioDurationMins}-Min Row` : `${recommendedCardioDurationMins}-Min Run / Walk`) }}</strong>.
               </div>
               <button
-                @click="selectedTodayModality = recommendedDailyModality.mode === 'lift' ? 'row' : recommendedDailyModality.mode"
+                @click="selectedTodayModality = recommendedDailyModality.mode === 'lift' ? (hasPilatesYogaModality ? 'pilates_yoga' : 'row') : recommendedDailyModality.mode"
                 class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black text-[10px] shrink-0"
               >
-                Do {{ recommendedDailyModality.mode === 'row' ? 'Row' : 'Run / Walk' }}
+                Do {{ recommendedDailyModality.mode === 'pilates_yoga' ? 'Pilates / Yoga' : (recommendedDailyModality.mode === 'row' ? 'Row' : 'Run / Walk') }}
               </button>
             </div>
 
@@ -2450,8 +2465,34 @@
           return midM;
         });
 
+        const enabledCardioOptions = computed(() => {
+          const opts = coachCtx.value.modalityPreferences?.cardioOptions;
+          return Array.isArray(opts) ? opts : ['treadmill', 'rower'];
+        });
+        const hasPilatesYogaModality = computed(() => enabledCardioOptions.value.includes('pilates_yoga'));
+        const hasTreadmillModality = computed(() => enabledCardioOptions.value.includes('treadmill'));
+        const hasRowerModality = computed(() => enabledCardioOptions.value.includes('rower'));
+
+        const visibleModalityPills = computed(() => {
+          const dur = recommendedCardioDurationMins.value;
+          const pills = [
+            { id: 'lift', label: '🏋️ Lift Circuit', activeCls: 'bg-emerald-500 text-slate-950 font-black shadow' }
+          ];
+          if (hasPilatesYogaModality.value) {
+            pills.push({ id: 'pilates_yoga', label: `🧘 Pilates / Yoga (${dur}m)`, activeCls: 'bg-teal-500 text-slate-950 font-black shadow' });
+          }
+          if (hasTreadmillModality.value || (!hasPilatesYogaModality.value && !hasRowerModality.value)) {
+            pills.push({ id: 'run', label: `🏃 Run / Walk (${dur}m)`, activeCls: 'bg-amber-500 text-slate-950 font-black shadow' });
+          }
+          if (hasRowerModality.value) {
+            pills.push({ id: 'row', label: `🚣 Row (${dur}m)`, activeCls: 'bg-sky-500 text-slate-950 font-black shadow' });
+          }
+          return pills;
+        });
+
         const recommendedDailyModality = computed(() => {
           const prefsLow = normalizeNumberWordsInText(activeTrainingPrefsList.value.join(' | ')).toLowerCase();
+          const goalLow = `${coachCtx.value.primaryGoal?.title || ''} ${coachCtx.value.secondaryGoal?.title || ''}`.toLowerCase();
           const enjoysRunning = /(?:enjoy|like|love|prefer)\s*(?:to\s*)?run|include.*run/.test(prefsLow);
           const rowerOnlyRecovery = /rower.*(only|recovery|rest)/.test(prefsLow);
           const noB2bRuns = userEnforcesNoBackToBackRuns.value;
@@ -2463,18 +2504,38 @@
             if (!last) return 99;
             return Math.max(0, Math.round((new Date(todayIso.value) - new Date(last)) / 86400000));
           })();
+          const daysSinceLastPilates = (() => {
+            const sessions = cardioLogs.value.filter((c) => /pilates|yoga/i.test(c.modality || '')).map((c) => c.date).sort();
+            const last = sessions[sessions.length - 1];
+            if (!last) return 99;
+            return Math.max(0, Math.round((new Date(todayIso.value) - new Date(last)) / 86400000));
+          })();
           const calvesSore = getZoneSorenessLevel('calves') >= 2;
+          const readiness = Number(coachCtx.value.readinessScore) || 90;
 
           if (maxLiftDays && consecutivePriorLiftDays.value >= maxLiftDays) {
-            if (ranYesterday.value && noB2bRuns) {
+            if (hasPilatesYogaModality.value && daysSinceLastPilates >= 2) {
+              return { mode: 'pilates_yoga', badge: `★ AI PICK: ${dur}m PILATES / YOGA`, reason: `You lifted ${consecutivePriorLiftDays.value} days in a row—${dur}m Pilates / Yoga builds core control and restores joint mobility with zero impact.` };
+            }
+            if (ranYesterday.value && noB2bRuns && hasRowerModality.value) {
               return { mode: 'row', badge: `★ AI PICK: ${dur}m ROW (AFTER 2 LIFT DAYS)`, reason: `You lifted 2 days in a row and ran yesterday—${dur}m Rowing gives you full-body conditioning with zero impact.` };
             }
-            if (enjoysRunning && !ranYesterday.value && !calvesSore) {
+            if (enjoysRunning && hasTreadmillModality.value && !ranYesterday.value && !calvesSore) {
               return { mode: 'run', badge: `★ AI PICK: ${dur}m RUN / WALK (LIFT CAP)`, reason: `You lifted 2 consecutive days—today rotates to a ${dur}m Run / Walk within your profile window.` };
             }
-            return { mode: 'row', badge: `★ AI PICK: ${dur}m ROW RECOVERY DAY`, reason: `You lifted 2 consecutive days (max cap)—today switches to ${dur}m Rowing to flush joints and activate upper back.` };
+            if (hasRowerModality.value) {
+              return { mode: 'row', badge: `★ AI PICK: ${dur}m ROW RECOVERY DAY`, reason: `You lifted 2 consecutive days (max cap)—today switches to ${dur}m Rowing to flush joints and activate upper back.` };
+            }
+            if (hasPilatesYogaModality.value) {
+              return { mode: 'pilates_yoga', badge: `★ AI PICK: ${dur}m PILATES / YOGA`, reason: `You lifted 2 consecutive days—today rotates to ${dur}m Pilates / Yoga for active core and mobility recovery.` };
+            }
           }
-          if (enjoysRunning && !ranYesterday.value && daysSinceLastRun >= 3 && !calvesSore && !liftedYesterday.value && !rowerOnlyRecovery) {
+
+          if (hasPilatesYogaModality.value && daysSinceLastPilates >= 3 && (readiness < 80 || hasAnySorenessToday.value || /pilates|yoga|mobility|core|posture/.test(goalLow))) {
+            return { mode: 'pilates_yoga', badge: `★ AI PICK: ${dur}m PILATES / YOGA`, reason: `Your readiness (${readiness}/100) and goal focus make today ideal for a ${dur}m Pilates / Yoga session.` };
+          }
+
+          if (enjoysRunning && hasTreadmillModality.value && !ranYesterday.value && daysSinceLastRun >= 3 && !calvesSore && !liftedYesterday.value && !rowerOnlyRecovery) {
             return { mode: 'run', badge: `★ AI PICK: ${dur}m RUN / WALK`, reason: `It has been 3+ days since your last run/walk and your lower legs are fresh—great day for a ${dur}m session.` };
           }
           return { mode: 'lift', badge: '★ AI PICK: STRENGTH CIRCUIT', reason: 'Your recovery window is clear for today\'s anti-overload strength circuit.' };
@@ -2487,6 +2548,8 @@
           return Math.round(4 + rds * stCount * 1.6);
         });
 
+        const todayPilatesDuration = ref(30);
+        const todayPilatesStyle = ref('Mat Pilates');
         const todayRowDuration = ref(30);
         const todayRowResistance = ref(12);
         const todayRowMeters = ref(6000);
@@ -2514,9 +2577,12 @@
 
         Vue.watch(activeCardioPrescription, (rx) => {
           if (rx && rx.durationMins) {
+            todayPilatesDuration.value = rx.durationMins;
             todayRunDuration.value = rx.durationMins;
             todayRowDuration.value = rx.durationMins;
-            todayCardioRpe.value = rx.intentMode === 'walk' || rx.intentMode === 'recovery_row' ? 6.5 : (rx.intentMode === 'tempo_run' ? 8.0 : 7.5);
+            todayCardioRpe.value = (rx.intentMode === 'walk' || rx.intentMode === 'recovery_row' || rx.intentMode === 'restorative_flow')
+              ? 6.5
+              : (rx.intentMode === 'tempo_run' ? 8.0 : (rx.intentMode === 'pilates_yoga_flow' ? 7.0 : 7.5));
           }
         }, { immediate: true });
 
@@ -2529,20 +2595,25 @@
         });
 
         const completePrescribedCardioSession = async () => {
+          const isPilates = activeTodayModality.value === 'pilates_yoga';
           const isRow = activeTodayModality.value === 'row';
-          const mins = isRow ? (Number(todayRowDuration.value) || recommendedCardioDurationMins.value) : (Number(todayRunDuration.value) || recommendedCardioDurationMins.value);
+          const mins = isPilates
+            ? (Number(todayPilatesDuration.value) || recommendedCardioDurationMins.value)
+            : (isRow ? (Number(todayRowDuration.value) || recommendedCardioDurationMins.value) : (Number(todayRunDuration.value) || recommendedCardioDurationMins.value));
           const meters = Number(todayRowMeters.value) || 6000;
           const aiRecMode = recommendedDailyModality.value?.mode || 'lift';
-          const aiRecLabel = aiRecMode === 'row' ? 'Rowing' : (aiRecMode === 'run' ? 'Run / Walk' : 'Strength Circuit');
+          const aiRecLabel = aiRecMode === 'pilates_yoga' ? 'Pilates / Yoga' : (aiRecMode === 'row' ? 'Rowing' : (aiRecMode === 'run' ? 'Run / Walk' : 'Strength Circuit'));
           const matchesAiPick = aiRecMode === activeTodayModality.value;
           const prescribedDur = Number(activeCardioPrescription.value?.durationMins) || mins;
-          const prescribedRpeVal = activeCardioPrescription.value.intentMode === 'walk' || activeCardioPrescription.value.intentMode === 'recovery_row'
+          const prescribedRpeVal = (activeCardioPrescription.value.intentMode === 'walk' || activeCardioPrescription.value.intentMode === 'recovery_row' || activeCardioPrescription.value.intentMode === 'restorative_flow')
             ? 6.5
-            : (activeTrainerRpeCap.value !== null ? Math.min(7.5, activeTrainerRpeCap.value) : 7.5);
-          const loggedModality = isRow ? 'Rowing' : inferredRunOrWalkLabel.value;
-          const loggedMiles = isRow
-            ? Number((meters / 1609.34).toFixed(2))
-            : (Number(todayRunMiles.value) > 0 ? Number(todayRunMiles.value) : null);
+            : (activeTrainerRpeCap.value !== null ? Math.min(7.5, activeTrainerRpeCap.value) : (isPilates ? 7.0 : 7.5));
+          const loggedModality = isPilates ? todayPilatesStyle.value : (isRow ? 'Rowing' : inferredRunOrWalkLabel.value);
+          const loggedMiles = isPilates
+            ? null
+            : (isRow
+              ? Number((meters / 1609.34).toFixed(2))
+              : (Number(todayRunMiles.value) > 0 ? Number(todayRunMiles.value) : null));
 
           cardioLogs.value.unshift({
             id: 'c-' + Date.now(),
@@ -2550,23 +2621,24 @@
             modality: loggedModality,
             selectionSource: matchesAiPick ? 'ai_pick' : 'user_override',
             aiRecommendedModality: aiRecLabel,
-            prescribedModality: isRow ? 'Rowing' : (activeCardioPrescription.value.intentMode === 'walk' ? 'Treadmill Walk' : 'Treadmill Run'),
+            prescribedModality: isPilates ? 'Pilates / Yoga' : (isRow ? 'Rowing' : (activeCardioPrescription.value.intentMode === 'walk' ? 'Treadmill Walk' : 'Treadmill Run')),
             prescribedDuration: prescribedDur,
             prescribedDistance: null,
-            prescribedIncline: isRow ? 0 : 1.0,
+            prescribedIncline: (isRow || isPilates) ? 0 : 1.0,
             prescribedResistance: isRow ? 12 : null,
             prescribedRpe: prescribedRpeVal,
             duration: mins,
             resistance: isRow ? (Number(todayRowResistance.value) || 12) : null,
             meters: isRow ? meters : null,
             distance: loggedMiles,
-            incline: isRow ? 0 : (Number(todayRunIncline.value) || 1.0),
-            rpe: Number(todayCardioRpe.value) || 7.5
+            incline: (isRow || isPilates) ? 0 : (Number(todayRunIncline.value) || 1.0),
+            rpe: Number(todayCardioRpe.value) || 7.5,
+            extra: isPilates ? { focusStyle: todayPilatesStyle.value } : {}
           });
           allowAdditionalWorkoutToday.value = false;
           const res = await saveLogsToStorage(true);
           const tag = res && res.ok ? ' • Synced ✓' : '';
-          showToast(isRow ? `🚣 Logged ${mins}m Row (Res ${todayRowResistance.value} • ${meters}m)!${tag}` : `🏃 Logged ${mins}m ${loggedModality}${loggedMiles ? ' (' + loggedMiles + ' mi)' : ''}!${tag}`);
+          showToast(isPilates ? `🧘 Logged ${mins}m ${todayPilatesStyle.value}!${tag}` : (isRow ? `🚣 Logged ${mins}m Row (Res ${todayRowResistance.value} • ${meters}m)!${tag}` : `🏃 Logged ${mins}m ${loggedModality}${loggedMiles ? ' (' + loggedMiles + ' mi)' : ''}!${tag}`));
         };
 
         const saunaTodayAdvisory = computed(() => {
@@ -3025,6 +3097,24 @@
         });
 
         const cardioStepZeroDrills = computed(() => {
+          if (activeTodayModality.value === 'pilates_yoga') {
+            return [
+              {
+                shortName: 'Cat-Cow Flow',
+                title: 'Cat-Cow Thoracic & Spine Flow (10 reps)',
+                catalogName: 'Cat-Cow Thoracic Flow',
+                triggerBadge: 'PRE-FLOW DRILL 1/2',
+                reason: 'Coordinates lateral ribcage breathing with segmental spinal articulation before Pilates or Yoga.'
+              },
+              {
+                shortName: 'Hip Flexor Opener',
+                title: 'Half-Kneeling Hip Flexor & Psoas Opener (30s/side)',
+                catalogName: 'Half-Kneeling Hip Flexor Stretch',
+                triggerBadge: 'PRE-FLOW DRILL 2/2',
+                reason: 'Releases anterior hip tension so pelvic neutral alignment holds effortlessly.'
+              }
+            ];
+          }
           if (activeTodayModality.value === 'row') {
             return [
               {
@@ -3291,9 +3381,7 @@
 
           const dur = recommendedCardioDurationMins.value;
           let modalityLine = '';
-          if (activeTodayModality.value === 'run') {
-            modalityLine = `${activeCardioPrescription.value.paceIntentGuidance}`;
-          } else if (activeTodayModality.value === 'row') {
+          if (activeTodayModality.value === 'run' || activeTodayModality.value === 'row' || activeTodayModality.value === 'pilates_yoga') {
             modalityLine = `${activeCardioPrescription.value.paceIntentGuidance}`;
           } else {
             modalityLine = `Today's ${estimatedCircuitMinutes.value}-minute strength circuit builds steady progress toward ${goalTitle} while rotating away from fatigued tissues.`;
@@ -4803,9 +4891,9 @@ Return ONLY valid JSON:
           reloadCoachContext, yesterdayLiftNames, liftedYesterday, liftedTwoDaysAgo, consecutivePriorLiftDays,
           allowAdditionalWorkoutToday, hasCompletedSessionToday, todayStrengthLogsList, todayStrengthUniqueExercises, todayCardioLogsList, todaySaunaLogsList,
           hubDomsZones, hasAnySorenessToday, getHubSorenessBadge, cycleHubSorenessZone, resetTodaySorenessMap, liveTrainerAuditSummary,
-          ranYesterday, userMaxConsecutiveLiftDays, userEnforcesNoBackToBackRuns, selectedTodayModality, recommendedDailyModality,
+          ranYesterday, userMaxConsecutiveLiftDays, userEnforcesNoBackToBackRuns, selectedTodayModality, visibleModalityPills, hasPilatesYogaModality, recommendedDailyModality,
           activeTodayModality, estimatedCircuitMinutes, activeCardioPrescription, completePrescribedCardioSession,
-          todayRowDuration, todayRowResistance, todayRowMeters, todayRunDuration, todayRunMiles, todayRunIncline, todayCardioRpe,
+          todayPilatesDuration, todayPilatesStyle, todayRowDuration, todayRowResistance, todayRowMeters, todayRunDuration, todayRunMiles, todayRunIncline, todayCardioRpe,
           recent72hCardioMiles,
           saunaLogs, saunaDuration, saunaType, saunaTiming, postWorkoutSaunaLogged,
           saunaTodayAdvisory, submitPostWorkoutSauna, logSaunaEntry, deleteSaunaLog,

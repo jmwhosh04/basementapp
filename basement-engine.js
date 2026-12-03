@@ -162,6 +162,30 @@
     const avgRpe7 = Number(compiledModel?.fatigue?.avgRpe7d ?? 8.0);
     const forceDeload = Boolean(compiledModel?.fatigue?.shouldAutoDeload);
 
+    if (modality === 'pilates_yoga') {
+      const isRestorative = hasSwap || forceDeload || (trainerCap !== null && trainerCap <= 7.0) || calvesOrLegsSore || hasBackOrLowerInj || avgRpe7 >= 8.8;
+      const rpeLabel = isRestorative ? 'RPE 6.0–6.5' : 'RPE 7.0–7.5';
+      const goalLow = `${ctx?.primaryGoal?.title || ''} ${ctx?.secondaryGoal?.title || ''}`.toLowerCase();
+      const focusStyle = isRestorative
+        ? 'Restorative Mobility & Decompression Flow'
+        : (/core|pilates|abs|posture/.test(goalLow) ? 'Core Control & Pelvic Stability Pilates' : 'Dynamic Pilates & Flow Yoga');
+      return {
+        intentMode: isRestorative ? 'restorative_flow' : 'pilates_yoga_flow',
+        durationMins: dur,
+        targetRpe: rpeLabel,
+        sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN ${focusStyle.toUpperCase()}`,
+        paceIntentGuidance: isRestorative
+          ? `Spend ${dur} minutes on low-stress breathwork, thoracic/hip mobility, and gentle core control (${rpeLabel}) to decompress joints and restore readiness.`
+          : `Spend ${dur} minutes building deep core stability, pelvic control, and full-range joint mobility (${rpeLabel})—prioritize slow breath-led control over speed.`,
+        blocks: [
+          { phase: '1. Breathwork & Pelvic Neutral Setup', mins: `${warmupMins} min`, cue: 'Lateral ribcage breathing, pelvic tilts, and spinal articulation.' },
+          { phase: '2. Deep Core & Stabilization Series', mins: '8 min', cue: isRestorative ? 'Gentle dead-bug marches, bird-dogs, and segmental bridges.' : 'Hundred prep, single-leg stretch, side-lying leg series, and plank holds.' },
+          { phase: '3. Hip, Thoracic & Spine Mobility Flow', mins: `${Math.max(5, mainMins - 8)} min`, cue: isRestorative ? `Slow 90/90 hip switches, cat-cow, and thoracic thread-the-needle (${rpeLabel}).` : `Controlled flow transitions, spinal rotation, and single-leg balance (${rpeLabel}).` },
+          { phase: '4. Parasympathetic Cooldown', mins: `${cooldownMins} min`, cue: 'Supine hamstring/hip release and 4-6 slow nasal breaths.' }
+        ]
+      };
+    }
+
     if (modality === 'row') {
       const isRecoveryRow = hasSwap || forceDeload || (trainerCap !== null && trainerCap <= 7.0) || avgRpe7 >= 8.8;
       const rpeLabel = isRecoveryRow ? 'RPE 6.5–7.0' : 'RPE 7.5–8.0';
