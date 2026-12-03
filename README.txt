@@ -13,6 +13,6 @@ Files included:
 - rls_policies.sql
 - AI_COACHING_BLUEPRINT.md
 - Basement Lab -Builder Rules.md
-- basement_lab_independent_qa_auditor_test_script_tests_14_01_14_106.md
+- QA_TEST_SUITE.md
 - README.md
 - README.txt
