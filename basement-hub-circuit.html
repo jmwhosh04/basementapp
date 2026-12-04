@@ -2688,36 +2688,19 @@
           activeTtsSourceId.value = null;
         };
 
-        const speakTextOutLoud = async (textToSpeak, sourceId = 'coach') => {
+        const speakTextOutLoud = async (textToSpeak, sourceId = 'coach', opts = {}) => {
           const clean = (textToSpeak || '').replace(/[*#`_~]/g, '').trim();
           if (!clean) return;
           stopCurrentAudioPlayback();
           activeTtsSourceId.value = sourceId;
           if (window.BasementAI && typeof window.BasementAI.speakText === 'function') {
             await window.BasementAI.speakText(clean, {
+              ...opts,
               onEnd: () => { if (activeTtsSourceId.value === sourceId) activeTtsSourceId.value = null; }
             });
             return;
           }
-          try {
-            if ('speechSynthesis' in window) {
-              const utter = new SpeechSynthesisUtterance(clean);
-              const voices = window.speechSynthesis.getVoices() || [];
-              const enVoices = voices.filter((v) => /^en(-|_|$)/i.test(v.lang || ''));
-              const pool = enVoices.length ? enVoices : voices;
-              const bestVoice = pool.find((v) => /natural|online|google us english|microsoft aria|microsoft jenny|samantha|daniel/i.test(v.name || '')) || pool[0] || null;
-              if (bestVoice) utter.voice = bestVoice;
-              utter.rate = 0.98;
-              utter.pitch = 1.0;
-              utter.onend = () => { activeTtsSourceId.value = null; };
-              utter.onerror = () => { activeTtsSourceId.value = null; };
-              window.speechSynthesis.speak(utter);
-            } else {
-              activeTtsSourceId.value = null;
-            }
-          } catch (e) {
-            activeTtsSourceId.value = null;
-          }
+          activeTtsSourceId.value = null;
         };
 
         const startSharedVoiceRecognition = (targetRef, listeningBoolRef, onAutoFinish = null) => {
@@ -4288,16 +4271,24 @@ Return ONLY valid JSON:
         });
         const displayedCardEffort = computed(() => getStationEffortProfile(displayedCardStation.value));
 
+        const formatCautionForSpeech = (rawTrap) => {
+          return String(rawTrap || '')
+            .replace(/^•\s*/, '')
+            .replace(/^The\s+['"]([^'"]+)['"]\s+Trap:\s*/i, '$1 — ')
+            .trim();
+        };
+
         const speakGuidedBriefingForCurrentStep = () => {
           if (!guidedVoiceTrainerEnabled.value || currentView.value !== 'guided') return;
           if (guidedStage.value === 'step0') {
             const primer = currentPrimerObj.value;
             if (!primer) return;
             const meta = getLiftMeta(primer.catalogName);
-            const explanation = meta.quickCue || meta.topCue || primer.reason || '';
-            const caution = (meta.trap || '').replace(/^•\s*/, '');
-            const script = `Warm-up drill: ${primer.title}. ${explanation}${caution ? `. Watch out for: ${caution}` : ''}`;
-            speakTextOutLoud(script, 'guided-circuit');
+            const cleanTitle = String(primer.title || '').replace(/\s*\([^)]*\)/g, '').trim();
+            const explanation = (meta.quickCue || meta.topCue || primer.reason || '').replace(/[.]+$/, '');
+            const caution = formatCautionForSpeech(meta.trap).replace(/[.]+$/, '');
+            const script = `Warm-up drill ${currentPrimerIndex.value + 1}: ${cleanTitle}. ${explanation}.${caution ? ` Watch out for: ${caution}.` : ''}`;
+            speakTextOutLoud(script, 'guided-circuit', { rateHint: 'calm, clear warm-up coach' });
             return;
           }
           if (guidedStage.value === 'circuit' && guidedState.value === 'ready') {
@@ -4307,10 +4298,10 @@ Return ONLY valid JSON:
             const loadText = st.equipment === 'Band'
               ? `${selectedBandLevel.value.shortLabel} band`
               : (st.plannedWeight > 0 ? `${st.plannedWeight} pounds` : 'bodyweight');
-            const explanation = meta.quickCue || meta.topCue || '';
-            const caution = (meta.trap || '').replace(/^•\s*/, '');
-            const script = `Round ${currentRound.value}, station ${currentStationIndex.value + 1}: ${st.name}, ${loadText} for ${st.plannedReps} reps. ${explanation}${caution ? `. Caution: ${caution}` : ''}`;
-            speakTextOutLoud(script, 'guided-circuit');
+            const explanation = (meta.quickCue || meta.topCue || '').replace(/[.]+$/, '');
+            const caution = formatCautionForSpeech(meta.trap).replace(/[.]+$/, '');
+            const script = `Round ${currentRound.value}, station ${currentStationIndex.value + 1}: ${st.name}. ${loadText} for ${st.plannedReps} reps, target RPE ${targetSessionRpe.value}. ${explanation}.${caution ? ` Watch out for: ${caution}.` : ''}`;
+            speakTextOutLoud(script, 'guided-circuit', { rateHint: 'upbeat, focused gym coach' });
           }
         };
 

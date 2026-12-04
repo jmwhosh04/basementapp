@@ -13,6 +13,8 @@
 
   const DEFAULT_SILENCE_MS = 3000;
   let _activeAudio = null;
+  let _activeAudioUrl = null;
+  let _speechToken = 0;
   let _activeSpeechRec = null;
   let _activeSpeechStopFn = null;
 
@@ -189,33 +191,45 @@
     const enVoices = voices.filter((v) => /^en(-|_|$)/i.test(v.lang || ''));
     const pool = enVoices.length ? enVoices : voices;
 
+    // Strongly deprioritize legacy local robotic voices (Microsoft David/Zira/Mark, espeak, generic Android)
+    const isLegacyRobot = (name) => /microsoft david|microsoft zira|microsoft mark|espeak|festival|default/i.test(name || '');
+    const modernPool = pool.filter((v) => !isLegacyRobot(v.name));
+    const searchPool = modernPool.length ? modernPool : pool;
+
     const preferredPatterns = [
       /natural/i,
       /online/i,
+      /neural/i,
       /google us english/i,
       /microsoft aria/i,
       /microsoft jenny/i,
       /microsoft guy/i,
+      /microsoft steffan/i,
       /samantha/i,
+      /ava/i,
+      /allison/i,
       /daniel/i,
       /google uk english/i
     ];
 
     for (const pat of preferredPatterns) {
-      const match = pool.find((v) => pat.test(v.name || ''));
+      const match = searchPool.find((v) => pat.test(v.name || ''));
       if (match) {
         _cachedNaturalVoice = match;
         return match;
       }
     }
-    _cachedNaturalVoice = pool[0] || null;
+    _cachedNaturalVoice = searchPool[0] || null;
     return _cachedNaturalVoice;
   }
 
   if ('speechSynthesis' in global) {
     _pickBestNaturalVoice();
     try {
-      global.speechSynthesis.onvoiceschanged = () => { _pickBestNaturalVoice(); };
+      global.speechSynthesis.onvoiceschanged = () => {
+        _cachedNaturalVoice = null;
+        _pickBestNaturalVoice();
+      };
     } catch (_e) {}
   }
 
@@ -231,35 +245,124 @@
   }
 
   function stopSpeech() {
+    _speechToken++;
     if (_activeAudio) {
       try { _activeAudio.pause(); } catch (_e) {}
       _activeAudio = null;
+    }
+    if (_activeAudioUrl) {
+      try { URL.revokeObjectURL(_activeAudioUrl); } catch (_e) {}
+      _activeAudioUrl = null;
     }
     if (global.speechSynthesis) {
       try { global.speechSynthesis.cancel(); } catch (_e) {}
     }
   }
 
-  async function speakText(text, { onEnd = null, voiceName = 'Zephyr' } = {}) {
-    const clean = String(text || '').replace(/[*#`_~]/g, '').trim();
+  function _normalizeTextForSpeech(rawText) {
+    return String(rawText || '')
+      .replace(/[*#`_~]/g, '')
+      // Expand gym shorthand so TTS pronounces naturally with proper cadence
+      .replace(/\bRPE\b/g, 'R.P.E.')
+      .replace(/\bDB\b/g, 'dumbbell')
+      .replace(/\bDBs\b/g, 'dumbbells')
+      .replace(/\blbs?\b/gi, 'pounds')
+      .replace(/\bsec\b/gi, 'seconds')
+      .replace(/\bmin\b/gi, 'minutes')
+      .replace(/(\d+)\s*s\b/g, '$1 seconds')
+      .replace(/\s*[—–]\s*/g, ', ')
+      .replace(/\s*;\s*/g, '. ')
+      .replace(/\s*:\s*/g, ': ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function _splitIntoNaturalClauses(text) {
+    const clean = _normalizeTextForSpeech(text);
+    if (!clean) return [];
+    // Split on sentence endings first, keeping punctuation attached
+    const rawSentences = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+    const chunks = [];
+    for (const sent of rawSentences) {
+      const s = sent.trim();
+      if (!s) continue;
+      // Break long sentences at natural pauses (colons, commas before conjunctions/cues) so fallback voice breathes
+      if (s.length > 85) {
+        const subParts = s.split(/(?<=[:,])\s+/);
+        let buf = '';
+        for (const part of subParts) {
+          if (!buf) {
+            buf = part;
+          } else if ((buf.length + part.length) < 85) {
+            buf += ' ' + part;
+          } else {
+            chunks.push(buf.trim());
+            buf = part;
+          }
+        }
+        if (buf.trim()) chunks.push(buf.trim());
+      } else {
+        chunks.push(s);
+      }
+    }
+    return chunks.filter(Boolean);
+  }
+
+  function _speakChunkedWithBrowserTts(cleanText, token, onEnd) {
+    if (!('speechSynthesis' in global)) {
+      if (onEnd) onEnd();
+      return;
+    }
+    const chunks = _splitIntoNaturalClauses(cleanText);
+    if (!chunks.length) {
+      if (onEnd) onEnd();
+      return;
+    }
+
+    const bestVoice = _pickBestNaturalVoice();
+    let idx = 0;
+
+    const speakNext = () => {
+      if (token !== _speechToken) return;
+      if (idx >= chunks.length) {
+        if (onEnd) onEnd();
+        return;
+      }
+      const phrase = chunks[idx++];
+      const utter = new SpeechSynthesisUtterance(phrase);
+      if (bestVoice) utter.voice = bestVoice;
+
+      // Subtle prosody modulation by phrase type so it doesn't drone at one flat pitch/speed
+      const isQuestion = phrase.endsWith('?');
+      const isCaution = /^(caution|watch out|trap|warning)/i.test(phrase);
+      utter.rate = isCaution ? 0.94 : 1.01;
+      utter.pitch = isQuestion ? 1.06 : (isCaution ? 0.97 : 1.01);
+
+      const pauseAfterMs = /[.!?]$/.test(phrase) ? 240 : 140;
+
+      utter.onend = () => {
+        if (token !== _speechToken) return;
+        setTimeout(speakNext, pauseAfterMs);
+      };
+      utter.onerror = () => {
+        if (token !== _speechToken) return;
+        setTimeout(speakNext, 80);
+      };
+      global.speechSynthesis.speak(utter);
+    };
+
+    speakNext();
+  }
+
+  async function speakText(text, { onEnd = null, voiceName = 'Zephyr', rateHint = 'energetic, conversational' } = {}) {
+    const clean = _normalizeTextForSpeech(text);
     if (!clean) return;
     stopSpeech();
+    const myToken = _speechToken;
 
     const fallbackSpeak = () => {
-      try {
-        if ('speechSynthesis' in global) {
-          const utter = new SpeechSynthesisUtterance(clean);
-          const bestVoice = _pickBestNaturalVoice();
-          if (bestVoice) utter.voice = bestVoice;
-          utter.rate = 0.98;
-          utter.pitch = 1.0;
-          utter.onend = () => { if (onEnd) onEnd(); };
-          utter.onerror = () => { if (onEnd) onEnd(); };
-          global.speechSynthesis.speak(utter);
-          return;
-        }
-      } catch (_e) {}
-      if (onEnd) onEnd();
+      if (myToken !== _speechToken) return;
+      _speakChunkedWithBrowserTts(clean, myToken, onEnd);
     };
 
     const apiKey = getApiKey();
@@ -270,14 +373,22 @@
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
+      // Give Gemini neural TTS 11s so cold TLS + PCM synthesis doesn't prematurely abort into legacy OS TTS
+      const timer = setTimeout(() => controller.abort(), 11000);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.TTS}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const coachingDirection = [
+        `Voice persona: You are an encouraging, human personal trainer coaching right beside your client (${rateHint}).`,
+        'Delivery rules: Use natural human intonation, warm vocal inflection, and crisp pacing.',
+        'Obey all punctuation strictly: take a natural breath at every period, a short beat at commas and colons, rise slightly on questions, and slow down slightly with reassuring emphasis on form cues and cautions.',
+        `Read ONLY the following coaching script aloud without adding extra commentary:\n\n${clean}`
+      ].join(' ');
+
       const res = await fetch(url, {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: `Speak warmly, clearly, and naturally like a supportive personal trainer: ${clean}` }] }],
+          contents: [{ parts: [{ text: coachingDirection }] }],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
@@ -285,14 +396,29 @@
         })
       });
       clearTimeout(timer);
+      if (myToken !== _speechToken) return;
+
       if (res.ok) {
         const data = await res.json();
         const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
         if (b64) {
           const wavUrl = _pcm16Base64ToWavUrl(b64, 24000);
+          if (myToken !== _speechToken) {
+            URL.revokeObjectURL(wavUrl);
+            return;
+          }
+          _activeAudioUrl = wavUrl;
           _activeAudio = new Audio(wavUrl);
-          _activeAudio.onended = () => { if (onEnd) onEnd(); };
-          _activeAudio.onerror = () => { if (onEnd) onEnd(); };
+          _activeAudio.onended = () => {
+            if (_activeAudioUrl === wavUrl) {
+              try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
+              _activeAudioUrl = null;
+            }
+            if (myToken === _speechToken && onEnd) onEnd();
+          };
+          _activeAudio.onerror = () => {
+            if (myToken === _speechToken) fallbackSpeak();
+          };
           await _activeAudio.play();
           return;
         }
