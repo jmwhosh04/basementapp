@@ -1,4 +1,4 @@
-# Basement Lab · Builder Rules (System Architecture, UI Layout & Guardrails — v7.7)
+# Basement Lab · Builder Rules (System Architecture, UI Layout & Guardrails — v7.8)
 
 **Agent Directive:** Read this entire specification before writing, editing, or refactoring any code. Every `localStorage` key, module filename, shared engine contract, mobile layout constraint, sub-tab structure, and biomechanical guardrail below is a hard invariant.
 
@@ -19,7 +19,7 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
 | **Module 4** | AI Pro Trainer & Performance Lab | `basement-analytics.html` | Top 3 Tabs: `1. AI Pro Trainer` \| `2. E1RM & Volume` (Sport/Life Load, ACWR, Fatigue Index, Fractional Muscle Ledger, E1RM) \| `3. Correlations` |
 | **Shared Data & Telemetry** | Data Bus, Auth Gate, Biometrics, Readiness & `compileAthleteAnalytics` | `basement-db.js` | Single-source `DEFAULT_COACH_CONTEXT` (with `sex: null`), `computeAthleteBiometrics`, `computeReadinessScore`, `compileAthleteAnalytics`, tombstone-safe Supabase sync across 7 tables |
 | **Shared Coaching Engine** | Pure Circuit, Cold-Start, Effort/Deload, Cardio & Redline Rules | `basement-engine.js` | `computeAthleteBiometricsFromCtx`, `computeColdStartPrescription`, `normalizeMesocyclePhase`, `parseTrainerDirectives`, `buildSessionEffortGameplan`, `getStationEffortProfile`, `buildCardioPrescription`, `evaluateRedlineAlert`, `LIFT_NAME_ALIASES` |
-| **Shared AI & Voice** | Gemini Fallback Chains, TTS & Dictation | `basement-ai.js` | `gemini-3-flash-preview` -> `gemini-2.5-flash` text fallback, `gemini-3.1-flash-image` -> `gemini-2.5-flash-image` image fallback, `pingTest`, `speakText`, `startDictation` (`3000ms` silence buffer) |
+| **Shared AI & Voice** | Gemini Fallback Chains, Expressive TTS & Dictation | `basement-ai.js` | `gemini-3-flash-preview` -> `gemini-2.5-flash` text fallback, `gemini-3.1-flash-image` -> `gemini-2.5-flash-image` image fallback, `pingTest`, `speakText` (`11000ms` neural TTS timeout, `_speechToken` cancellation, gym-shorthand normalization, & clause-chunked browser fallback), `startDictation` (`3000ms` silence buffer) |
 | **Shared Catalog & Taxonomy** | Exercise Catalog, 14-Muscle Taxonomy & Activity Profiles | `basement-exercises.js` | `BASE_EXERCISES` with `primaryMovers` & `secondaryMovers`, `MUSCLE_TAXONOMY_LABELS`, `normalizeTo14Muscles`, `inferActivityProfile`, `resolveExerciseAsync` |
 
 ## Shared Storage Contract (`localStorage` Keys & Supabase Tables)
@@ -54,5 +54,5 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
    - **Re-Entrant Storage Event Guard:** `publishDirectives()` must guard against re-entrant `storage` events (`fromStorageEvent`) so reacting to an incoming `storage` event never re-triggers `BasementDB.notifyFrames('storage')`.
 4. **Suite-Wide Invariants (`index.html`, `BasementAI`, & `QA_TEST_SUITE.md`):**
    - **Centered `28rem` (`max-w-md`) Layout Across Mobile & Desktop:** `index.html` `.shell-frame` must stay capped at `max-width: 28rem` on both mobile and desktop (`@media (min-width: 640px)`) so the header, bottom dock, scrollbar, and all four `max-w-md` module iframes stay centered and flush with zero dead side margin.
-   - **Single-Source AI Routing (`BasementAI`):** All Gemini text/JSON/image calls across every module must route through `window.BasementAI` (`generateText`, `generateImage`, `speakText`, `startDictation`) so model fallback (`gemini-3-flash-preview` -> `gemini-2.5-flash`) is enforced everywhere—never hardcode direct `generativelanguage.googleapis.com` `fetch()` URLs inside module HTML files.
-   - **QA Companion Alignment:** All verification tests live in `QA_TEST_SUITE.md` (`Tests 14.01 – 14.140`).
+   - **Single-Source AI & Expressive Voice Routing (`BasementAI`):** All Gemini text/JSON/image/TTS calls across every module must route through `window.BasementAI` (`generateText`, `generateImage`, `speakText`, `startDictation`) so model fallback (`gemini-3-flash-preview` -> `gemini-2.5-flash`), `11000ms` neural TTS timeout, `_speechToken` immediate interruption, gym shorthand normalization (`RPE` -> `R.P.E.`, `DB` -> `dumbbell`, `lbs` -> `pounds`), and clause-by-clause prosody-paced fallback are enforced everywhere—never hardcode direct `generativelanguage.googleapis.com` `fetch()` URLs or duplicate OS `speechSynthesis` blocks inside module HTML files.
+   - **QA Companion Alignment:** All verification tests live in `QA_TEST_SUITE.md` (`Tests 14.01 – 14.142`).
