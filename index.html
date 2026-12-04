@@ -197,7 +197,7 @@
             <button type="button" @click="showApiKeyModal = false" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Stored locally in your browser (<code class="text-indigo-300">localStorage</code>) and never uploaded to public repos. Automatically uses <code class="text-emerald-300">gemini-3-flash-preview</code> with fallback to <code class="text-emerald-300">gemini-2.5-flash</code>.
+            Stored locally in your browser (<code class="text-indigo-300">localStorage</code>) and never uploaded to public repos. Automatically discovers and updates to the latest active Gemini Text, TTS, and Image models from Google's live catalog.
           </p>
           <div class="space-y-1.5">
             <label class="block text-[10px] font-bold uppercase text-slate-400">API Key</label>
@@ -326,7 +326,9 @@
             const res = await window.BasementAI.pingTest();
             if (res.ok) {
               keyTestOk.value = true;
-              keyTestStatus.value = `✓ Connected! Active model: ${res.model}`;
+              const ttsM = res.discovered?.tts?.[0] || 'auto';
+              const imgM = res.discovered?.image?.[0] || 'auto';
+              keyTestStatus.value = `✓ Connected! Text: ${res.model} • Voice: ${ttsM} • Image: ${imgM}`;
             } else {
               keyTestOk.value = false;
               keyTestStatus.value = `✗ Failed (${res.reason}${res.model ? ' on ' + res.model : ''}). Check API key permissions.`;

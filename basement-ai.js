@@ -1,17 +1,24 @@
-// Basement Lab · Shared AI, Gemini API Key, Model Fallback Chains, Voice & TTS Helper (basement-ai.js)
+// Basement Lab · Shared AI, Live Model Auto-Discovery, Fallback Chains, Voice & TTS Helper (basement-ai.js)
 (function (global) {
   'use strict';
 
   const GEMINI_KEY_STORAGE = 'basement_gemini_api_key';
-  const MODELS = {
-    TEXT: 'gemini-3-flash-preview',
-    TEXT_FALLBACK: 'gemini-2.5-flash',
+  const MODEL_DISCOVERY_CACHE_KEY = 'basement_gemini_discovered_models_v1';
+  const MODEL_DISCOVERY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+  // Static fallback defaults used only when offline or before /v1beta/models responds
+  const DEFAULT_MODELS = {
+    TEXT: 'gemini-3.8-flash',
+    TEXT_FALLBACK: 'gemini-3.5-flash-lite',
     TTS: 'gemini-3.8-flash-lite-tts',
     TTS_FALLBACK: 'gemini-3.8-flash-tts',
     TTS_LEGACY: 'gemini-2.5-flash-preview-tts',
-    IMAGE: 'gemini-3.1-flash-image',
-    IMAGE_FALLBACK: 'gemini-2.5-flash-image'
+    IMAGE: 'gemini-3.1-flash-lite-image',
+    IMAGE_FALLBACK: 'gemini-3.1-flash-image'
   };
+
+  let _discoveredCache = null;
+  let _discoveryInFlight = null;
 
   const DEFAULT_SILENCE_MS = 3000;
   let _activeAudio = null;
@@ -40,6 +47,8 @@
         global.localStorage.setItem(GEMINI_KEY_STORAGE, clean);
       } else {
         global.localStorage.removeItem(GEMINI_KEY_STORAGE);
+        global.localStorage.removeItem(MODEL_DISCOVERY_CACHE_KEY);
+        _discoveredCache = null;
       }
       if (global.BasementDB && typeof global.BasementDB.notifyFrames === 'function') {
         global.BasementDB.notifyFrames('storage');
@@ -52,41 +61,211 @@
     return Boolean(getApiKey());
   }
 
-  async function _callGenerateContentWithFallback(modelCandidates, body, timeoutMs) {
-    const apiKey = getApiKey();
-    if (!apiKey) return { ok: false, reason: 'missing_api_key', status: 0, model: '', data: null };
+  function _readDiscoveryCache() {
+    if (_discoveredCache && (Date.now() - _discoveredCache.fetchedAt) < MODEL_DISCOVERY_TTL_MS) {
+      return _discoveredCache;
+    }
+    try {
+      const raw = global.localStorage.getItem(MODEL_DISCOVERY_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.fetchedAt && (Date.now() - parsed.fetchedAt) < MODEL_DISCOVERY_TTL_MS) {
+          _discoveredCache = parsed;
+          return parsed;
+        }
+      }
+    } catch (_e) {}
+    return null;
+  }
 
-    let lastFailure = { ok: false, reason: 'network_error', status: 0, model: '', data: null };
-    for (const modelId of modelCandidates) {
+  function _parseModelVersionScore(id) {
+    // Rank newest Gemini major.minor versions higher (e.g., gemini-4-hydrogen > gemini-3.8-flash > gemini-3.5-flash-lite)
+    const m = String(id || '').match(/^gemini-(\d+)(?:\.(\d+))?/i);
+    if (!m) return 0;
+    const major = parseInt(m[1], 10) || 0;
+    const minor = m[2] != null ? parseInt(m[2], 10) : 0;
+    let score = major * 1000 + minor * 10;
+    const low = id.toLowerCase();
+    // Prefer stable GA models over preview/exp unless no GA exists
+    if (!/preview|exp|experimental/.test(low)) score += 5;
+    // Within Flash family, prefer Flash / Hydrogen / Argon over ultra-heavy Pro/Carbon for fast interactive coaching
+    if (/hydrogen|flash(?!-lite)/.test(low)) score += 3;
+    else if (/flash-lite/.test(low)) score += 2;
+    else if (/argon/.test(low)) score += 1;
+    return score;
+  }
+
+  function _rankDiscoveredModels(apiModelsList) {
+    const valid = (Array.isArray(apiModelsList) ? apiModelsList : []).filter((m) => {
+      if (!m || !m.name) return false;
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      if (!methods.includes('generateContent')) return false;
+      const id = String(m.name).replace(/^models\//, '').toLowerCase();
+      const desc = String(m.description || '').toLowerCase();
+      if (!id.startsWith('gemini-')) return false;
+      // Exclude deprecated, retired, legacy 1.x/2.0/2.5 text models, embedding, or robotics/computer-use models
+      if (/deprecated|discontinued|retired|shut down/.test(desc)) return false;
+      if (/^gemini-(1\.|2\.0|2\.5-(pro|flash)$)/.test(id)) return false;
+      if (/embedding|aqa|imagen|veo|lyria|robotics|computer-use|live/.test(id)) return false;
+      return true;
+    }).map((m) => {
+      const id = String(m.name).replace(/^models\//, '');
+      return {
+        id,
+        score: _parseModelVersionScore(id)
+      };
+    });
+
+    const ttsCandidates = valid
+      .filter((x) => /tts/i.test(x.id))
+      .sort((a, b) => {
+        // Prefer flash-lite-tts first for low latency, then highest version
+        const aLite = /lite/i.test(a.id) ? 2 : 0;
+        const bLite = /lite/i.test(b.id) ? 2 : 0;
+        return (b.score + bLite) - (a.score + aLite);
+      })
+      .map((x) => x.id);
+
+    const imageCandidates = valid
+      .filter((x) => /image/i.test(x.id))
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.id);
+
+    const textCandidates = valid
+      .filter((x) => !/tts|image|audio/i.test(x.id) && (/flash|hydrogen|argon/i.test(x.id)))
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.id);
+
+    return {
+      text: [...new Set([...textCandidates, DEFAULT_MODELS.TEXT, DEFAULT_MODELS.TEXT_FALLBACK])].slice(0, 4),
+      tts: [...new Set([...ttsCandidates, DEFAULT_MODELS.TTS, DEFAULT_MODELS.TTS_FALLBACK, DEFAULT_MODELS.TTS_LEGACY])].slice(0, 4),
+      image: [...new Set([...imageCandidates, DEFAULT_MODELS.IMAGE, DEFAULT_MODELS.IMAGE_FALLBACK])].slice(0, 4)
+    };
+  }
+
+  async function discoverLiveModels(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached = _readDiscoveryCache();
+      if (cached) return cached;
+    }
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return {
+        fetchedAt: 0,
+        source: 'static_defaults',
+        text: [DEFAULT_MODELS.TEXT, DEFAULT_MODELS.TEXT_FALLBACK],
+        tts: [DEFAULT_MODELS.TTS, DEFAULT_MODELS.TTS_FALLBACK, DEFAULT_MODELS.TTS_LEGACY],
+        image: [DEFAULT_MODELS.IMAGE, DEFAULT_MODELS.IMAGE_FALLBACK]
+      };
+    }
+    if (_discoveryInFlight) return _discoveryInFlight;
+
+    _discoveryInFlight = (async () => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const timer = setTimeout(() => controller.abort(), 8000);
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          signal: controller.signal,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`, {
+          method: 'GET',
+          signal: controller.signal
         });
         clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
-          return { ok: true, reason: 'ok', status: res.status, model: modelId, data };
+          const ranked = _rankDiscoveredModels(data.models || []);
+          const payload = {
+            fetchedAt: Date.now(),
+            source: 'live_api_discovery',
+            ...ranked
+          };
+          _discoveredCache = payload;
+          try {
+            global.localStorage.setItem(MODEL_DISCOVERY_CACHE_KEY, JSON.stringify(payload));
+          } catch (_e) {}
+          return payload;
         }
-        lastFailure = { ok: false, reason: `http_${res.status}`, status: res.status, model: modelId, data: null };
-        // Retry next model on 404 (not found) or 400 (unsupported model/feature)
-        if (res.status !== 404 && res.status !== 400) {
-          break;
-        }
-      } catch (err) {
+      } catch (_e) {
         clearTimeout(timer);
-        lastFailure = {
-          ok: false,
-          reason: err && err.name === 'AbortError' ? 'timeout' : 'network_error',
-          status: 0,
-          model: modelId,
-          data: null
-        };
+      } finally {
+        _discoveryInFlight = null;
+      }
+      return {
+        fetchedAt: 0,
+        source: 'static_defaults',
+        text: [DEFAULT_MODELS.TEXT, DEFAULT_MODELS.TEXT_FALLBACK],
+        tts: [DEFAULT_MODELS.TTS, DEFAULT_MODELS.TTS_FALLBACK, DEFAULT_MODELS.TTS_LEGACY],
+        image: [DEFAULT_MODELS.IMAGE, DEFAULT_MODELS.IMAGE_FALLBACK]
+      };
+    })();
+
+    return _discoveryInFlight;
+  }
+
+  function getActiveModels() {
+    const cached = _readDiscoveryCache();
+    if (cached) {
+      return {
+        TEXT: cached.text[0] || DEFAULT_MODELS.TEXT,
+        TEXT_FALLBACK: cached.text[1] || DEFAULT_MODELS.TEXT_FALLBACK,
+        TTS: cached.tts[0] || DEFAULT_MODELS.TTS,
+        TTS_FALLBACK: cached.tts[1] || DEFAULT_MODELS.TTS_FALLBACK,
+        IMAGE: cached.image[0] || DEFAULT_MODELS.IMAGE,
+        IMAGE_FALLBACK: cached.image[1] || DEFAULT_MODELS.IMAGE_FALLBACK,
+        source: cached.source
+      };
+    }
+    return { ...DEFAULT_MODELS, source: 'static_defaults' };
+  }
+
+  async function _callGenerateContentWithFallback(capabilityKey, body, timeoutMs) {
+    const apiKey = getApiKey();
+    if (!apiKey) return { ok: false, reason: 'missing_api_key', status: 0, model: '', data: null };
+
+    let discovered = await discoverLiveModels(false);
+    let modelCandidates = discovered[capabilityKey] || [DEFAULT_MODELS.TEXT, DEFAULT_MODELS.TEXT_FALLBACK];
+
+    let lastFailure = { ok: false, reason: 'network_error', status: 0, model: '', data: null };
+    let retriedDiscovery = false;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      for (const modelId of modelCandidates) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            signal: controller.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            return { ok: true, reason: 'ok', status: res.status, model: modelId, data };
+          }
+          lastFailure = { ok: false, reason: `http_${res.status}`, status: res.status, model: modelId, data: null };
+          if (res.status !== 404 && res.status !== 400) {
+            return lastFailure;
+          }
+        } catch (err) {
+          clearTimeout(timer);
+          lastFailure = {
+            ok: false,
+            reason: err && err.name === 'AbortError' ? 'timeout' : 'network_error',
+            status: 0,
+            model: modelId,
+            data: null
+          };
+        }
+      }
+
+      // If cached models returned 404/400, force-refresh live model discovery once and retry
+      if (!retriedDiscovery && (lastFailure.status === 404 || lastFailure.status === 400)) {
+        retriedDiscovery = true;
+        discovered = await discoverLiveModels(true);
+        modelCandidates = discovered[capabilityKey] || modelCandidates;
+      } else {
+        break;
       }
     }
     return lastFailure;
@@ -102,7 +281,7 @@
     if (jsonMode) {
       body.generationConfig = { responseMimeType: 'application/json' };
     }
-    const res = await _callGenerateContentWithFallback([MODELS.TEXT, MODELS.TEXT_FALLBACK], body, timeoutMs);
+    const res = await _callGenerateContentWithFallback('text', body, timeoutMs);
     if (!res.ok) {
       return { ok: false, reason: res.reason, status: res.status, model: res.model, text: '' };
     }
@@ -111,10 +290,15 @@
   }
 
   async function pingTest() {
-    return generateText({
+    const discovered = await discoverLiveModels(true);
+    const res = await generateText({
       prompt: 'Reply with the single word OK.',
       timeoutMs: 8000
     });
+    return {
+      ...res,
+      discovered
+    };
   }
 
   async function generateImage({ prompt, timeoutMs = 25000 }) {
@@ -122,7 +306,7 @@
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { responseModalities: ['IMAGE'] }
     };
-    const res = await _callGenerateContentWithFallback([MODELS.IMAGE, MODELS.IMAGE_FALLBACK], body, timeoutMs);
+    const res = await _callGenerateContentWithFallback('image', body, timeoutMs);
     if (!res.ok) {
       return { ok: false, reason: res.reason, status: res.status, model: res.model, dataUrl: '' };
     }
@@ -195,7 +379,6 @@
     const enVoices = voices.filter((v) => /^en(-|_|$)/i.test(v.lang || ''));
     const pool = enVoices.length ? enVoices : voices;
 
-    // Strongly deprioritize legacy local robotic voices (Microsoft David/Zira/Mark, espeak, generic Android)
     const isLegacyRobot = (name) => /microsoft david|microsoft zira|microsoft mark|espeak|festival|default/i.test(name || '');
     const modernPool = pool.filter((v) => !isLegacyRobot(v.name));
     const searchPool = modernPool.length ? modernPool : pool;
@@ -284,7 +467,6 @@
   function _normalizeTextForSpeech(rawText) {
     return String(rawText || '')
       .replace(/[*#`_~]/g, '')
-      // Expand gym shorthand so TTS pronounces naturally with proper cadence
       .replace(/\bRPE\b/g, 'R.P.E.')
       .replace(/\bDB\b/g, 'dumbbell')
       .replace(/\bDBs\b/g, 'dumbbells')
@@ -302,13 +484,11 @@
   function _splitIntoNaturalClauses(text) {
     const clean = _normalizeTextForSpeech(text);
     if (!clean) return [];
-    // Split on sentence endings first, keeping punctuation attached
     const rawSentences = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
     const chunks = [];
     for (const sent of rawSentences) {
       const s = sent.trim();
       if (!s) continue;
-      // Break long sentences at natural pauses (colons, commas before conjunctions/cues) so fallback voice breathes
       if (s.length > 85) {
         const subParts = s.split(/(?<=[:,])\s+/);
         let buf = '';
@@ -354,7 +534,6 @@
       const utter = new SpeechSynthesisUtterance(phrase);
       if (bestVoice) utter.voice = bestVoice;
 
-      // Subtle prosody modulation by phrase type so it doesn't drone at one flat pitch/speed
       const isQuestion = phrase.endsWith('?');
       const isCaution = /^(caution|watch out|trap|warning)/i.test(phrase);
       utter.rate = isCaution ? 0.94 : 1.01;
@@ -393,7 +572,6 @@
       ? URL.createObjectURL(new Blob([_base64ToArrayBuffer(b64)], { type: mimeType || 'audio/wav' }))
       : _pcm16Base64ToWavUrl(b64, 24000);
 
-    // 1. Try unlocked Web Audio API first (bypasses async HTML5 Audio autoplay restrictions after network fetch)
     const ctx = _getAudioContext();
     if (ctx) {
       try {
@@ -422,12 +600,9 @@
         };
         source.start(0);
         return true;
-      } catch (_webAudioErr) {
-        // Fall through to HTML5 Audio element below
-      }
+      } catch (_webAudioErr) {}
     }
 
-    // 2. HTML5 Audio element fallback
     if (myToken !== _speechToken) {
       URL.revokeObjectURL(wavUrl);
       return false;
@@ -468,18 +643,17 @@
       return;
     }
 
-    // Gemini 3.8 TTS treats text as a verbatim transcript (do NOT embed stage directions inside text, or they get spoken aloud)
-    const ttsModels = [MODELS.TTS, MODELS.TTS_FALLBACK, MODELS.TTS_LEGACY];
+    const discovered = await discoverLiveModels(false);
+    const ttsModels = discovered.tts || [DEFAULT_MODELS.TTS, DEFAULT_MODELS.TTS_FALLBACK, DEFAULT_MODELS.TTS_LEGACY];
 
     for (const modelId of ttsModels) {
       if (myToken !== _speechToken) return;
       const controller = new AbortController();
-      // 22s timeout so multi-sentence Coach's Take paragraphs finish synthesizing without premature abort
       const timer = setTimeout(() => controller.abort(), 22000);
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const isGemini38 = modelId.startsWith('gemini-3.8');
-        const payload = isGemini38
+        const isLegacy25 = modelId.startsWith('gemini-2.5');
+        const payload = !isLegacy25
           ? {
               contents: [{
                 role: 'user',
@@ -530,7 +704,6 @@
           }
         } else {
           console.warn(`Gemini TTS (${modelId}) HTTP ${res.status}`);
-          // Try next fallback model on 400 (schema/model mismatch) or 404 (not found)
           if (res.status !== 400 && res.status !== 404) {
             break;
           }
@@ -661,12 +834,23 @@
     }
   }
 
+  // Kick off background model discovery on load if API key is already present
+  if (hasApiKey()) {
+    discoverLiveModels(false).catch(() => {});
+  }
+
   global.BasementAI = {
     GEMINI_KEY_STORAGE,
-    MODELS,
+    MODEL_DISCOVERY_CACHE_KEY,
+    DEFAULT_MODELS,
+    get MODELS() {
+      return getActiveModels();
+    },
     getApiKey,
     setApiKey,
     hasApiKey,
+    discoverLiveModels,
+    getActiveModels,
     generateText,
     pingTest,
     generateImage,

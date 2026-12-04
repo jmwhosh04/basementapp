@@ -852,19 +852,14 @@
           simAiLoading.value = true;
           const scenarioText = customSimPrompt.value.trim() || simScenarios.find((s) => s.id === activeSimScenario.value)?.label || 'Tomorrow workout';
           try {
-            const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
-            if (apiKey) {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: `Simulate a home-gym session (dumbbells <=50 lb, bands, bench, rower, treadmill) for goal "${context.value.primaryGoal?.title}", guardrails ${JSON.stringify(normalizedGuardrails.value.filter(g => g.active).map(g => g.label))}, tissue tolerance baselines ${JSON.stringify(activeToleranceBaselinesList.value)}, recent logs count ${logs.value.length}. What-if condition: "${scenarioText}". Return ONLY JSON: {"headline": string, "rationale": string (2 sentences explaining how you adapted load, spacing, and joint protection), "stations": array of 6 concise strings with weight/reps}.` }] }],
-                  generationConfig: { responseMimeType: 'application/json' }
-                })
+            if (window.BasementAI && window.BasementAI.hasApiKey()) {
+              const res = await window.BasementAI.generateText({
+                jsonMode: true,
+                timeoutMs: 14000,
+                prompt: `Simulate a home-gym session (dumbbells <=50 lb, bands, bench, rower, treadmill) for goal "${context.value.primaryGoal?.title}", guardrails ${JSON.stringify(normalizedGuardrails.value.filter(g => g.active).map(g => g.label))}, tissue tolerance baselines ${JSON.stringify(activeToleranceBaselinesList.value)}, recent logs count ${logs.value.length}. What-if condition: "${scenarioText}". Return ONLY JSON: {"headline": string, "rationale": string (2 sentences explaining how you adapted load, spacing, and joint protection), "stations": array of 6 concise strings with weight/reps}.`
               });
-              if (res.ok) {
-                const data = await res.json();
-                const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+              if (res.ok && res.text) {
+                const parsed = JSON.parse(res.text);
                 if (parsed.headline && Array.isArray(parsed.stations)) {
                   liveSimResult.value = parsed;
                 }
@@ -1599,23 +1594,18 @@ Return ONLY valid JSON:
           let finalWeeks = Number(context.value.primaryGoal?.durationWeeks) || 6;
 
           try {
-            const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
-            if (apiKey) {
+            if (window.BasementAI && window.BasementAI.hasApiKey()) {
               const days = Number(context.value.modalityPreferences?.targetDaysPerWeek) || 5;
               const minM = Number(context.value.targetDurationMin) || 25;
               const maxM = Number(context.value.targetDurationMax) || 40;
               const secTitle = context.value.secondaryGoal?.title || 'None';
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: `Calibrate a training block for goal: "${title}". User trains ${days} days/wk (${minM}-${maxM} min sessions, 3-round circuits). Secondary goal: "${secTitle}". Return ONLY JSON: {"weeklyTargetSets": number, "durationWeeks": number (4-8), "targetMuscleGroups": array chosen from ["Lower", "Upper Push", "Upper Pull", "Shoulders", "Calves & Hips", "Core"]}.` }] }],
-                  generationConfig: { responseMimeType: 'application/json' }
-                })
+              const res = await window.BasementAI.generateText({
+                jsonMode: true,
+                timeoutMs: 12000,
+                prompt: `Calibrate a training block for goal: "${title}". User trains ${days} days/wk (${minM}-${maxM} min sessions, 3-round circuits). Secondary goal: "${secTitle}". Return ONLY JSON: {"weeklyTargetSets": number, "durationWeeks": number (4-8), "targetMuscleGroups": array chosen from ["Lower", "Upper Push", "Upper Pull", "Shoulders", "Calves & Hips", "Core"]}.`
               });
-              if (res.ok) {
-                const data = await res.json();
-                const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+              if (res.ok && res.text) {
+                const parsed = JSON.parse(res.text);
                 if (Number(parsed.weeklyTargetSets) >= 8) finalSets = Number(parsed.weeklyTargetSets);
                 if (Number(parsed.durationWeeks) >= 4) finalWeeks = Number(parsed.durationWeeks);
                 if (Array.isArray(parsed.targetMuscleGroups) && parsed.targetMuscleGroups.length > 0) finalGroups = parsed.targetMuscleGroups;
@@ -1830,25 +1820,20 @@ Return ONLY valid JSON:
           const updatedFields = parseProfileLocally(text);
 
           try {
-            const apiKey = (window.BasementAI ? window.BasementAI.getApiKey() : (localStorage.getItem('basement_gemini_api_key') || '').trim());
-            if (apiKey) {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: `Extract profile updates from the user's free-form statement: "${text}".
+            if (window.BasementAI && window.BasementAI.hasApiKey()) {
+              const res = await window.BasementAI.generateText({
+                jsonMode: true,
+                timeoutMs: 14000,
+                prompt: `Extract profile updates from the user's free-form statement: "${text}".
 Distill verbose descriptions into concise 3-6 word pill labels AND a 1-line Pro Trainer signal explaining how workouts, warm-ups, recovery, or RPE should adapt:
 - Joint, anatomical, or chronic injury boundaries -> chronicGuardrails: [{ "label": "Short title", "signalSummary": "How trainer adapts", "regions": [...], "coachingRule": "snake_case" }]
 - Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences: [{ "label": "Short title", "signalSummary": "How trainer adapts", "coachingRule": "snake_case" }]
 - Non-gym physical stressors (e.g. on feet all day with kids/errands, desk job, yard work, travel, long shifts) -> externalLifeLoads: [{ "label": "Short title", "signalSummary": "How trainer adapts", "regions": [...], "loadLevel": "low"|"moderate"|"high", "fatigueWeight": 1-5, "coachingRule": "snake_case" }]
 - Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
-Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails, trainingPreferences, externalLifeLoads, temporaryInjury.` }] }],
-                  generationConfig: { responseMimeType: 'application/json' }
-                })
+Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails, trainingPreferences, externalLifeLoads, temporaryInjury.`
               });
-              if (res.ok) {
-                const data = await res.json();
-                const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+              if (res.ok && res.text) {
+                const parsed = JSON.parse(res.text);
                 if (parsed.sex === 'female' || parsed.sex === 'male') {
                   context.value.sex = parsed.sex;
                   if (!updatedFields.some((u) => u.startsWith('Sex'))) updatedFields.push(`Sex (${parsed.sex === 'female' ? 'Female' : 'Male'})`);
