@@ -1,4 +1,4 @@
-# Basement Lab · Builder Rules (System Architecture, UI Layout & Guardrails — v8.1)
+# Basement Lab · Builder Rules (System Architecture, UI Layout & Guardrails — v8.4)
 
 **Agent Directive:** Read this entire specification before writing, editing, or refactoring any code. Every `localStorage` key, module filename, shared engine contract, mobile layout constraint, sub-tab structure, and biomechanical guardrail below is a hard invariant.
 
@@ -24,7 +24,7 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
 
 ## Shared Storage Contract (`localStorage` Keys & Supabase Tables)
 
-- **`basement_coach_context`** (synced to Supabase `user_state` `key: 'coach_context'`): Athlete profile (`sex`, `birthDate`, `heightFeet`, `heightInches`, `weightLbs`), `sleepHours`, Primary Goal (`primaryGoal`), optional Secondary Goal (`secondaryGoal`), `mesocyclePhase` (`'Accumulation'` | `'Intensification'` | `'Deload'`), `dumbbellCapMode`, Exercise Preferences (`preferences` & `exercisePreferences`), `readinessScore`, `sorenessMap`, `externalLifeLoads`, `activeTemporaryInjuries` (`attribution`, `contributingContext`, `prior7dStrainSnapshot`), `tissueToleranceBaselines`, `chronicGuardrails`, `trainingPreferences`, and session window (`targetDurationMin`, `targetDurationMax`).
+- **`basement_coach_context`** (synced to Supabase `user_state` `key: 'coach_context'`): Athlete profile (`sex`, `birthDate`, `heightFeet`, `heightInches`, `weightLbs`), `sleepHours`, Primary Goal (`primaryGoal`), optional Secondary Goal (`secondaryGoal`), `mesocyclePhase` (`'Accumulation'` | `'Intensification'` | `'Deload'`), `dumbbellCapMode`, Exercise Preferences (`preferences` & `exercisePreferences`), `readinessScore`, `sorenessMap`, `externalLifeLoads`, `activeTemporaryInjuries` (`attribution`, `contributingContext`, `prior7dStrainSnapshot`), `tissueToleranceBaselines`, `chronicGuardrails`, `trainingPreferences`, session window (`targetDurationMin`, `targetDurationMax`), and `coachVoicePreference` (`{ mode: 'rotate_daily' | 'fixed', voices: ['Zephyr', 'Charon', 'Laomedeia', 'Sadachbia'], fixedVoice }`).
 - **`basement_logs`** (synced to Supabase `strength_logs` with `user_id, id` PK): Strength logs (`id`, `date`, `exercise`, `weight`, `bandLevel`, `reps`, `rpe`, `durationSec`, `secPerRep`, `extra`).
 - **`basement_cardio_logs`** (synced to Supabase `cardio_logs` with `user_id, id` PK): Cardio logs (`id`, `date`, `modality`, `duration`, `distance`, `incline`, `resistance`, `meters`, `rpe`, `extra`).
 - **`basement_activity_logs`** (synced to Supabase `activity_logs` with `user_id, id` PK): Dated incidental sport/life load events (`id`, `date`, `label`, `durationMin`, `perceivedRpe`, `extra: { regions, impactLevel, systemicLoad, injuryRiskFlags, notes }`).

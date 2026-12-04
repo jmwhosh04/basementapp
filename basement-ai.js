@@ -5,6 +5,7 @@
   const GEMINI_KEY_STORAGE = 'basement_gemini_api_key';
   const MODEL_DISCOVERY_CACHE_KEY = 'basement_gemini_discovered_models_v1';
   const MODEL_DISCOVERY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+  const VOICE_ROSTER = ['Zephyr', 'Charon', 'Laomedeia', 'Sadachbia'];
 
   // Static fallback defaults used only when offline or before /v1beta/models responds
   const DEFAULT_MODELS = {
@@ -536,10 +537,10 @@
 
       const isQuestion = phrase.endsWith('?');
       const isCaution = /^(caution|watch out|trap|warning)/i.test(phrase);
-      utter.rate = isCaution ? 1.12 : 1.18;
-      utter.pitch = isQuestion ? 1.07 : (isCaution ? 1.01 : 1.04);
+      utter.rate = isCaution ? 1.04 : 1.09;
+      utter.pitch = isQuestion ? 1.03 : (isCaution ? 0.96 : 0.98);
 
-      const pauseAfterMs = /[.!?]$/.test(phrase) ? 110 : 60;
+      const pauseAfterMs = /[.!?]$/.test(phrase) ? 160 : 95;
 
       utter.onend = () => {
         if (token !== _speechToken) return;
@@ -590,7 +591,7 @@
         source.connect(ctx.destination);
         _activeBufferSource = source;
         _activeAudioUrl = wavUrl;
-        source.playbackRate.value = 1.08;
+        source.playbackRate.value = 1.03;
         source.onended = () => {
           if (_activeBufferSource === source) _activeBufferSource = null;
           if (_activeAudioUrl === wavUrl) {
@@ -610,7 +611,7 @@
     }
     _activeAudioUrl = wavUrl;
     _activeAudio = new Audio(wavUrl);
-    _activeAudio.playbackRate = 1.08;
+    _activeAudio.playbackRate = 1.03;
     _activeAudio.onended = () => {
       if (_activeAudioUrl === wavUrl) {
         try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
@@ -628,7 +629,43 @@
     return true;
   }
 
-  async function speakText(text, { onEnd = null, voiceName = 'Puck', rateHint = 'upbeat, brisk, confident strength coach' } = {}) {
+  function _getLocalTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function resolvePreferredCoachVoice(explicitVoice = null) {
+    if (explicitVoice) return explicitVoice;
+    let pref = null;
+    try {
+      const rawCtx = global.localStorage.getItem('basement_coach_context');
+      if (rawCtx) {
+        const parsed = JSON.parse(rawCtx);
+        if (parsed && parsed.coachVoicePreference && typeof parsed.coachVoicePreference === 'object') {
+          pref = parsed.coachVoicePreference;
+        }
+      }
+    } catch (_e) {}
+
+    const activePool = (pref && Array.isArray(pref.voices) && pref.voices.length > 0)
+      ? pref.voices.filter((v) => VOICE_ROSTER.includes(v))
+      : VOICE_ROSTER;
+    const pool = activePool.length > 0 ? activePool : VOICE_ROSTER;
+    const mode = (pref && pref.mode) || 'rotate_daily';
+
+    if (mode === 'fixed') {
+      const chosen = pref && pref.fixedVoice ? pref.fixedVoice : pool[0];
+      return VOICE_ROSTER.includes(chosen) ? chosen : pool[0];
+    }
+
+    // Default: deterministic daily rotation across enabled voices based on epoch day number
+    const todayParts = _getLocalTodayStr().split('-').map(Number);
+    const epochDays = Math.floor(Date.UTC(todayParts[0], (todayParts[1] || 1) - 1, todayParts[2] || 1) / 86400000);
+    return pool[Math.abs(epochDays) % pool.length];
+  }
+
+  async function speakText(text, { onEnd = null, voiceName = null, rateHint = 'grounded, confident athletic strength coach' } = {}) {
+    const resolvedVoice = resolvePreferredCoachVoice(voiceName);
     const clean = _normalizeTextForSpeech(text);
     if (!clean) return;
     stopSpeech();
@@ -662,24 +699,24 @@
                 parts: [{
                   text: clean,
                   speechMetadata: {
-                    style: `Upbeat, brisk, professional athletic trainer (${rateHint}). Speak at a lively, crisp 1.15x conversational tempo with positive gym-floor energy, tight punctuation pauses, and zero theatrical drama or slowness.`
+                    style: `Grounded, confident, straightforward athletic strength coach (${rateHint}). Speak at a natural, steady 1.05x conversational gym-floor pace—clear, direct, and matter-of-fact with brief pauses at punctuation and zero theatrical drama.`
                   }
                 }]
               }],
               generationConfig: {
                 responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: resolvedVoice } } }
               }
             }
           : {
               contents: [{
                 parts: [{
-                  text: `Speak at a brisk, upbeat, professional athletic coach pace with positive energy and zero slowness or drama (${rateHint}): ${clean}`
+                  text: `Speak as a grounded, confident athletic strength coach at a steady, natural 1.05x conversational pace (${rateHint}): ${clean}`
                 }]
               }],
               generationConfig: {
                 responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: resolvedVoice } } }
               }
             };
 
@@ -858,6 +895,8 @@
     generateImage,
     compressDataUrlToJpeg,
     DEFAULT_SILENCE_MS,
+    VOICE_ROSTER,
+    resolvePreferredCoachVoice,
     speakText,
     stopSpeech,
     unlockAudio,

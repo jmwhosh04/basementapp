@@ -67,6 +67,11 @@
       preventBackToBackRuns: false,
       cardioOptions: ['treadmill', 'rower']
     },
+    coachVoicePreference: {
+      mode: 'rotate_daily',
+      voices: ['Zephyr', 'Charon', 'Laomedeia', 'Sadachbia'],
+      fixedVoice: 'Charon'
+    },
     stepZeroPrimers: []
   };
 

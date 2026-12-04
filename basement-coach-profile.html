@@ -626,6 +626,61 @@
         </div>
       </div>
 
+      <!-- AI Coach Voice & Daily Rotation -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black text-white">🎙️ AI Coach Voice &amp; Daily Rotation</h2>
+            <span class="text-[10px] text-slate-400">Today's active voice: <strong class="text-emerald-300 font-mono">{{ activeTodayVoiceName }}</strong></span>
+          </div>
+          <button
+            type="button"
+            @click="previewCoachVoice"
+            class="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-[10px] font-black shrink-0"
+          >
+            🔊 Preview Voice
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            @click="setCoachVoiceMode('rotate_daily')"
+            class="py-2 px-2 rounded-xl text-[11px] font-bold border transition text-center"
+            :class="coachVoiceMode === 'rotate_daily' ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'"
+          >
+            🔄 Rotate Daily (Default)
+          </button>
+          <button
+            type="button"
+            @click="setCoachVoiceMode('fixed')"
+            class="py-2 px-2 rounded-xl text-[11px] font-bold border transition text-center"
+            :class="coachVoiceMode === 'fixed' ? 'bg-indigo-600/30 border-indigo-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'"
+          >
+            📌 Lock Single Voice
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="vOpt in coachVoiceOptions"
+            :key="vOpt.id"
+            type="button"
+            @click="handleVoiceCardClick(vOpt.id)"
+            class="p-2 rounded-xl border text-left transition flex items-center justify-between gap-1.5"
+            :class="isVoiceSelectedInProfile(vOpt.id) ? 'bg-slate-950 border-emerald-500/50 text-white' : 'bg-slate-950/50 border-slate-800 text-slate-500'"
+          >
+            <div class="min-w-0">
+              <div class="text-xs font-black truncate">{{ vOpt.id }}</div>
+              <div class="text-[9px] font-mono text-slate-400 truncate">{{ vOpt.vibe }}</div>
+            </div>
+            <span class="text-[10px] font-mono font-black shrink-0" :class="isVoiceSelectedInProfile(vOpt.id) ? 'text-emerald-400' : 'text-slate-600'">
+              {{ coachVoiceMode === 'rotate_daily' ? (isVoiceSelectedInProfile(vOpt.id) ? 'IN ROTATION' : 'OFF') : (isVoiceSelectedInProfile(vOpt.id) ? 'ACTIVE' : '') }}
+            </span>
+          </button>
+        </div>
+      </div>
+
       <!-- Training Preferences & Cadence Rules -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div class="flex items-center justify-between">
@@ -906,6 +961,84 @@
           { id: 'unilateral', label: 'Unilateral Upgrade' },
           { id: 'band_combo', label: 'Band + DB Combo' }
         ];
+
+        const coachVoiceOptions = [
+          { id: 'Zephyr', vibe: 'Bright • Crisp' },
+          { id: 'Charon', vibe: 'Grounded • Baritone' },
+          { id: 'Laomedeia', vibe: 'Upbeat • Clear' },
+          { id: 'Sadachbia', vibe: 'Lively • Lower' }
+        ];
+
+        const ensureCoachVoicePref = () => {
+          if (!context.value.coachVoicePreference || typeof context.value.coachVoicePreference !== 'object') {
+            context.value.coachVoicePreference = {
+              mode: 'rotate_daily',
+              voices: ['Zephyr', 'Charon', 'Laomedeia', 'Sadachbia'],
+              fixedVoice: 'Charon'
+            };
+          }
+          if (!Array.isArray(context.value.coachVoicePreference.voices) || context.value.coachVoicePreference.voices.length === 0) {
+            context.value.coachVoicePreference.voices = ['Zephyr', 'Charon', 'Laomedeia', 'Sadachbia'];
+          }
+          return context.value.coachVoicePreference;
+        };
+
+        const coachVoiceMode = computed(() => ensureCoachVoicePref().mode || 'rotate_daily');
+
+        const activeTodayVoiceName = computed(() => {
+          const pref = ensureCoachVoicePref();
+          if (pref.mode === 'fixed') return pref.fixedVoice || 'Charon';
+          if (window.BasementAI && typeof window.BasementAI.resolvePreferredCoachVoice === 'function') {
+            return window.BasementAI.resolvePreferredCoachVoice(null);
+          }
+          return pref.voices[0] || 'Zephyr';
+        });
+
+        const isVoiceSelectedInProfile = (voiceId) => {
+          const pref = ensureCoachVoicePref();
+          if (pref.mode === 'fixed') return (pref.fixedVoice || 'Charon') === voiceId;
+          return pref.voices.includes(voiceId);
+        };
+
+        function setCoachVoiceMode(nextMode) {
+          const pref = ensureCoachVoicePref();
+          pref.mode = nextMode;
+          if (nextMode === 'fixed' && !pref.fixedVoice) {
+            pref.fixedVoice = pref.voices[0] || 'Charon';
+          }
+          saveContext(true);
+        }
+
+        function handleVoiceCardClick(voiceId) {
+          const pref = ensureCoachVoicePref();
+          if (pref.mode === 'fixed') {
+            pref.fixedVoice = voiceId;
+            saveContext(true);
+            return;
+          }
+          const cur = [...pref.voices];
+          const idx = cur.indexOf(voiceId);
+          if (idx >= 0) {
+            if (cur.length > 1) cur.splice(idx, 1);
+          } else {
+            cur.push(voiceId);
+          }
+          pref.voices = cur;
+          saveContext(true);
+        }
+
+        function previewCoachVoice() {
+          const v = activeTodayVoiceName.value;
+          if (window.BasementAI && typeof window.BasementAI.unlockAudio === 'function') {
+            window.BasementAI.unlockAudio();
+          }
+          if (window.BasementAI && typeof window.BasementAI.speakText === 'function') {
+            window.BasementAI.speakText(
+              `Hey, I'm ${v}, your Basement Lab coach for today. Let's keep your tempo crisp and stay right on target.`,
+              { voiceName: v }
+            );
+          }
+        }
 
         const availableHubModalities = [
           { id: 'treadmill', label: '🏃 Run / Walk' },
@@ -1981,6 +2114,7 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
           newLifeLoadText, lifeLoadAdding, normalizedLifeLoads, addCustomLifeLoad, removeLifeLoad, normalizedGuardrails, activeGuardrailCount,
           newGuardrailText, addGuardrailRule, toggleGuardrailActive, removeGuardrailRule,
           editingGuardrailIdx, editingGuardrailDraft, startEditGuardrail, saveEditGuardrail,
+          coachVoiceOptions, coachVoiceMode, activeTodayVoiceName, isVoiceSelectedInProfile, setCoachVoiceMode, handleVoiceCardClick, previewCoachVoice,
           availableHubModalities, isHubModalityEnabled, toggleHubModalityOption,
           normalizedPreferences, activePreferenceCount,
           newPreferenceText, addPreferenceRule, togglePreferenceActive, removePreferenceRule,
