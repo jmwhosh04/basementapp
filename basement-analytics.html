@@ -682,7 +682,13 @@
           if (!('speechSynthesis' in window)) return;
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(clean);
+          const voices = window.speechSynthesis.getVoices() || [];
+          const enVoices = voices.filter((v) => /^en(-|_|$)/i.test(v.lang || ''));
+          const pool = enVoices.length ? enVoices : voices;
+          const bestVoice = pool.find((v) => /natural|online|google us english|microsoft aria|microsoft jenny|samantha|daniel/i.test(v.name || '')) || pool[0] || null;
+          if (bestVoice) u.voice = bestVoice;
           u.rate = 0.98;
+          u.pitch = 1.0;
           window.speechSynthesis.speak(u);
         };
 
@@ -756,7 +762,12 @@
               leadUp7d: inj.prior7dStrainSnapshot || null
             }));
 
+            const athleteBio = (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function')
+              ? window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value)
+              : { descriptor: 'home-gym athlete', longevityNotes: [] };
+
             const prompt = `You are a sharp, accountable, encouraging personal trainer talking directly to your athlete (do NOT just recite raw stats—interpret what is going well, spot hidden fatigue or imbalances, take honest accountability if a past or active injury was linked to prior workout fatigue/overload, and give 2 concrete coaching adjustments for this week).
+Athlete Anthropometrics & Age Profile: ${athleteBio.descriptor} (${athleteBio.longevityNotes.join('; ') || 'standard longevity & joint-health focus'})
 Horizon selected: ${activeHorizon.value}
 Primary Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (Week ${coachCtx.value.primaryGoal?.currentWeek || 1}/${coachCtx.value.primaryGoal?.durationWeeks || 6}, Phase: ${coachCtx.value.mesocyclePhase || 'Accumulation'})
 7-Day Summary: ${r7.sets} sets, ${r7.tonnage} lb tonnage, Avg RPE ${r7.avgRpe}, ${r7.runMiles} mi run/walk, ${r7.rowMins} min row, ${r7.saunaMins} min sauna.
@@ -1112,7 +1123,12 @@ Return ONLY valid JSON with these exact keys:
               leadUp7d: inj.prior7dStrainSnapshot || null
             }));
 
+            const athleteBio = (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function')
+              ? window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value)
+              : { descriptor: 'home-gym athlete', longevityNotes: [] };
+
             const prompt = `You are a sports scientist and personal trainer performing a deep, unbounded correlation audit across ALL of this athlete's training logs, cardio, sauna, pre/post workout voice notes, and historical/active injuries.
+Athlete Profile: ${athleteBio.descriptor} (${athleteBio.longevityNotes.join('; ') || 'longevity-focused'}).
 Do NOT limit yourself to generic templates—discover whatever genuine, actionable patterns exist in their data:
 1. Check what preceded any injuries (especially training-overload or mixed-attribution injuries, consecutive high-RPE days, or recurring pre/post workout comments like "tight", "weak", "stiff", "popping").
 2. Check how cardio, sauna, sleep, exercise selection, and RPE trends interact.
