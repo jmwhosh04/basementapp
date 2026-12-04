@@ -675,6 +675,9 @@
         const speakCoachTake = (txt) => {
           const clean = String(txt || '').replace(/[*#`_~]/g, '').trim();
           if (!clean) return;
+          if (window.BasementAI && typeof window.BasementAI.unlockAudio === 'function') {
+            window.BasementAI.unlockAudio();
+          }
           if (window.BasementAI && typeof window.BasementAI.speakText === 'function') {
             window.BasementAI.speakText(clean);
             return;

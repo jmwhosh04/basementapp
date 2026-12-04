@@ -6,7 +6,9 @@
   const MODELS = {
     TEXT: 'gemini-3-flash-preview',
     TEXT_FALLBACK: 'gemini-2.5-flash',
-    TTS: 'gemini-2.5-flash-preview-tts',
+    TTS: 'gemini-3.8-flash-lite-tts',
+    TTS_FALLBACK: 'gemini-3.8-flash-tts',
+    TTS_LEGACY: 'gemini-2.5-flash-preview-tts',
     IMAGE: 'gemini-3.1-flash-image',
     IMAGE_FALLBACK: 'gemini-2.5-flash-image'
   };
@@ -14,6 +16,8 @@
   const DEFAULT_SILENCE_MS = 3000;
   let _activeAudio = null;
   let _activeAudioUrl = null;
+  let _sharedAudioCtx = null;
+  let _activeBufferSource = null;
   let _speechToken = 0;
   let _activeSpeechRec = null;
   let _activeSpeechStopFn = null;
@@ -233,8 +237,21 @@
     } catch (_e) {}
   }
 
+  function _getAudioContext() {
+    const AudioCtx = global.AudioContext || global.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!_sharedAudioCtx || _sharedAudioCtx.state === 'closed') {
+      _sharedAudioCtx = new AudioCtx();
+    }
+    return _sharedAudioCtx;
+  }
+
   function unlockAudio() {
     try {
+      const ctx = _getAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
       if ('speechSynthesis' in global) {
         _pickBestNaturalVoice();
         const primer = new SpeechSynthesisUtterance('');
@@ -246,6 +263,11 @@
 
   function stopSpeech() {
     _speechToken++;
+    if (_activeBufferSource) {
+      try { _activeBufferSource.stop(); } catch (_e) {}
+      try { _activeBufferSource.disconnect(); } catch (_e) {}
+      _activeBufferSource = null;
+    }
     if (_activeAudio) {
       try { _activeAudio.pause(); } catch (_e) {}
       _activeAudio = null;
@@ -354,7 +376,82 @@
     speakNext();
   }
 
-  async function speakText(text, { onEnd = null, voiceName = 'Zephyr', rateHint = 'energetic, conversational' } = {}) {
+  function _base64ToArrayBuffer(b64) {
+    const binaryStr = atob(b64);
+    const len = binaryStr.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  async function _playAudioPartViaWebAudioOrHtml(b64, mimeType, myToken, onEnd) {
+    const mimeLow = String(mimeType || '').toLowerCase();
+    const isWavOrEncoded = mimeLow.includes('wav') || mimeLow.includes('mp3') || mimeLow.includes('ogg') || mimeLow.includes('mpeg');
+    const wavUrl = isWavOrEncoded
+      ? URL.createObjectURL(new Blob([_base64ToArrayBuffer(b64)], { type: mimeType || 'audio/wav' }))
+      : _pcm16Base64ToWavUrl(b64, 24000);
+
+    // 1. Try unlocked Web Audio API first (bypasses async HTML5 Audio autoplay restrictions after network fetch)
+    const ctx = _getAudioContext();
+    if (ctx) {
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+        const wavResp = await fetch(wavUrl);
+        const wavBuf = await wavResp.arrayBuffer();
+        const audioBuffer = await ctx.decodeAudioData(wavBuf);
+        if (myToken !== _speechToken) {
+          URL.revokeObjectURL(wavUrl);
+          return false;
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(ctx.destination);
+        _activeBufferSource = source;
+        _activeAudioUrl = wavUrl;
+        source.onended = () => {
+          if (_activeBufferSource === source) _activeBufferSource = null;
+          if (_activeAudioUrl === wavUrl) {
+            try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
+            _activeAudioUrl = null;
+          }
+          if (myToken === _speechToken && onEnd) onEnd();
+        };
+        source.start(0);
+        return true;
+      } catch (_webAudioErr) {
+        // Fall through to HTML5 Audio element below
+      }
+    }
+
+    // 2. HTML5 Audio element fallback
+    if (myToken !== _speechToken) {
+      URL.revokeObjectURL(wavUrl);
+      return false;
+    }
+    _activeAudioUrl = wavUrl;
+    _activeAudio = new Audio(wavUrl);
+    _activeAudio.onended = () => {
+      if (_activeAudioUrl === wavUrl) {
+        try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
+        _activeAudioUrl = null;
+      }
+      if (myToken === _speechToken && onEnd) onEnd();
+    };
+    _activeAudio.onerror = () => {
+      if (_activeAudioUrl === wavUrl) {
+        try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
+        _activeAudioUrl = null;
+      }
+    };
+    await _activeAudio.play();
+    return true;
+  }
+
+  async function speakText(text, { onEnd = null, voiceName = 'Kore', rateHint = 'energetic, encouraging personal trainer' } = {}) {
     const clean = _normalizeTextForSpeech(text);
     if (!clean) return;
     stopSpeech();
@@ -371,59 +468,79 @@
       return;
     }
 
-    try {
-      const controller = new AbortController();
-      // Give Gemini neural TTS 11s so cold TLS + PCM synthesis doesn't prematurely abort into legacy OS TTS
-      const timer = setTimeout(() => controller.abort(), 11000);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.TTS}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const coachingDirection = [
-        `Voice persona: You are an encouraging, human personal trainer coaching right beside your client (${rateHint}).`,
-        'Delivery rules: Use natural human intonation, warm vocal inflection, and crisp pacing.',
-        'Obey all punctuation strictly: take a natural breath at every period, a short beat at commas and colons, rise slightly on questions, and slow down slightly with reassuring emphasis on form cues and cautions.',
-        `Read ONLY the following coaching script aloud without adding extra commentary:\n\n${clean}`
-      ].join(' ');
+    // Gemini 3.8 TTS treats text as a verbatim transcript (do NOT embed stage directions inside text, or they get spoken aloud)
+    const ttsModels = [MODELS.TTS, MODELS.TTS_FALLBACK, MODELS.TTS_LEGACY];
 
-      const res = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: coachingDirection }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
-          }
-        })
-      });
-      clearTimeout(timer);
+    for (const modelId of ttsModels) {
       if (myToken !== _speechToken) return;
-
-      if (res.ok) {
-        const data = await res.json();
-        const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (b64) {
-          const wavUrl = _pcm16Base64ToWavUrl(b64, 24000);
-          if (myToken !== _speechToken) {
-            URL.revokeObjectURL(wavUrl);
-            return;
-          }
-          _activeAudioUrl = wavUrl;
-          _activeAudio = new Audio(wavUrl);
-          _activeAudio.onended = () => {
-            if (_activeAudioUrl === wavUrl) {
-              try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
-              _activeAudioUrl = null;
+      const controller = new AbortController();
+      // 22s timeout so multi-sentence Coach's Take paragraphs finish synthesizing without premature abort
+      const timer = setTimeout(() => controller.abort(), 22000);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const isGemini38 = modelId.startsWith('gemini-3.8');
+        const payload = isGemini38
+          ? {
+              contents: [{
+                role: 'user',
+                parts: [{
+                  text: clean,
+                  speechMetadata: {
+                    style: `Encouraging, natural personal trainer (${rateHint}) with warm human cadence and clear pauses at punctuation`
+                  }
+                }]
+              }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+              }
             }
-            if (myToken === _speechToken && onEnd) onEnd();
-          };
-          _activeAudio.onerror = () => {
-            if (myToken === _speechToken) fallbackSpeak();
-          };
-          await _activeAudio.play();
-          return;
+          : {
+              contents: [{
+                parts: [{
+                  text: `Speak like an encouraging personal trainer (${rateHint}): ${clean}`
+                }]
+              }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+              }
+            };
+
+        const res = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        clearTimeout(timer);
+        if (myToken !== _speechToken) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          const audioPart = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData && p.inlineData.data);
+          if (audioPart) {
+            const played = await _playAudioPartViaWebAudioOrHtml(
+              audioPart.inlineData.data,
+              audioPart.inlineData.mimeType,
+              myToken,
+              onEnd
+            );
+            if (played) return;
+          }
+        } else {
+          console.warn(`Gemini TTS (${modelId}) HTTP ${res.status}`);
+          // Try next fallback model on 400 (schema/model mismatch) or 404 (not found)
+          if (res.status !== 400 && res.status !== 404) {
+            break;
+          }
         }
+      } catch (err) {
+        clearTimeout(timer);
+        if (myToken !== _speechToken) return;
+        console.warn(`Gemini TTS (${modelId}) fetch error:`, err && err.name ? err.name : err);
       }
-    } catch (_e) {}
+    }
 
     fallbackSpeak();
   }
