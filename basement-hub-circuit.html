@@ -2111,7 +2111,6 @@
       const base = (window.BasementDB && window.BasementDB.DEFAULT_COACH_CONTEXT)
         ? JSON.parse(JSON.stringify(window.BasementDB.DEFAULT_COACH_CONTEXT))
         : {
-            sex: null,
             birthDate: null,
             heightFeet: null,
             heightInches: null,
@@ -3030,18 +3029,14 @@
           return { targetRpe: sessionEffortGameplan.value.baseRpe, rirText: '2 RIR', shortTempo: '3s Lower + 2s Pause', effortDirective: '' };
         };
 
-        const getAthleteBiometrics = () => {
-          if (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function') {
-            return window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value);
-          }
-          if (window.BasementEngine && typeof window.BasementEngine.computeAthleteBiometricsFromCtx === 'function') {
-            return window.BasementEngine.computeAthleteBiometricsFromCtx(coachCtx.value, todayIso.value);
-          }
-          return { sex: null, age: null, weightLbs: null, heightFeet: null, heightInches: 0, longevityNotes: [], descriptor: 'home-gym athlete' };
-        };
-
         const buildDynamicAthleteDescriptor = () => {
-          return getAthleteBiometrics().descriptor;
+          const w = Number(coachCtx.value.weightLbs || coachCtx.value.athleteProfile?.weightLbs || 0);
+          const ft = Number(coachCtx.value.heightFeet || coachCtx.value.athleteProfile?.heightFeet);
+          const inch = Number(coachCtx.value.heightInches ?? coachCtx.value.athleteProfile?.heightInches ?? 0);
+          const parts = [];
+          if (ft > 0) parts.push(`${ft}'${inch}"`);
+          if (w > 0) parts.push(`${w} lb`);
+          return parts.length > 0 ? parts.join(', ') : 'home-gym athlete';
         };
 
         const stepZeroPrimerList = computed(() => {
@@ -3279,21 +3274,10 @@
               ? Math.min(maxCapForLift, Number(exModel.nextWeight) || baseWeight)
               : 0;
             suggestedReps = Number(exModel.nextReps) || baseReps;
-          } else if (recentSets.length >= 1) {
+          } else if (meta.equipment === 'Dumbbell' && baseWeight > 0 && recentSets.length >= 1) {
             const latestSet = recentSets[recentSets.length - 1];
-            suggestedWeight = meta.equipment === 'Dumbbell'
-              ? Math.min(maxCapForLift, Number(latestSet.weight) || baseWeight)
-              : 0;
-            suggestedReps = Number(latestSet.reps) || baseReps;
-          } else if (window.BasementEngine && typeof window.BasementEngine.computeColdStartPrescription === 'function') {
-            const coldRx = window.BasementEngine.computeColdStartPrescription({
-              liftName,
-              meta,
-              ctx: coachCtx.value,
-              todayIso: todayIso.value
-            });
-            suggestedWeight = meta.equipment === 'Dumbbell' ? Math.min(maxCapForLift, coldRx.weight) : 0;
-            suggestedReps = coldRx.reps;
+            const lastWeight = Math.min(maxCapForLift, Number(latestSet.weight) || baseWeight);
+            suggestedWeight = lastWeight;
           }
 
           if (mSoreness === 2 && meta.equipment === 'Dumbbell' && suggestedWeight > 0) {
@@ -3797,8 +3781,6 @@ Return ONLY valid JSON:
         const aiCircuitSourceTag = ref('');
 
         const getAiCircuitCacheKey = () => {
-          const bio = getAthleteBiometrics();
-          const bioStr = `${bio.sex || 'u'}_${bio.age || '0'}_${bio.weightLbs || '0'}_${bio.heightFeet || '0'}`;
           const gTitle = coachCtx.value.primaryGoal?.title || '';
           const phaseId = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase).id;
           const domsStr = JSON.stringify(coachCtx.value.sorenessMap || {});
@@ -3807,7 +3789,7 @@ Return ONLY valid JSON:
           const injStr = JSON.stringify((coachCtx.value.activeTemporaryInjuries || []).map(i => `${i.id}:${i.region}:${i.expiresAt}`));
           const capStr = String(trainerDirectivesState.value?.targetRpeCap ?? '');
           const dirStr = JSON.stringify(trainerDirectivesState.value?.autoInjectLifts || []);
-          return `basement_ai_circuit_${todayIso.value}_${bioStr}_${gTitle}_${phaseId}_r${readiness}_cap${capStr}_${domsStr}_${noteStr}_${injStr}_${dirStr}`;
+          return `basement_ai_circuit_${todayIso.value}_${gTitle}_${phaseId}_r${readiness}_cap${capStr}_${domsStr}_${noteStr}_${injStr}_${dirStr}`;
         };
 
         const generateAiCircuitAndBlindSpots = async (forceRefresh = false) => {
@@ -3871,18 +3853,13 @@ Return ONLY valid JSON:
               ? trainerDirectivesState.value.autoInjectLifts.map(x => LIFT_NAME_ALIASES[x] || x)
               : [];
             const phaseMeta = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase);
-            const bio = getAthleteBiometrics();
 
             const aiRes = await window.BasementAI.generateText({
               jsonMode: true,
               timeoutMs: 16000,
               prompt: `You are an elite home-gym personal trainer designing today's 6-station circuit (${phaseMeta.rounds} rounds, ${phaseMeta.label}) and auditing missing muscle blind spots.
-ATHLETE ANTHROPOMETRICS & LONGEVITY PROFILE (CRITICAL — CALIBRATE ALL WEIGHTS, REPS, AND JOINT SAFETY TO THIS PERSON):
-- Athlete Profile: ${bio.descriptor}${bio.bmi ? ` (BMI ${bio.bmi})` : ''}
-- Age & Sex Physiology Considerations: ${bio.longevityNotes.length ? bio.longevityNotes.join(' | ') : 'Calibrate starting dumbbell weights conservatively to body size and sex if no prior log exists for an exercise.'}
 STRICT CONSTRAINTS:
 - Equipment available: Dumbbells (MAX 50 lb), Resistance Bands, Adjustable Weight Bench, Bodyweight.
-- IMPORTANT COLD-START RULE: If an exercise has NO entry in Past 7 Days Strength Logs or Per-Lift Double-Progression Next Targets below, NEVER default to heavy 35–50 lb weights for a lighter or female athlete—calibrate starting dumbbell weight to their exact sex, age, and bodyweight (e.g., 8–20 lb for a 120 lb 43yo female vs. 25–50 lb for a 220 lb 46yo male).
 - Never include banned lifts: ${JSON.stringify([...bannedSet])}.
 - Favorites to favor when appropriate: ${JSON.stringify(favList)}.
 - Pro Trainer Queued Directives (MUST include if safe): ${JSON.stringify(queuedDirectives)}.
@@ -4231,13 +4208,10 @@ Return ONLY valid JSON:
           showGuidedFormDetails.value = false;
           setDurationSeconds.value = 0;
           currentView.value = 'guided';
+          speakGuidedBriefingForCurrentStep();
         };
 
         const guidedVoiceTrainerEnabled = ref(true);
-        const toggleGuidedVoiceTrainer = () => {
-          guidedVoiceTrainerEnabled.value = !guidedVoiceTrainerEnabled.value;
-          if (!guidedVoiceTrainerEnabled.value) stopCurrentAudioPlayback();
-        };
 
         const guidedStage = ref('step0');
         const currentPrimerIndex = ref(0);
@@ -4274,8 +4248,48 @@ Return ONLY valid JSON:
           return currentStation.value;
         });
         const displayedCardEffort = computed(() => getStationEffortProfile(displayedCardStation.value));
+
+        const speakGuidedBriefingForCurrentStep = () => {
+          if (!guidedVoiceTrainerEnabled.value || currentView.value !== 'guided') return;
+          if (guidedStage.value === 'step0') {
+            const primer = currentPrimerObj.value;
+            if (!primer) return;
+            const meta = getLiftMeta(primer.catalogName);
+            const explanation = meta.quickCue || meta.topCue || primer.reason || '';
+            const caution = (meta.trap || '').replace(/^•\s*/, '');
+            const script = `Warm-up drill: ${primer.title}. ${explanation}${caution ? `. Watch out for: ${caution}` : ''}`;
+            speakTextOutLoud(script, 'guided-circuit');
+            return;
+          }
+          if (guidedStage.value === 'circuit' && guidedState.value === 'ready') {
+            const st = currentStation.value;
+            if (!st) return;
+            const meta = getLiftMeta(st.name);
+            const loadText = st.equipment === 'Band'
+              ? `${selectedBandLevel.value.shortLabel} band`
+              : (st.plannedWeight > 0 ? `${st.plannedWeight} pounds` : 'bodyweight');
+            const explanation = meta.quickCue || meta.topCue || '';
+            const caution = (meta.trap || '').replace(/^•\s*/, '');
+            const script = `Round ${currentRound.value}, station ${currentStationIndex.value + 1}: ${st.name}, ${loadText} for ${st.plannedReps} reps. ${explanation}${caution ? `. Caution: ${caution}` : ''}`;
+            speakTextOutLoud(script, 'guided-circuit');
+          }
+        };
+
+        const toggleGuidedVoiceTrainer = () => {
+          guidedVoiceTrainerEnabled.value = !guidedVoiceTrainerEnabled.value;
+          if (!guidedVoiceTrainerEnabled.value) {
+            stopCurrentAudioPlayback();
+          } else {
+            if (window.BasementAI && typeof window.BasementAI.unlockAudio === 'function') {
+              window.BasementAI.unlockAudio();
+            }
+            speakGuidedBriefingForCurrentStep();
+          }
+        };
+
         const lastSetWasSkipped = ref(false);
         const skipCurrentSet = () => {
+          stopCurrentAudioPlayback();
           stopTimer();
           lastSetWasSkipped.value = true;
           setDurationSeconds.value = 0;
@@ -4316,6 +4330,9 @@ Return ONLY valid JSON:
 
         const startGuidedWorkout = () => {
           stopTimer();
+          if (window.BasementAI && typeof window.BasementAI.unlockAudio === 'function') {
+            window.BasementAI.unlockAudio();
+          }
           if (!Array.isArray(activeCircuitStations.value) || activeCircuitStations.value.length === 0) {
             synthesizeCoachedCircuit(false);
           }
@@ -4330,6 +4347,7 @@ Return ONLY valid JSON:
           guidedState.value = 'ready';
           showGuidedFormDetails.value = false;
           setDurationSeconds.value = 0;
+          speakGuidedBriefingForCurrentStep();
         };
 
         const startGuidedCardioWarmup = () => {
@@ -4344,18 +4362,21 @@ Return ONLY valid JSON:
         };
 
         const completeCurrentPrimerDrill = () => {
+          stopCurrentAudioPlayback();
           stopTimer();
           showGuidedFormDetails.value = false;
           if (currentPrimerIndex.value + 1 < activeWarmupDrillsList.value.length) {
             currentPrimerIndex.value++;
             guidedState.value = 'ready';
             setDurationSeconds.value = 0;
+            speakGuidedBriefingForCurrentStep();
           } else {
             skipStepZeroToMainCircuit();
           }
         };
 
         const skipStepZeroToMainCircuit = () => {
+          stopCurrentAudioPlayback();
           stopTimer();
           if (isCardioWarmupMode.value) {
             cardioWarmupCompletedToday.value = true;
@@ -4370,6 +4391,7 @@ Return ONLY valid JSON:
           guidedState.value = 'ready';
           showGuidedFormDetails.value = false;
           setDurationSeconds.value = 0;
+          speakGuidedBriefingForCurrentStep();
         };
 
         const adjustPlannedWeight = (delta) => {
@@ -4385,6 +4407,7 @@ Return ONLY valid JSON:
         const lastCompletedSecPerRep = ref(null);
 
         const completeSetAndEnterRestRpe = () => {
+          stopCurrentAudioPlayback();
           lastSetWasSkipped.value = false;
           const st = currentStation.value;
           if (!st) return;
@@ -4443,10 +4466,12 @@ Return ONLY valid JSON:
           if (currentStationIndex.value + 1 < activeCircuitStations.value.length) {
             currentStationIndex.value++;
             persistActiveCircuitProgress('circuit');
+            speakGuidedBriefingForCurrentStep();
           } else if (currentRound.value < (coachCtx.value.mesocyclePhase?.rounds || 3)) {
             currentRound.value++;
             currentStationIndex.value = 0;
             persistActiveCircuitProgress('circuit');
+            speakGuidedBriefingForCurrentStep();
           } else {
             allowAdditionalWorkoutToday.value = false;
             clearSavedCircuitProgress();

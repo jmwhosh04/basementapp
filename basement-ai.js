@@ -179,6 +179,57 @@
     return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
   }
 
+  let _cachedNaturalVoice = null;
+
+  function _pickBestNaturalVoice() {
+    if (!('speechSynthesis' in global)) return null;
+    const voices = global.speechSynthesis.getVoices() || [];
+    if (!voices.length) return _cachedNaturalVoice;
+
+    const enVoices = voices.filter((v) => /^en(-|_|$)/i.test(v.lang || ''));
+    const pool = enVoices.length ? enVoices : voices;
+
+    const preferredPatterns = [
+      /natural/i,
+      /online/i,
+      /google us english/i,
+      /microsoft aria/i,
+      /microsoft jenny/i,
+      /microsoft guy/i,
+      /samantha/i,
+      /daniel/i,
+      /google uk english/i
+    ];
+
+    for (const pat of preferredPatterns) {
+      const match = pool.find((v) => pat.test(v.name || ''));
+      if (match) {
+        _cachedNaturalVoice = match;
+        return match;
+      }
+    }
+    _cachedNaturalVoice = pool[0] || null;
+    return _cachedNaturalVoice;
+  }
+
+  if ('speechSynthesis' in global) {
+    _pickBestNaturalVoice();
+    try {
+      global.speechSynthesis.onvoiceschanged = () => { _pickBestNaturalVoice(); };
+    } catch (_e) {}
+  }
+
+  function unlockAudio() {
+    try {
+      if ('speechSynthesis' in global) {
+        _pickBestNaturalVoice();
+        const primer = new SpeechSynthesisUtterance('');
+        primer.volume = 0;
+        global.speechSynthesis.speak(primer);
+      }
+    } catch (_e) {}
+  }
+
   function stopSpeech() {
     if (_activeAudio) {
       try { _activeAudio.pause(); } catch (_e) {}
@@ -198,7 +249,10 @@
       try {
         if ('speechSynthesis' in global) {
           const utter = new SpeechSynthesisUtterance(clean);
-          utter.rate = 1.05;
+          const bestVoice = _pickBestNaturalVoice();
+          if (bestVoice) utter.voice = bestVoice;
+          utter.rate = 0.98;
+          utter.pitch = 1.0;
           utter.onend = () => { if (onEnd) onEnd(); };
           utter.onerror = () => { if (onEnd) onEnd(); };
           global.speechSynthesis.speak(utter);
@@ -216,14 +270,14 @@
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
+      const timer = setTimeout(() => controller.abort(), 4500);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.TTS}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: `Speak briskly and naturally like a gym coach: ${clean}` }] }],
+          contents: [{ parts: [{ text: `Speak warmly, clearly, and naturally like a supportive personal trainer: ${clean}` }] }],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
@@ -377,6 +431,7 @@
     DEFAULT_SILENCE_MS,
     speakText,
     stopSpeech,
+    unlockAudio,
     startDictation,
     stopDictation
   };

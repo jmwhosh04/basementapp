@@ -29,7 +29,6 @@
   const TOMBSTONE_KEY = 'basement_deleted_ids_v1';
 
   const DEFAULT_COACH_CONTEXT = {
-    sex: null,
     birthDate: null,
     heightFeet: null,
     heightInches: null,
@@ -81,77 +80,6 @@
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  function computeAthleteBiometrics(ctxObj, todayIsoOverride) {
-    const ctx = ctxObj || readJson(STORAGE_KEYS.COACH_CONTEXT, DEFAULT_COACH_CONTEXT);
-    const todayStr = todayIsoOverride || _localTodayIso(0);
-    const rawSex = String(ctx.sex || '').trim().toLowerCase();
-    const sex = (rawSex === 'female' || rawSex === 'f' || rawSex === 'woman')
-      ? 'female'
-      : ((rawSex === 'male' || rawSex === 'm' || rawSex === 'man') ? 'male' : null);
-
-    let age = null;
-    if (ctx.birthDate) {
-      const dob = new Date(String(ctx.birthDate) + 'T12:00:00');
-      const ref = new Date(todayStr + 'T12:00:00');
-      if (!Number.isNaN(dob.getTime()) && !Number.isNaN(ref.getTime())) {
-        let yrs = ref.getFullYear() - dob.getFullYear();
-        const m = ref.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && ref.getDate() < dob.getDate())) yrs--;
-        if (yrs > 0 && yrs < 115) age = yrs;
-      }
-    }
-
-    const weightLbs = Number(ctx.weightLbs) > 0 ? Number(ctx.weightLbs) : null;
-    const heightFeet = Number(ctx.heightFeet) > 0 ? Number(ctx.heightFeet) : null;
-    const heightInches = ctx.heightInches != null ? Math.max(0, Math.min(11, Number(ctx.heightInches) || 0)) : 0;
-    const totalInches = heightFeet ? (heightFeet * 12 + heightInches) : null;
-    const bmi = (weightLbs && totalInches) ? Number(((weightLbs / (totalInches * totalInches)) * 703).toFixed(1)) : null;
-
-    let ageTier = 'adult';
-    let recoveryMultiplier = 1.0;
-    const longevityNotes = [];
-    if (age != null) {
-      if (age >= 60) {
-        ageTier = 'masters_60_plus';
-        recoveryMultiplier = 0.85;
-        longevityNotes.push('60+ masters recovery: prioritize joint-friendly angles, 60s+ rest, and strict tendon warm-ups');
-      } else if (age >= 40) {
-        ageTier = 'masters_40_plus';
-        recoveryMultiplier = 0.92;
-        longevityNotes.push('40+ longevity guard: tendons recover slower than muscle—enforce 3s controlled eccentrics, thorough Step 0 warm-up, and avoid grinding at RPE 9.5+');
-      }
-    }
-    if (sex === 'female') {
-      longevityNotes.push('Female physiology: typically higher fatigue resistance across circuit rounds with slightly lower absolute upper-body starting loads; prioritize hip/glute stability and bone-loading strength');
-    } else if (sex === 'male') {
-      longevityNotes.push('Male physiology: higher absolute upper-body torque capacity—guard rotator cuff and lower-back shear on heavy dumbbell compounds');
-    }
-    if (weightLbs && weightLbs >= 210) {
-      longevityNotes.push(`Higher bodyweight (${weightLbs} lb): higher ground-reaction impact on running/plyometrics—protect calves, shins, and knees`);
-    }
-
-    const parts = [];
-    if (age != null) parts.push(`${age}yo`);
-    if (sex) parts.push(sex);
-    if (heightFeet) parts.push(`${heightFeet}'${heightInches}"`);
-    if (weightLbs) parts.push(`${weightLbs} lb`);
-    const descriptor = parts.length > 0 ? parts.join(', ') : 'home-gym athlete';
-
-    return {
-      sex,
-      age,
-      weightLbs,
-      heightFeet,
-      heightInches,
-      totalInches,
-      bmi,
-      ageTier,
-      recoveryMultiplier,
-      longevityNotes,
-      descriptor
-    };
   }
 
   // Single unified /100 readiness calculation used across Module 1, Module 2, and Module 4
@@ -1550,7 +1478,6 @@
   global.BasementDB = {
     STORAGE_KEYS,
     DEFAULT_COACH_CONTEXT,
-    computeAthleteBiometrics,
     computeReadinessScore,
     compileAthleteAnalytics,
     getSupabaseClient,

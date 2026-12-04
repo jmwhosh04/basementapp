@@ -14,102 +14,6 @@
     return LIFT_NAME_ALIASES[clean] || clean;
   }
 
-  function computeAthleteBiometricsFromCtx(ctx, todayIso = '') {
-    if (global.BasementDB && typeof global.BasementDB.computeAthleteBiometrics === 'function') {
-      return global.BasementDB.computeAthleteBiometrics(ctx, todayIso);
-    }
-    const rawSex = String(ctx?.sex || '').trim().toLowerCase();
-    const sex = (rawSex === 'female' || rawSex === 'f') ? 'female' : ((rawSex === 'male' || rawSex === 'm') ? 'male' : null);
-    let age = null;
-    if (ctx?.birthDate) {
-      const dob = new Date(String(ctx.birthDate) + 'T12:00:00');
-      const ref = todayIso ? new Date(todayIso + 'T12:00:00') : new Date();
-      if (!Number.isNaN(dob.getTime())) {
-        let yrs = ref.getFullYear() - dob.getFullYear();
-        const m = ref.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && ref.getDate() < dob.getDate())) yrs--;
-        if (yrs > 0 && yrs < 115) age = yrs;
-      }
-    }
-    const weightLbs = Number(ctx?.weightLbs) > 0 ? Number(ctx.weightLbs) : null;
-    const heightFeet = Number(ctx?.heightFeet) > 0 ? Number(ctx.heightFeet) : null;
-    const heightInches = ctx?.heightInches != null ? Number(ctx.heightInches) || 0 : 0;
-    const parts = [];
-    if (age != null) parts.push(`${age}yo`);
-    if (sex) parts.push(sex);
-    if (heightFeet) parts.push(`${heightFeet}'${heightInches}"`);
-    if (weightLbs) parts.push(`${weightLbs} lb`);
-    return {
-      sex,
-      age,
-      weightLbs,
-      heightFeet,
-      heightInches,
-      ageTier: age != null && age >= 60 ? 'masters_60_plus' : (age != null && age >= 40 ? 'masters_40_plus' : 'adult'),
-      longevityNotes: [],
-      descriptor: parts.length ? parts.join(', ') : 'home-gym athlete'
-    };
-  }
-
-  function computeColdStartPrescription({ liftName, meta, ctx, todayIso = '' }) {
-    const bio = computeAthleteBiometricsFromCtx(ctx, todayIso);
-    const equip = meta?.equipment || 'Dumbbell';
-    const cat = String(meta?.category || '').toLowerCase();
-    const nameLow = String(liftName || '').toLowerCase();
-    const baseReps = Number(meta?.reps) || 12;
-
-    if (equip !== 'Dumbbell' || Number(meta?.weight) === 0) {
-      const repsAdj = (bio.age != null && bio.age >= 40) ? Math.max(8, baseReps) : baseReps;
-      return {
-        weight: 0,
-        reps: repsAdj,
-        rationale: `Bodyweight/Band baseline calibrated for ${bio.descriptor}`
-      };
-    }
-
-    // Reference baseline is a 185 lb adult male; scale smoothly by bodyweight & sex-specific upper/lower ratios
-    const refWeight = 185;
-    const bw = bio.weightLbs || (bio.sex === 'female' ? 135 : 185);
-    const bwRatio = Math.max(0.55, Math.min(1.35, bw / refWeight));
-
-    const isUpperIso = /lateral raise|rear delt|front raise|external rotation|curl|kickback|skullcrusher|wrist/.test(nameLow);
-    const isUpperCompound = !isUpperIso && (cat.includes('upper') || cat.includes('shoulder') || /bench|press|row|fly|pullover/.test(nameLow));
-    const isLowerHeavy = /squat|rdl|deadlift|lunge|split squat|step-up|thrust|calf/.test(nameLow) || cat.includes('lower') || cat.includes('calves');
-
-    let sexFactor = 1.0;
-    if (bio.sex === 'female') {
-      sexFactor = isUpperIso ? 0.62 : (isUpperCompound ? 0.68 : 0.82);
-    } else if (bio.sex === 'male') {
-      sexFactor = 1.0;
-    } else {
-      // Unset sex: use conservative midpoint scaled by bodyweight
-      sexFactor = isUpperIso ? 0.80 : (isUpperCompound ? 0.85 : 0.92);
-    }
-
-    // Age 40+ conservative starting ramp (start ~10% lighter on Day 1 to protect tendons before RPE feedback)
-    const ageFactor = (bio.age != null && bio.age >= 60) ? 0.82 : ((bio.age != null && bio.age >= 40) ? 0.90 : 1.0);
-
-    const catalogRef = Math.min(50, Math.max(5, Number(meta?.weight) || 25));
-    const rawScaled = catalogRef * bwRatio * sexFactor * ageFactor;
-
-    // Snap to clean home-gym dumbbell increments (2.5 lb up to 15 lb, 5 lb above 15 lb)
-    let snapped = rawScaled <= 15
-      ? Math.round(rawScaled / 2.5) * 2.5
-      : Math.round(rawScaled / 5) * 5;
-
-    const minFloor = isUpperIso ? 5 : (isLowerHeavy ? 10 : 8);
-    snapped = Math.max(minFloor, Math.min(50, snapped));
-
-    // Masters 40+ favors controlled 10-12 rep hypertrophy/tendon-friendly range over low-rep heavy grinding
-    const targetReps = (bio.age != null && bio.age >= 40 && baseReps < 10) ? 10 : baseReps;
-
-    return {
-      weight: snapped,
-      reps: targetReps,
-      rationale: `Calibrated cold-start (${snapped} lb × ${targetReps}) for ${bio.descriptor}`
-    };
-  }
-
   function normalizeMesocyclePhase(rawPhase) {
     const rawStr = typeof rawPhase === 'string'
       ? rawPhase.toLowerCase()
@@ -166,8 +70,6 @@
       : null;
     const trainerFocus = directives?.recoveryFocus || '';
     const forceDeload = Boolean(compiledModel?.fatigue?.shouldAutoDeload) || phase.id === 'deload';
-    const bio = computeAthleteBiometricsFromCtx(ctx);
-    const isMasters40 = bio.age != null && bio.age >= 40;
 
     if (trainerCap !== null && !forceDeload) {
       const capStr = trainerCap.toFixed(1);
@@ -219,9 +121,7 @@
       baseRpe: '8.0',
       headlineRpe: 'RPE 8.0',
       shortRir: 'Leave ~2 Reps in Tank',
-      coachingDirective: isMasters40
-        ? `Base Accumulation (${bio.age}yo Longevity Pace): Aim for RPE 8.0 (leave ~2 clean reps in reserve) with strict 3s lowering to protect tendons and joints.`
-        : 'Base Accumulation: Aim for RPE 8.0 (stop when you could do ~2 more clean reps with zero form breakdown).'
+      coachingDirective: 'Base Accumulation: Aim for RPE 8.0 (stop when you could do ~2 more clean reps with zero form breakdown).'
     };
   }
 
@@ -261,9 +161,6 @@
     const calvesOrLegsSore = getZoneSorenessLevel(ctx, 'calves') >= 2 || getZoneSorenessLevel(ctx, 'quads') >= 2 || getZoneSorenessLevel(ctx, 'posterior') >= 2;
     const avgRpe7 = Number(compiledModel?.fatigue?.avgRpe7d ?? 8.0);
     const forceDeload = Boolean(compiledModel?.fatigue?.shouldAutoDeload);
-    const bio = computeAthleteBiometricsFromCtx(ctx, todayIso);
-    const isMasters40 = bio.age != null && bio.age >= 40;
-    const isHeavierRunner = (bio.weightLbs || 0) >= 210;
 
     if (modality === 'pilates_yoga') {
       const isRestorative = hasSwap || forceDeload || (trainerCap !== null && trainerCap <= 7.0) || calvesOrLegsSore || hasBackOrLowerInj || avgRpe7 >= 8.8;
@@ -350,7 +247,7 @@
       durationMins: dur,
       targetRpe: 'RPE 7.5',
       sessionHeadline: `★ AI PRESCRIPTION: ${dur}-MIN STEADY AEROBIC RUN / WALK`,
-      paceIntentGuidance: `Use your ${dur}-minute window for a steady Zone-2 aerobic effort (RPE 7.5, ≤1.5% incline)—run at a smooth ~170 SPM cadence${isHeavierRunner || isMasters40 ? ` (quick light steps protect calves & joints${bio.weightLbs ? ` at ${bio.weightLbs} lb` : ''})` : ''} or mix walk breaks so effort stays controlled for the full ${dur} minutes.`,
+      paceIntentGuidance: `Use your ${dur}-minute window for a steady Zone-2 aerobic effort (RPE 7.5, ≤1.5% incline)—run at a smooth ~170 SPM cadence or mix walk breaks as needed so your effort stays controlled for the full ${dur} minutes.`,
       blocks: [
         { phase: '1. Step 0 Tibialis & Ankle Prep', mins: `${warmupMins} min`, cue: 'Wall Tibialis raises + ankle glides before stepping on belt.' },
         { phase: '2. Progressive Warm-Up Jog', mins: '5 min', cue: 'Easy conversational pace at 0.5%–1.0% incline.' },
@@ -449,8 +346,6 @@
   global.BasementEngine = {
     LIFT_NAME_ALIASES,
     resolveCanonicalLiftName,
-    computeAthleteBiometricsFromCtx,
-    computeColdStartPrescription,
     normalizeMesocyclePhase,
     parseTrainerDirectives,
     getZoneSorenessLevel,
