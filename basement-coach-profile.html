@@ -493,10 +493,10 @@
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-sm font-black text-white">Non-Gym "Real Life" Physical Load</h2>
-            <span class="text-[10px] text-slate-400">Active physical stressors parsed by AI or added below</span>
+            <span class="text-[10px] text-slate-400">AI summarizes daily activity &amp; derives Pro Trainer signals</span>
           </div>
           <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">
-            {{ (context.externalLifeLoads || []).length }} ACTIVE
+            {{ normalizedLifeLoads.length }} ACTIVE
           </span>
         </div>
         <div class="flex gap-1.5">
@@ -504,30 +504,43 @@
             v-model="newLifeLoadText"
             @keyup.enter="addCustomLifeLoad"
             type="text"
-            placeholder="Add active life load (e.g., Flag football league, Yard work, Travel)..."
+            placeholder="Describe daily load (e.g., On feet all day with kids & errands, Yard work)..."
             class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
           />
           <button
             type="button"
             @click="addCustomLifeLoad"
-            :disabled="!newLifeLoadText.trim()"
+            :disabled="!newLifeLoadText.trim() || lifeLoadAdding"
             class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black disabled:opacity-40 shrink-0"
           >
-            + Add
+            {{ lifeLoadAdding ? 'AI...' : '+ Add' }}
           </button>
         </div>
-        <div v-if="(context.externalLifeLoads || []).length === 0" class="text-xs text-slate-400 text-center py-1.5">
+        <div v-if="normalizedLifeLoads.length === 0" class="text-xs text-slate-400 text-center py-1.5">
           No active non-gym physical loads logged.
         </div>
-        <div v-else class="flex flex-wrap gap-1.5">
-          <span
-            v-for="item in (context.externalLifeLoads || [])"
-            :key="item"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/20 border border-amber-400 text-amber-200"
+        <div v-else class="space-y-1.5">
+          <div
+            v-for="(item, idx) in normalizedLifeLoads"
+            :key="item.id || idx"
+            class="p-2.5 rounded-xl bg-amber-950/25 border border-amber-500/40 flex items-start justify-between gap-2"
           >
-            <span>{{ item }}</span>
-            <button type="button" @click="toggleLifeLoad(item)" class="text-amber-300 hover:text-white font-black">&times;</button>
-          </span>
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-black text-amber-200">{{ item.label }}</span>
+                <span class="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  {{ item.loadLevel || 'moderate' }} load
+                </span>
+              </div>
+              <p v-if="item.signalSummary" class="text-[10px] text-slate-300 leading-snug">
+                🧠 <strong class="text-emerald-300">Trainer Signal:</strong> {{ item.signalSummary }}
+              </p>
+              <p v-if="item.rawNote" class="text-[9px] text-slate-400 italic truncate">
+                "{{ item.rawNote }}"
+              </p>
+            </div>
+            <button type="button" @click="removeLifeLoad(idx)" title="Remove load" class="w-6 h-6 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-amber-300 hover:text-rose-300 font-bold text-xs flex items-center justify-center shrink-0">&times;</button>
+          </div>
         </div>
       </div>
 
@@ -582,9 +595,14 @@
                 />
                 <button type="button" @click="saveEditGuardrail(idx)" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 text-[10px] font-black">Save</button>
               </div>
-              <p v-else @click="startEditGuardrail(idx, rule.label)" class="text-xs leading-snug cursor-pointer" :class="rule.active ? 'text-slate-100 font-medium' : 'text-slate-400 line-through'">
-                {{ rule.label }}
-              </p>
+              <div v-else @click="startEditGuardrail(idx, rule.label)" class="cursor-pointer space-y-0.5">
+                <p class="text-xs leading-snug" :class="rule.active ? 'text-slate-100 font-bold' : 'text-slate-400 line-through'">
+                  {{ rule.label }}
+                </p>
+                <p v-if="rule.signalSummary && rule.active" class="text-[10px] text-emerald-300/90 leading-snug">
+                  🧠 {{ rule.signalSummary }}
+                </p>
+              </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
@@ -694,9 +712,14 @@
                 />
                 <button type="button" @click="saveEditPreference(idx)" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 text-[10px] font-black">Save</button>
               </div>
-              <p v-else @click="startEditPreference(idx, pref.label)" class="text-xs leading-snug cursor-pointer" :class="pref.active ? 'text-slate-100 font-medium' : 'text-slate-400 line-through'">
-                {{ pref.label }}
-              </p>
+              <div v-else @click="startEditPreference(idx, pref.label)" class="cursor-pointer space-y-0.5">
+                <p class="text-xs leading-snug" :class="pref.active ? 'text-slate-100 font-bold' : 'text-slate-400 line-through'">
+                  {{ pref.label }}
+                </p>
+                <p v-if="pref.signalSummary && pref.active" class="text-[10px] text-indigo-300/90 leading-snug">
+                  🧠 {{ pref.signalSummary }}
+                </p>
+              </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
@@ -1154,10 +1177,84 @@
           };
         });
 
+        const lifeLoadAdding = ref(false);
+
+        function normalizeLifeLoadList(rawList) {
+          if (!Array.isArray(rawList)) return [];
+          return rawList
+            .map((item, idx) => {
+              if (window.BasementDB && typeof window.BasementDB.normalizeProfileSignalItem === 'function') {
+                return window.BasementDB.normalizeProfileSignalItem(item, 'life_load', idx);
+              }
+              if (typeof item === 'string') {
+                const clean = item.trim();
+                return clean ? { id: `life-${idx}`, label: clean, signalSummary: '', loadLevel: 'moderate', fatigueWeight: 3, active: true } : null;
+              }
+              return item && item.label ? item : null;
+            })
+            .filter(Boolean);
+        }
+
+        const normalizedLifeLoads = computed(() => normalizeLifeLoadList(context.value.externalLifeLoads));
+
+        async function distillProfileSignalWithAi(rawText, category) {
+          const fallback = (window.BasementDB && typeof window.BasementDB.inferProfileSignalLocally === 'function')
+            ? window.BasementDB.inferProfileSignalLocally(rawText, category, 0)
+            : { id: `${category}-${Date.now()}`, label: rawText.slice(0, 48), signalSummary: '', regions: [], loadLevel: 'moderate', fatigueWeight: category === 'life_load' ? 3 : 0, coachingRule: '', rawNote: rawText, active: true };
+
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) return fallback;
+
+          const catInstruction = category === 'life_load'
+            ? 'a non-gym daily real-life physical load (e.g. occupation, childcare/housework on feet all day, yard work, commute, stress)'
+            : (category === 'guardrail'
+              ? 'a chronic joint/anatomical guardrail or injury boundary'
+              : 'a training schedule, modality, or workout cadence preference');
+
+          try {
+            const res = await window.BasementAI.generateText({
+              jsonMode: true,
+              timeoutMs: 10000,
+              prompt: `Summarize this user input describing ${catInstruction} into a concise pill label and an actionable Pro Trainer signal.
+User input: "${rawText}"
+Return ONLY valid JSON:
+{
+  "label": "Short, clean 3-6 word summary title (e.g., 'On Feet All Day (Errands & Home)', 'Knee Sensitivity on Deep Lunges', 'Max 2 Consecutive Lift Days')",
+  "signalSummary": "1 concise phrase explaining how the Pro Trainer adapts workouts, warm-ups, recovery, or RPE (e.g., 'High daily step/standing load · Prioritizes calf/shin prep & manages lower-body fatigue')",
+  "regions": ["subset of: quads, hamstrings, glutes, lats, upper_back, chest, front_delts, side_delts, rear_delts, calves, tibialis, adductors, abductors, core"],
+  "loadLevel": "low" | "moderate" | "high",
+  "fatigueWeight": number (0 for guardrails/preferences; 1 to 5 for daily life loads based on physical/CNS fatigue),
+  "coachingRule": "short snake_case rule tag"
+}`
+            });
+            if (res.ok && res.text) {
+              const parsed = JSON.parse(res.text);
+              if (parsed.label) {
+                return {
+                  id: `${category}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  label: String(parsed.label).trim(),
+                  signalSummary: String(parsed.signalSummary || fallback.signalSummary || '').trim(),
+                  regions: Array.isArray(parsed.regions) && parsed.regions.length ? parsed.regions : fallback.regions,
+                  loadLevel: ['low', 'moderate', 'high'].includes(parsed.loadLevel) ? parsed.loadLevel : fallback.loadLevel,
+                  fatigueWeight: category === 'life_load' && typeof parsed.fatigueWeight === 'number'
+                    ? Math.max(1, Math.min(5, Math.round(parsed.fatigueWeight)))
+                    : fallback.fatigueWeight,
+                  coachingRule: String(parsed.coachingRule || fallback.coachingRule || '').trim(),
+                  rawNote: rawText.trim().toLowerCase() !== String(parsed.label).trim().toLowerCase() ? rawText.trim() : '',
+                  active: true
+                };
+              }
+            }
+          } catch (_e) {}
+          return fallback;
+        }
+
         function normalizeGuardrailList(rawList) {
           if (!Array.isArray(rawList)) return [];
           return rawList
             .map((item, idx) => {
+              if (window.BasementDB && typeof window.BasementDB.normalizeProfileSignalItem === 'function') {
+                return window.BasementDB.normalizeProfileSignalItem(item, 'guardrail', idx);
+              }
               if (typeof item === 'string') {
                 const clean = item.trim();
                 return clean ? { id: `guard-${idx}-${clean.slice(0, 12)}`, label: clean, active: true } : null;
@@ -1168,6 +1265,7 @@
                 return {
                   id: item.id || `guard-${idx}`,
                   label,
+                  signalSummary: item.signalSummary || '',
                   region: item.region || 'general',
                   active: item.active !== false
                 };
@@ -1180,15 +1278,16 @@
         const normalizedGuardrails = computed(() => normalizeGuardrailList(context.value.chronicGuardrails));
         const activeGuardrailCount = computed(() => normalizedGuardrails.value.filter((g) => g.active).length);
 
-        function addGuardrailRule() {
-          const label = newGuardrailText.value.trim();
-          if (!label) return;
+        async function addGuardrailRule() {
+          const raw = newGuardrailText.value.trim();
+          if (!raw) return;
+          newGuardrailText.value = '';
+          const distilled = await distillProfileSignalWithAi(raw, 'guardrail');
           const list = normalizeGuardrailList(context.value.chronicGuardrails);
-          if (!list.some((g) => g.label.toLowerCase() === label.toLowerCase())) {
-            list.push({ id: `guard-${Date.now()}`, label, active: true });
+          if (!list.some((g) => g.label.toLowerCase() === distilled.label.toLowerCase())) {
+            list.push(distilled);
           }
           context.value.chronicGuardrails = list;
-          newGuardrailText.value = '';
           saveContext(true);
         }
 
@@ -1228,6 +1327,9 @@
           const base = Array.isArray(rawList) ? rawList : [];
           return base
             .map((item, idx) => {
+              if (window.BasementDB && typeof window.BasementDB.normalizeProfileSignalItem === 'function') {
+                return window.BasementDB.normalizeProfileSignalItem(item, 'preference', idx);
+              }
               if (typeof item === 'string') {
                 const clean = item.trim();
                 return clean ? { id: `pref-${idx}-${clean.slice(0, 12)}`, label: clean, active: true } : null;
@@ -1238,6 +1340,7 @@
                 return {
                   id: item.id || `pref-${idx}`,
                   label,
+                  signalSummary: item.signalSummary || '',
                   active: item.active !== false
                 };
               }
@@ -1251,24 +1354,26 @@
 
         function syncLegacyCadenceFlagsFromPreferences(prefList) {
           if (!context.value.modalityPreferences) context.value.modalityPreferences = {};
-          const activeLabels = prefList.filter((p) => p.active).map((p) => p.label.toLowerCase());
-          const hasNoB2bRun = activeLabels.some((l) => /never run 2 days|no back-to-back run|not run two days|48h run/i.test(l));
+          const activeLabels = prefList.filter((p) => p.active).map((p) => `${p.label} ${p.coachingRule || ''}`.toLowerCase());
+          const hasNoB2bRun = activeLabels.some((l) => /never run 2 days|no back-to-back run|not run two days|48h run|no_back_to_back_runs/i.test(l));
           context.value.modalityPreferences.preventBackToBackRuns = hasNoB2bRun;
-          const maxLiftMatch = activeLabels.join(' | ').match(/(?:max|no more than)\s*(\d)\s*consecutive\s*lift|never\s*lift\s*(\d)\s*days/);
+          const maxLiftMatch = activeLabels.join(' | ').match(/(?:max|no more than)\s*(\d)\s*consecutive\s*lift|never\s*lift\s*(\d)\s*days|max_2_consecutive_lift/);
           if (maxLiftMatch) {
-            const n = Number(maxLiftMatch[1] || maxLiftMatch[2]);
+            const n = Number(maxLiftMatch[1] || maxLiftMatch[2] || 2);
             context.value.modalityPreferences.maxConsecutiveLiftDays = n > 0 ? (maxLiftMatch[2] ? Math.max(1, n - 1) : n) : 2;
           } else {
             context.value.modalityPreferences.maxConsecutiveLiftDays = null;
           }
         }
 
-        function appendTrainingPreferenceLine(prefText) {
-          const clean = String(prefText || '').trim();
-          if (!clean) return false;
+        function appendTrainingPreferenceLine(prefInput) {
+          const itemObj = (prefInput && typeof prefInput === 'object')
+            ? normalizePreferenceList([prefInput])[0]
+            : normalizePreferenceList([String(prefInput || '').trim()])[0];
+          if (!itemObj || !itemObj.label) return false;
           const list = normalizePreferenceList(context.value.trainingPreferences);
-          if (!list.some((item) => item.label.toLowerCase() === clean.toLowerCase())) {
-            list.push({ id: `pref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: clean, active: true });
+          if (!list.some((item) => item.label.toLowerCase() === itemObj.label.toLowerCase())) {
+            list.push(itemObj);
             context.value.trainingPreferences = list;
             syncLegacyCadenceFlagsFromPreferences(list);
             return true;
@@ -1276,14 +1381,13 @@
           return false;
         }
 
-        function addPreferenceRule() {
-          const label = newPreferenceText.value.trim();
-          if (!label) return;
-          if (appendTrainingPreferenceLine(label)) {
-            newPreferenceText.value = '';
+        async function addPreferenceRule() {
+          const raw = newPreferenceText.value.trim();
+          if (!raw) return;
+          newPreferenceText.value = '';
+          const distilled = await distillProfileSignalWithAi(raw, 'preference');
+          if (appendTrainingPreferenceLine(distilled)) {
             saveContext(true);
-          } else {
-            newPreferenceText.value = '';
           }
         }
 
@@ -1331,6 +1435,7 @@
             ...loaded,
             primaryGoal: { ...defaultCtx().primaryGoal, ...(loaded.primaryGoal || {}) },
             modalityPreferences: mergedModPrefs,
+            externalLifeLoads: normalizeLifeLoadList(loaded.externalLifeLoads),
             chronicGuardrails: normalizeGuardrailList(loaded.chronicGuardrails),
             trainingPreferences: normalizePreferenceList(loaded.trainingPreferences)
           };
@@ -1363,7 +1468,7 @@
           const activeInjs = (Array.isArray(ctx.activeTemporaryInjuries) ? ctx.activeTemporaryInjuries : [])
             .filter((i) => i && (!i.expiresAt || i.expiresAt >= today));
           const injText = activeInjs.map((i) => `${i.name || ''} ${i.region || ''}`.toLowerCase()).join(' | ');
-          const lifeText = (Array.isArray(ctx.externalLifeLoads) ? ctx.externalLifeLoads : []).join(' | ').toLowerCase();
+          const lifeText = normalizeLifeLoadList(ctx.externalLifeLoads).map((x) => `${x.label} ${x.signalSummary || ''} ${x.coachingRule || ''}`).join(' | ').toLowerCase();
           const soreness = ctx.sorenessMap || {};
 
           if (/calf|shin|tibialis|achilles|plantar|ankle|heel|running/.test(`${goalLow} ${guardText} ${injText}`) || soreness['Calves & Shins']) {
@@ -1420,6 +1525,7 @@
 
         function saveContext(notify = false) {
           if (!window.BasementDB) return;
+          context.value.externalLifeLoads = normalizeLifeLoadList(context.value.externalLifeLoads);
           context.value.chronicGuardrails = normalizeGuardrailList(context.value.chronicGuardrails);
           context.value.trainingPreferences = normalizePreferenceList(context.value.trainingPreferences);
           syncLegacyCadenceFlagsFromPreferences(context.value.trainingPreferences);
@@ -1573,36 +1679,42 @@
           saveContext(true);
         }
 
-        function toggleLifeLoad(item) {
-          const list = Array.isArray(context.value.externalLifeLoads) ? [...context.value.externalLifeLoads] : [];
-          const idx = list.indexOf(item);
-          if (idx >= 0) list.splice(idx, 1);
-          else list.push(item);
+        function removeLifeLoad(idx) {
+          const list = normalizeLifeLoadList(context.value.externalLifeLoads);
+          list.splice(idx, 1);
           context.value.externalLifeLoads = list;
-          saveContext();
+          saveContext(true);
         }
 
-        function addCustomLifeLoad() {
-          const clean = newLifeLoadText.value.trim();
-          if (!clean) return;
-          const list = Array.isArray(context.value.externalLifeLoads) ? [...context.value.externalLifeLoads] : [];
-          if (!list.some((x) => x.toLowerCase() === clean.toLowerCase())) {
-            list.push(clean);
-            context.value.externalLifeLoads = list;
-            saveContext(true);
-          }
+        async function addCustomLifeLoad() {
+          const raw = newLifeLoadText.value.trim();
+          if (!raw || lifeLoadAdding.value) return;
+          lifeLoadAdding.value = true;
           newLifeLoadText.value = '';
+          try {
+            const distilled = await distillProfileSignalWithAi(raw, 'life_load');
+            const list = normalizeLifeLoadList(context.value.externalLifeLoads);
+            if (!list.some((x) => x.label.toLowerCase() === distilled.label.toLowerCase())) {
+              list.push(distilled);
+              context.value.externalLifeLoads = list;
+              saveContext(true);
+            }
+          } finally {
+            lifeLoadAdding.value = false;
+          }
         }
 
         const interviewLoading = ref(false);
         const interviewStatusMsg = ref('');
 
-        function appendChronicGuardrailLine(ruleText) {
-          const clean = String(ruleText || '').trim();
-          if (!clean) return false;
+        function appendChronicGuardrailLine(ruleInput) {
+          const itemObj = (ruleInput && typeof ruleInput === 'object')
+            ? normalizeGuardrailList([ruleInput])[0]
+            : normalizeGuardrailList([String(ruleInput || '').trim()])[0];
+          if (!itemObj || !itemObj.label) return false;
           const list = normalizeGuardrailList(context.value.chronicGuardrails);
-          if (!list.some((item) => item.label.toLowerCase() === clean.toLowerCase())) {
-            list.push({ id: `guard-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: clean, active: true });
+          if (!list.some((item) => item.label.toLowerCase() === itemObj.label.toLowerCase())) {
+            list.push(itemObj);
             context.value.chronicGuardrails = list;
             return true;
           }
@@ -1725,12 +1837,12 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   contents: [{ parts: [{ text: `Extract profile updates from the user's free-form statement: "${text}".
-Analyze their exact words and route every detail cleanly:
-- Joint, anatomical, or chronic injury boundaries -> chronicGuardrails
-- Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences
-- Non-gym physical stressors (e.g. flag football, yard work, travel, long shifts) -> externalLifeLoads
+Distill verbose descriptions into concise 3-6 word pill labels AND a 1-line Pro Trainer signal explaining how workouts, warm-ups, recovery, or RPE should adapt:
+- Joint, anatomical, or chronic injury boundaries -> chronicGuardrails: [{ "label": "Short title", "signalSummary": "How trainer adapts", "regions": [...], "coachingRule": "snake_case" }]
+- Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences: [{ "label": "Short title", "signalSummary": "How trainer adapts", "coachingRule": "snake_case" }]
+- Non-gym physical stressors (e.g. on feet all day with kids/errands, desk job, yard work, travel, long shifts) -> externalLifeLoads: [{ "label": "Short title", "signalSummary": "How trainer adapts", "regions": [...], "loadLevel": "low"|"moderate"|"high", "fatigueWeight": 1-5, "coachingRule": "snake_case" }]
 - Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
-Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), temporaryInjury (optional {name, region, days, attribution, contributingContext}).` }] }],
+Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails, trainingPreferences, externalLifeLoads, temporaryInjury.` }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
@@ -1775,13 +1887,18 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
                   });
                 }
                 if (Array.isArray(parsed.externalLifeLoads)) {
-                  if (!Array.isArray(context.value.externalLifeLoads)) context.value.externalLifeLoads = [];
-                  parsed.externalLifeLoads.forEach((lbl) => {
-                    if (lbl && !context.value.externalLifeLoads.includes(lbl)) {
-                      context.value.externalLifeLoads.push(lbl);
-                      updatedFields.push(`Life Load (${lbl})`);
+                  const list = normalizeLifeLoadList(context.value.externalLifeLoads);
+                  parsed.externalLifeLoads.forEach((rawItem) => {
+                    const normItem = normalizeLifeLoadList([rawItem])[0];
+                    if (normItem && normItem.label && !list.some((x) => x.label.toLowerCase() === normItem.label.toLowerCase())) {
+                      if (!normItem.rawNote && text.length > normItem.label.length + 12) {
+                        normItem.rawNote = text;
+                      }
+                      list.push(normItem);
+                      updatedFields.push(`Life Load (${normItem.label})`);
                     }
                   });
+                  context.value.externalLifeLoads = list;
                 }
                 if (parsed.temporaryInjury && parsed.temporaryInjury.name) {
                   const exp = new Date();
@@ -1862,7 +1979,7 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
           newInjuryName, newInjuryRegion, newInjuryDays, newInjuryAttribution, newInjuryContext, attributionOptions,
           normalizedInjuries, activeInjuryCount, activeToleranceBaselinesList, addInjury, removeInjury,
           domsZones,
-          newLifeLoadText, addCustomLifeLoad, toggleLifeLoad, normalizedGuardrails, activeGuardrailCount,
+          newLifeLoadText, lifeLoadAdding, normalizedLifeLoads, addCustomLifeLoad, removeLifeLoad, normalizedGuardrails, activeGuardrailCount,
           newGuardrailText, addGuardrailRule, toggleGuardrailActive, removeGuardrailRule,
           editingGuardrailIdx, editingGuardrailDraft, startEditGuardrail, saveEditGuardrail,
           availableHubModalities, isHubModalityEnabled, toggleHubModalityOption,

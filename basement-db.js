@@ -154,6 +154,166 @@
     };
   }
 
+  function normalizeProfileSignalItem(item, category = 'life_load', idx = 0) {
+    if (!item) return null;
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (!clean) return null;
+      return inferProfileSignalLocally(clean, category, idx);
+    }
+    if (typeof item === 'object') {
+      const rawNote = String(item.rawNote || item.raw || '').trim();
+      const label = String(item.label || item.rule || item.name || rawNote || '').trim();
+      if (!label) return null;
+      const inferred = inferProfileSignalLocally(rawNote || label, category, idx);
+      return {
+        id: item.id || `${category}-${idx}-${label.slice(0, 10).replace(/\W+/g, '_')}`,
+        label,
+        signalSummary: String(item.signalSummary || inferred.signalSummary || '').trim(),
+        regions: Array.isArray(item.regions) && item.regions.length ? item.regions : inferred.regions,
+        loadLevel: item.loadLevel || inferred.loadLevel || 'moderate',
+        fatigueWeight: typeof item.fatigueWeight === 'number' && !Number.isNaN(item.fatigueWeight) ? item.fatigueWeight : inferred.fatigueWeight,
+        coachingRule: String(item.coachingRule || inferred.coachingRule || '').trim(),
+        rawNote: rawNote && rawNote.toLowerCase() !== label.toLowerCase() ? rawNote : (item.rawNote || ''),
+        active: item.active !== false
+      };
+    }
+    return null;
+  }
+
+  function inferProfileSignalLocally(rawText, category = 'life_load', idx = 0) {
+    const clean = String(rawText || '').trim();
+    const low = clean.toLowerCase();
+    const regions = [];
+    if (/feet|foot|stand|standing|walk|errand|calf|calves|shin|ankle|plantar|heel/.test(low)) regions.push('calves', 'tibialis');
+    if (/hip|glute|sit|sitting|desk|commute|drive/.test(low)) regions.push('quads', 'glutes');
+    if (/back|lumbar|spine|yard|shovel|lift|carry|kid|toddler|chore/.test(low)) regions.push('core', 'hamstrings');
+    if (/knee|squat|lunge|stair/.test(low)) regions.push('quads');
+    if (/shoulder|rotator|overhead|press|reach/.test(low)) regions.push('side_delts', 'rear_delts');
+    const uniqRegions = [...new Set(regions)];
+
+    if (category === 'life_load') {
+      let label = clean.length <= 42 ? clean : clean.slice(0, 39).trim() + '...';
+      let signalSummary = 'Factors background daily physical fatigue into readiness & recovery';
+      let loadLevel = 'moderate';
+      let fatigueWeight = 3;
+      let coachingRule = 'moderate_daily_load';
+
+      if (/on (?:my |her |his )?feet|standing all day|running errands|errands|housewife|housework|chores|chasing kids|kids/.test(low)) {
+        label = /errand|kid|chore|house/.test(low) ? 'On Feet All Day (Errands & Home)' : 'On Feet All Day (Standing Load)';
+        signalSummary = 'High daily step/standing load · Prioritizes calf/shin prep & caps lower-body fatigue';
+        loadLevel = 'high';
+        fatigueWeight = 4;
+        coachingRule = 'standing_lower_leg_fatigue';
+      } else if (/desk|sit|sitting|office|computer|commute|drive/.test(low)) {
+        label = /commute|drive/.test(low) ? 'Desk Job & Long Commute' : 'Sedentary Desk Job';
+        signalSummary = 'Tight hip flexors & thoracic spine · Triggers Step 0 hip & upper-back openers';
+        loadLevel = 'low';
+        fatigueWeight = 1;
+        coachingRule = 'desk_hip_thoracic_opener';
+      } else if (/yard|labor|construction|manual|warehouse|heavy/.test(low)) {
+        label = 'Heavy Physical Labor / Yard Work';
+        signalSummary = 'High lumbar & grip fatigue · Protects lower back from heavy hinge overload';
+        loadLevel = 'high';
+        fatigueWeight = 5;
+        coachingRule = 'protect_lumbar_heavy_labor';
+      } else if (/stress|poor sleep|newborn|baby|travel/.test(low)) {
+        label = /travel/.test(low) ? 'Travel & Schedule Disruption' : 'High Life Stress / Recovery Drain';
+        signalSummary = 'Elevated CNS stress · Caps peak RPE & favors restorative pacing';
+        loadLevel = 'high';
+        fatigueWeight = 4;
+        coachingRule = 'cns_stress_rpe_cap';
+      }
+
+      return {
+        id: `life-${Date.now()}-${idx}`,
+        label,
+        signalSummary,
+        regions: uniqRegions.length ? uniqRegions : ['core'],
+        loadLevel,
+        fatigueWeight,
+        coachingRule,
+        rawNote: clean.toLowerCase() !== label.toLowerCase() ? clean : '',
+        active: true
+      };
+    }
+
+    if (category === 'guardrail') {
+      let label = clean.length <= 54 ? clean : clean.slice(0, 51).trim() + '...';
+      let signalSummary = 'Enforces joint-safe exercise filtering & warm-up prep';
+      let coachingRule = 'joint_protection';
+      if (/shin|calf|calves|achilles|plantar|ankle/.test(low)) {
+        if (clean.length > 54) label = 'Lower-Leg / Shin & Achilles Protection';
+        signalSummary = 'Enforces 48h run spacing, ≤1.5% incline, & tibialis/hip stabilizer armor';
+        coachingRule = 'lower_leg_running_armor';
+      } else if (/back|lumbar|spine|sciatica/.test(low)) {
+        if (clean.length > 54) label = 'Lower-Back Spine-Sparing Guardrail';
+        signalSummary = 'Swaps heavy unsupported hinges/rows for chest-supported & glute-bridge options';
+        coachingRule = 'lumbar_shear_protection';
+      } else if (/knee|patella|meniscus/.test(low)) {
+        if (clean.length > 54) label = 'Knee-Friendly Joint Guardrail';
+        signalSummary = 'Limits deep forward knee shear & prioritizes glute/posterior-chain loading';
+        coachingRule = 'knee_shear_protection';
+      } else if (/shoulder|rotator|impingement|overhead/.test(low)) {
+        if (clean.length > 54) label = 'Shoulder & Rotator Cuff Guardrail';
+        signalSummary = 'Keeps presses in 30° scapular plane & prioritizes external rotation';
+        coachingRule = 'shoulder_capsule_protection';
+      }
+      return {
+        id: `guard-${Date.now()}-${idx}`,
+        label,
+        signalSummary,
+        regions: uniqRegions.length ? uniqRegions : ['general'],
+        loadLevel: 'moderate',
+        fatigueWeight: 0,
+        coachingRule,
+        rawNote: clean.toLowerCase() !== label.toLowerCase() ? clean : '',
+        active: true
+      };
+    }
+
+    // preference
+    let label = clean.length <= 54 ? clean : clean.slice(0, 51).trim() + '...';
+    let signalSummary = 'Guides weekly modality rotation & circuit scheduling';
+    let coachingRule = 'schedule_preference';
+    if (/never.*3.*day|no.*3.*consecutive|not.*lift.*3|max.*2.*lift/.test(low)) {
+      if (clean.length > 54) label = 'Max 2 Consecutive Lift Days';
+      signalSummary = 'Auto-rotates to cardio/mobility after 2 straight lifting days';
+      coachingRule = 'max_2_consecutive_lift_days';
+    } else if (/never.*run.*2|no back-to-back run|not run two days|48h run/.test(low)) {
+      if (clean.length > 54) label = 'No Back-to-Back Running Days';
+      signalSummary = 'Requires ≥48h recovery between runs; offers Walk or Row on consecutive days';
+      coachingRule = 'no_back_to_back_runs';
+    } else if (/pilates|yoga/.test(low)) {
+      if (clean.length > 54) label = 'Include Pilates / Yoga Sessions';
+      signalSummary = 'Enables Pilates / Yoga modality pill & schedules core/mobility sessions';
+      coachingRule = 'include_pilates_yoga';
+    } else if (/circuit|round/.test(low)) {
+      if (clean.length > 54) label = '3-Round Full-Circuit Format';
+      signalSummary = 'Sequences 6–7 stations repeated across 3 rounds within target window';
+      coachingRule = 'circuit_3_rounds';
+    }
+    return {
+      id: `pref-${Date.now()}-${idx}`,
+      label,
+      signalSummary,
+      regions: uniqRegions,
+      loadLevel: 'low',
+      fatigueWeight: 0,
+      coachingRule,
+      rawNote: clean.toLowerCase() !== label.toLowerCase() ? clean : '',
+      active: true
+    };
+  }
+
+  function extractLifeLoadTexts(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .map((item, idx) => normalizeProfileSignalItem(item, 'life_load', idx))
+      .filter((x) => x && x.active !== false)
+      .map((x) => `${x.label} (${x.signalSummary})`);
+  }
+
   // Single unified /100 readiness calculation used across Module 1, Module 2, and Module 4
   function computeReadinessScore(ctxObj, strengthLogsArr, cardioLogsArr, saunaLogsArr, todayIsoOverride) {
     const todayIso = todayIsoOverride || _localTodayIso(0);
@@ -174,8 +334,11 @@
       .filter((i) => i && i.active !== false && (!i.expiresAt || i.expiresAt >= todayIso));
     score -= 4 * activeInj.length;
 
-    const lifeCount = Array.isArray(ctx.externalLifeLoads) ? ctx.externalLifeLoads.length : 0;
-    score -= 3 * lifeCount;
+    const lifeItems = (Array.isArray(ctx.externalLifeLoads) ? ctx.externalLifeLoads : [])
+      .map((item, idx) => normalizeProfileSignalItem(item, 'life_load', idx))
+      .filter((x) => x && x.active !== false);
+    const lifePenalty = lifeItems.reduce((sum, x) => sum + (Number(x.fatigueWeight) || 3), 0);
+    score -= Math.min(14, lifePenalty);
 
     Object.values(ctx.sorenessMap || {}).forEach((v) => {
       if (v === 1 || v === 'Tight') score -= 2;
@@ -1550,6 +1713,9 @@
   global.BasementDB = {
     STORAGE_KEYS,
     DEFAULT_COACH_CONTEXT,
+    normalizeProfileSignalItem,
+    inferProfileSignalLocally,
+    extractLifeLoadTexts,
     computeAthleteBiometrics,
     computeReadinessScore,
     compileAthleteAnalytics,

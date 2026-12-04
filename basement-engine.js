@@ -159,7 +159,10 @@
   function buildSessionEffortGameplan({ ctx, directives, compiledModel, recent7dSetsCount = 0 }) {
     const phase = normalizeMesocyclePhase(ctx?.mesocyclePhase);
     const sleep = ctx?.sleepHours != null ? Number(ctx.sleepHours) : Number(ctx?.dailyBiometrics?.sleepHours ?? 7.5);
-    const highStress = (ctx?.externalLifeLoads || []).some((x) => /stress|exhaust|poor sleep/i.test(String(x)));
+    const highStress = (ctx?.externalLifeLoads || []).some((x) => {
+      const txt = typeof x === 'string' ? x : `${x?.label || ''} ${x?.signalSummary || ''} ${x?.coachingRule || ''}`;
+      return /stress|exhaust|poor sleep|cns_stress/i.test(txt);
+    });
     const avgRpe7 = Number(compiledModel?.fatigue?.avgRpe7d ?? 8.0);
     const trainerCap = directives?.targetRpeCap != null && Number(directives.targetRpeCap) < 8.0
       ? Number(directives.targetRpeCap)

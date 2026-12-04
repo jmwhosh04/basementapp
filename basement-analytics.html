@@ -782,7 +782,9 @@ Recent Lifts: ${recentLifts}
 Recent Cardio (with AI Pick vs. Actual Audit): ${recentCardioAudit}
 Recent Check-In / Post-Workout Notes: ${recentNotes}
 Active Soreness Map: ${JSON.stringify(coachCtx.value.sorenessMap || {})}
-Active Guardrails: ${JSON.stringify(coachCtx.value.chronicGuardrails || [])}
+Active Guardrails & Signals: ${JSON.stringify((coachCtx.value.chronicGuardrails || []).map((g) => typeof g === 'string' ? g : `${g.label}${g.signalSummary ? ' -> ' + g.signalSummary : ''}`))}
+Real-Life Physical Loads & Signals: ${JSON.stringify((coachCtx.value.externalLifeLoads || []).map((x) => typeof x === 'string' ? x : `${x.label}${x.signalSummary ? ' -> ' + x.signalSummary : ''}`))}
+Training Preferences & Signals: ${JSON.stringify((coachCtx.value.trainingPreferences || []).map((p) => typeof p === 'string' ? p : `${p.label}${p.signalSummary ? ' -> ' + p.signalSummary : ''}`))}
 
 Return ONLY valid JSON with these exact keys:
 {

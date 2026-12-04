@@ -3059,7 +3059,10 @@
           const activeInjs = (coachCtx.value.activeTemporaryInjuries || [])
             .filter(i => i && (!i.expiresAt || i.expiresAt >= todayIso.value));
           const injText = activeInjs.map(i => `${i.name || ''} ${i.region || ''}`.toLowerCase()).join(' | ');
-          const lifeText = (coachCtx.value.externalLifeLoads || []).join(' | ').toLowerCase();
+          const lifeText = (coachCtx.value.externalLifeLoads || [])
+            .map((x) => (typeof x === 'string' ? x : `${x?.label || ''} ${x?.signalSummary || ''} ${x?.coachingRule || ''} ${(x?.regions || []).join(' ')}`))
+            .join(' | ')
+            .toLowerCase();
           const checkInText = (todayPreWorkoutNoteObj.value?.transcript || '').toLowerCase();
           const combined = `${goalLow} ${guardText} ${injText} ${lifeText} ${checkInText}`;
 
@@ -3226,7 +3229,10 @@
           const activeInjuries = (coachCtx.value.activeTemporaryInjuries || []).filter(i => i && (!i.expiresAt || i.expiresAt >= todayIso.value));
           const activeGuards = (coachCtx.value.chronicGuardrails || []).filter(g => (typeof g === 'string' ? Boolean(g.trim()) : g && g.active !== false));
           const activeGuardLow = activeGuards.map(g => (typeof g === 'string' ? g : `${g.label || ''} ${g.region || ''}`).toLowerCase()).join(' | ');
-          const activeLifeLow = (coachCtx.value.externalLifeLoads || []).join(' | ').toLowerCase();
+          const activeLifeLow = (coachCtx.value.externalLifeLoads || [])
+            .map((x) => (typeof x === 'string' ? x : `${x?.label || ''} ${x?.signalSummary || ''} ${x?.coachingRule || ''}`))
+            .join(' | ')
+            .toLowerCase();
 
           const hasLumbarLoad = recent72hCardioMiles.value >= 3.0 ||
             /yard|labor|lumbar|lower back/.test(activeLifeLow) ||
@@ -3869,7 +3875,10 @@ Return ONLY valid JSON:
               .map((c) => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`);
             const activeGuards = (coachCtx.value.chronicGuardrails || [])
               .filter((g) => (typeof g === 'string' ? true : g.active !== false))
-              .map((g) => (typeof g === 'string' ? g : g.label));
+              .map((g) => (typeof g === 'string' ? g : (g.signalSummary ? `${g.label} (${g.signalSummary})` : g.label)));
+            const activeLifeSignals = (coachCtx.value.externalLifeLoads || [])
+              .filter((x) => (typeof x === 'string' ? true : x.active !== false))
+              .map((x) => (typeof x === 'string' ? x : (x.signalSummary ? `${x.label}: ${x.signalSummary}` : x.label)));
             const activeInjs = (coachCtx.value.activeTemporaryInjuries || [])
               .filter((i) => !i.expiresAt || i.expiresAt >= todayIso.value)
               .map((i) => `${i.name} (${i.region})`);
@@ -3895,6 +3904,7 @@ STRICT CONSTRAINTS:
 - Active Primary Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}" (Target RPE: ${sessionEffortGameplan.value.baseRpe}).
 - Latest Pro Trainer Coaching Note: "${trainerDirectivesState.value?.coachTakeSummary || 'None'}".
 - Active Chronic Guardrails: ${JSON.stringify(activeGuards)}.
+- Active Daily Real-Life Physical Loads & Signals: ${JSON.stringify(activeLifeSignals)}.
 - Active Temporary Injuries: ${JSON.stringify(activeInjs)}.
 - Adaptive Tissue Tolerance Baselines: ${JSON.stringify(coachCtx.value.tissueToleranceBaselines || {})}.
 - Today's Soreness Map: ${JSON.stringify(coachCtx.value.sorenessMap || {})}.
