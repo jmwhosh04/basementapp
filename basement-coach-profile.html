@@ -455,24 +455,34 @@
         </div>
         <div v-if="editingBiometrics" class="grid grid-cols-2 gap-2">
           <label class="text-[10px] text-slate-400 font-bold">
+            Biological Sex
+            <select v-model="context.sex" @change="saveContext(true)" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white">
+              <option :value="null">Unset</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </label>
+          <label class="text-[10px] text-slate-400 font-bold">
             Birthdate
-            <input v-model="context.birthDate" @change="saveContext()" type="date" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
+            <input v-model="context.birthDate" @change="saveContext(true)" type="date" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
           </label>
           <label class="text-[10px] text-slate-400 font-bold">
             Weight (lbs)
-            <input v-model.number="context.weightLbs" @change="saveContext()" type="number" min="70" max="450" placeholder="lbs" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
+            <input v-model.number="context.weightLbs" @change="saveContext(true)" type="number" min="70" max="450" placeholder="lbs" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
           </label>
-          <label class="text-[10px] text-slate-400 font-bold">
-            Height (ft)
-            <input v-model.number="context.heightFeet" @change="saveContext()" type="number" min="3" max="8" placeholder="ft" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
-          </label>
-          <label class="text-[10px] text-slate-400 font-bold">
-            Height (in)
-            <input v-model.number="context.heightInches" @change="saveContext()" type="number" min="0" max="11" placeholder="in" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
-          </label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="text-[10px] text-slate-400 font-bold">
+              Height (ft)
+              <input v-model.number="context.heightFeet" @change="saveContext(true)" type="number" min="3" max="8" placeholder="ft" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
+            </label>
+            <label class="text-[10px] text-slate-400 font-bold">
+              (in)
+              <input v-model.number="context.heightInches" @change="saveContext(true)" type="number" min="0" max="11" placeholder="in" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
+            </label>
+          </div>
         </div>
         <div v-else class="text-xs text-slate-300 font-mono">
-          {{ athleteAge ? `${athleteAge} yrs • ` : '' }}{{ context.weightLbs ? `${context.weightLbs} lbs` : 'Weight unset' }} •
+          {{ context.sex ? (context.sex === 'female' ? 'Female • ' : 'Male • ') : 'Sex unset • ' }}{{ athleteAge ? `${athleteAge} yrs • ` : '' }}{{ context.weightLbs ? `${context.weightLbs} lbs` : 'Weight unset' }} •
           {{ context.heightFeet ? `${context.heightFeet}'${context.heightInches || 0}"` : 'Height unset' }} •
           {{ context.birthDate ? `DOB ${context.birthDate}` : 'DOB unset' }}
         </div>
@@ -1603,6 +1613,14 @@
           const lower = text.toLowerCase();
           const updates = [];
 
+          if (/\b(female|woman|girl|wife|she\/her|i am a woman|i'm a woman)\b/.test(lower)) {
+            context.value.sex = 'female';
+            updates.push('Sex (Female)');
+          } else if (/\b(male|man|guy|husband|he\/him|i am a man|i'm a man)\b/.test(lower)) {
+            context.value.sex = 'male';
+            updates.push('Sex (Male)');
+          }
+
           const isoDate = text.match(/\b(19\d{2}|20\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])\b/);
           const usDate = text.match(/\b(0?[1-9]|1[0-2])\/(0?[1-9]|[12]\d|3[01])\/(19\d{2}|20\d{2})\b/);
           const monthMap = { jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03', apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07', aug: '08', august: '08', sep: '09', sept: '09', september: '09', oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12' };
@@ -1712,13 +1730,17 @@ Analyze their exact words and route every detail cleanly:
 - Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences
 - Non-gym physical stressors (e.g. flag football, yard work, travel, long shifts) -> externalLifeLoads
 - Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
-Return ONLY JSON with optional keys: birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), temporaryInjury (optional {name, region, days, attribution, contributingContext}).` }] }],
+Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails (array of concise strings), trainingPreferences (array of concise strings), externalLifeLoads (array of concise strings), temporaryInjury (optional {name, region, days, attribution, contributingContext}).` }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
               if (res.ok) {
                 const data = await res.json();
                 const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+                if (parsed.sex === 'female' || parsed.sex === 'male') {
+                  context.value.sex = parsed.sex;
+                  if (!updatedFields.some((u) => u.startsWith('Sex'))) updatedFields.push(`Sex (${parsed.sex === 'female' ? 'Female' : 'Male'})`);
+                }
                 if (parsed.birthDate) { context.value.birthDate = parsed.birthDate; if (!updatedFields.some((u) => u.startsWith('DOB'))) updatedFields.push(`DOB (${parsed.birthDate})`); }
                 if (parsed.weightLbs) { context.value.weightLbs = Number(parsed.weightLbs); if (!updatedFields.some((u) => u.startsWith('Weight'))) updatedFields.push(`Weight (${parsed.weightLbs} lbs)`); }
                 if (parsed.heightFeet) { context.value.heightFeet = Number(parsed.heightFeet); context.value.heightInches = Number(parsed.heightInches || 0); if (!updatedFields.some((u) => u.startsWith('Height'))) updatedFields.push(`Height (${parsed.heightFeet}'${parsed.heightInches || 0}")`); }
