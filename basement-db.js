@@ -897,7 +897,7 @@
     return { ok: true };
   }
 
-  async function syncLogsToCloud(logsArr, cardioArr, saunaArr, trainerNotesArr) {
+  async function syncLogsToCloud(logsArr, cardioArr, saunaArr, trainerNotesArr, activityArr) {
     const user = getCurrentUser();
     if (!user || !user.id) return { ok: false, reason: 'not_signed_in' };
     saveUserCacheSnapshot(user.id);
@@ -1083,7 +1083,7 @@
       }
     }
 
-    const actList = Array.isArray(arguments[4]) ? arguments[4] : readJson(STORAGE_KEYS.ACTIVITY_LOGS, null);
+    const actList = Array.isArray(activityArr) ? activityArr : readJson(STORAGE_KEYS.ACTIVITY_LOGS, null);
     if (Array.isArray(actList)) {
       const keepA = new Set(actList.map((x) => String(x.id)));
       const delA = (tombstones.activity_logs || []).filter((id) => id && !keepA.has(String(id)));
@@ -1148,7 +1148,8 @@
     const cardio = readJson(STORAGE_KEYS.CARDIO_LOGS, []);
     const sauna = readJson(STORAGE_KEYS.SAUNA_LOGS, []);
     const notes = readJson(STORAGE_KEYS.TRAINER_NOTES, []);
-    const logRes = await syncLogsToCloud(logs, cardio, sauna, notes);
+    const activities = readJson(STORAGE_KEYS.ACTIVITY_LOGS, []);
+    const logRes = await syncLogsToCloud(logs, cardio, sauna, notes, activities);
     const customCat = readJson(STORAGE_KEYS.CUSTOM_CATALOG, []);
     if (Array.isArray(customCat)) {
       for (const item of customCat) {

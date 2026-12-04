@@ -341,7 +341,7 @@
           <h3 class="text-xs font-black text-white">Acute:Chronic Workload Ratio (ACWR) &amp; Fatigue</h3>
           <span
             class="px-2 py-0.5 rounded font-mono text-[10px] font-black"
-            :class="compiledModel.acwr.status === 'danger_spike' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : (compiledModel.acwr.status === 'elevated_caution' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40')"
+            :class="compiledModel.acwr.status === 'insufficient_history' ? 'bg-slate-800 text-slate-300 border border-slate-700' : (compiledModel.acwr.status === 'danger_spike' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : (compiledModel.acwr.status === 'elevated_caution' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'))"
           >
             {{ compiledModel.acwr.status === 'insufficient_history' ? 'BUILDING BASELINE' : (compiledModel.acwr.status === 'danger_spike' ? '⚠️ SPIKE (>1.5)' : (compiledModel.acwr.status === 'elevated_caution' ? 'CAUTION (1.3–1.5)' : '✓ SWEET SPOT (0.8–1.3)')) }}
           </span>
@@ -1168,7 +1168,7 @@ Return ONLY valid JSON:
 
             if (res.ok && res.text) {
               const parsed = JSON.parse(res.text || '{}');
-              if (Array.isArray(parsed.findings) && parsed.findings.length > 0) {
+              if (Array.isArray(parsed.findings)) {
                 const payload = {
                   lastScannedAt: new Date().toISOString(),
                   logCountAtScan: totalLogs,
@@ -1182,7 +1182,9 @@ Return ONLY valid JSON:
                   }
                 }
                 if (force) {
-                  syncToast.value = `✓ Deep AI Correlation Audit complete (${payload.findings.length} patterns cached)!`;
+                  syncToast.value = payload.findings.length > 0
+                    ? `✓ Deep AI Correlation Audit complete (${payload.findings.length} patterns cached)!`
+                    : '✓ Deep AI Audit complete (no strong anomalies yet; cached for 30 days).';
                   setTimeout(() => { syncToast.value = ''; }, 2400);
                 }
               }
@@ -1307,9 +1309,13 @@ Return ONLY valid JSON:
               const recentCardio = cardioLogs.value.slice(0, 6).map((c) => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`).join('; ');
               const recentNotes = trainerNotes.value.slice(0, 5).map((n) => `${n.date} (${n.phase}): ${n.transcript}`).join('; ');
               const injuryCtx = JSON.stringify(allHistoricalInjuries.value);
+              const athleteBio = (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function')
+                ? window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value)
+                : { descriptor: 'home-gym athlete', longevityNotes: [] };
               const res = await window.BasementAI.generateText({
                 prompt: `You are an experienced personal trainer answering your client's question based on their actual training data, check-in notes, and injury history. Speak directly, insightfully, and practically (2-4 sentences—do not just dump a list of stats).
 Client Question: "${q}"
+Athlete Anthropometrics & Age Profile: ${athleteBio.descriptor} (${athleteBio.longevityNotes.join('; ') || 'standard longevity & joint-health focus'})
 Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (Phase: ${coachCtx.value.mesocyclePhase || 'Accumulation'})
 7d Rollup: ${rollup7d.value.sets} sets, Avg RPE ${rollup7d.value.avgRpe}, ${rollup7d.value.runMiles} mi run/walk, ${rollup7d.value.rowMins}m row, ${rollup7d.value.saunaMins}m sauna.
 Injury History & Attribution: ${injuryCtx}

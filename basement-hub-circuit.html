@@ -98,7 +98,7 @@
                   ⏸️ In-Progress Circuit Saved Today ({{ todayIso }})
                 </span>
                 <p class="text-xs font-bold text-white mt-0.5">
-                  Left off at Round {{ savedTodayCircuitProgress.round }}/{{ coachCtx.mesocyclePhase.rounds }}, Station {{ savedTodayCircuitProgress.stationIndex + 1 }}/{{ savedTodayCircuitProgress.stations.length }}
+                  Left off at Round {{ savedTodayCircuitProgress.round }}/{{ totalRoundsCount }}, Station {{ savedTodayCircuitProgress.stationIndex + 1 }}/{{ savedTodayCircuitProgress.stations.length }}
                   <span v-if="savedTodayCircuitProgress.stations[savedTodayCircuitProgress.stationIndex]">({{ savedTodayCircuitProgress.stations[savedTodayCircuitProgress.stationIndex].name }})</span>.
                 </p>
               </div>
@@ -730,7 +730,7 @@
               <div class="p-2 rounded-xl bg-slate-950/90 border border-slate-800">
                 <span class="text-[9px] font-bold uppercase text-slate-400 block">Est. Duration</span>
                 <span class="text-xs font-mono font-black text-white">~{{ estimatedCircuitMinutes }} Mins</span>
-                <span class="text-[9px] font-mono text-slate-300 block">{{ coachCtx.mesocyclePhase.rounds }} Rds &times; {{ activeCircuitStations.length }} St</span>
+                <span class="text-[9px] font-mono text-slate-300 block">{{ totalRoundsCount }} Rds &times; {{ activeCircuitStations.length }} St</span>
               </div>
               <div class="p-2 rounded-xl bg-slate-950/90 border border-slate-800">
                 <span class="text-[9px] font-bold uppercase text-slate-400 block">50-lb Cap Focus</span>
@@ -789,7 +789,7 @@
             >
               <span>&#9654; START CIRCUIT (~{{ estimatedCircuitMinutes }} MIN &bull; STEP 0 + {{ activeCircuitStations.length }} STATIONS)</span>
               <span class="text-[10px] font-mono font-bold opacity-85 mt-0.5">
-                Fits your {{ userWindowMin }}–{{ userWindowMax }}m preference ({{ stepZeroPrimerList.length }} Warm-Up Drills &rarr; {{ coachCtx.mesocyclePhase.rounds }} Rounds)
+                Fits your {{ userWindowMin }}–{{ userWindowMax }}m preference ({{ stepZeroPrimerList.length }} Warm-Up Drills &rarr; {{ totalRoundsCount }} Rounds)
               </span>
             </button>
           </template>
@@ -800,7 +800,7 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">
-                Today's Suggested Circuit &bull; {{ coachCtx.mesocyclePhase.rounds }} Rounds
+                Today's Suggested Circuit &bull; {{ totalRoundsCount }} Rounds
                 <span v-if="aiCircuitSourceTag" class="ml-1 px-1.5 py-0.2 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono text-[8px]">{{ aiCircuitSourceTag }}</span>
               </span>
               <h2 class="text-sm font-black text-white">{{ activeCircuitStations.length }}-Station Anti-Overload Lineup (~{{ estimatedCircuitMinutes }} Min)</h2>
@@ -1032,7 +1032,7 @@
 
           <div v-if="customCircuitList.length > 0" class="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2">
             <div class="flex items-center justify-between text-[10px] font-bold uppercase text-amber-300">
-              <span>Your Custom Lineup ({{ customCircuitList.length }} Stations &bull; {{ coachCtx.mesocyclePhase.rounds }} Rounds)</span>
+              <span>Your Custom Lineup ({{ customCircuitList.length }} Stations &bull; {{ totalRoundsCount }} Rounds)</span>
               <button @click="customCircuitList = []" class="text-rose-400 hover:underline">Clear All</button>
             </div>
             <div class="space-y-1.5">
@@ -1466,7 +1466,7 @@
         <section v-if="guidedStage === 'complete'" class="p-4 rounded-2xl bg-slate-900 border-2 border-emerald-500/60 space-y-4 shadow-2xl">
           <div class="text-center space-y-1">
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-mono font-black text-emerald-300 uppercase">
-              Circuit Complete &bull; {{ coachCtx.mesocyclePhase.rounds }} Rounds Logged
+              Circuit Complete &bull; {{ totalRoundsCount }} Rounds Logged
             </span>
             <h2 class="text-xl font-black text-white">Awesome Basement Session!</h2>
             <p class="text-xs text-slate-300">
@@ -1661,7 +1661,7 @@
                 SET {{ currentOverallSetNumber }}/{{ totalCircuitSetsCount }}
               </span>
               <span class="text-[10px] font-mono font-bold text-slate-400">
-                Rd {{ currentRound }}/{{ coachCtx.mesocyclePhase.rounds }} &bull; St {{ currentStationIndex + 1 }}/{{ activeCircuitStations.length }}
+                Rd {{ currentRound }}/{{ totalRoundsCount }} &bull; St {{ currentStationIndex + 1 }}/{{ activeCircuitStations.length }}
               </span>
               <span v-if="guidedState === 'resting' && nextPreviewStation" class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[9px] font-mono font-black text-sky-300">
                 NEXT UP: {{ nextPreviewStation.name }}
@@ -2544,7 +2544,7 @@
 
         const activeTodayModality = computed(() => selectedTodayModality.value || recommendedDailyModality.value.mode);
         const estimatedCircuitMinutes = computed(() => {
-          const rds = coachCtx.value.mesocyclePhase?.rounds || 3;
+          const rds = totalRoundsCount.value;
           const stCount = activeCircuitStations.value.length || 6;
           return Math.round(4 + rds * stCount * 1.6);
         });
@@ -3802,7 +3802,8 @@ Return ONLY valid JSON:
           const injStr = JSON.stringify((coachCtx.value.activeTemporaryInjuries || []).map(i => `${i.id}:${i.region}:${i.expiresAt}`));
           const capStr = String(trainerDirectivesState.value?.targetRpeCap ?? '');
           const dirStr = JSON.stringify(trainerDirectivesState.value?.autoInjectLifts || []);
-          return `basement_ai_circuit_${todayIso.value}_${bioStr}_${gTitle}_${phaseId}_r${readiness}_cap${capStr}_${domsStr}_${noteStr}_${injStr}_${dirStr}`;
+          const recentLogsSig = `${workoutLogs.value.length}_${workoutLogs.value[0]?.id || '0'}_${cardioLogs.value.length}_${cardioLogs.value[0]?.id || '0'}_f${compiledAthleteModel.value?.fatigue?.score ?? 25}`;
+          return `basement_ai_circuit_${todayIso.value}_${bioStr}_${gTitle}_${phaseId}_r${readiness}_cap${capStr}_${recentLogsSig}_${domsStr}_${noteStr}_${injStr}_${dirStr}`;
         };
 
         const generateAiCircuitAndBlindSpots = async (forceRefresh = false) => {
@@ -3954,7 +3955,9 @@ Return ONLY valid JSON:
                     : 0;
                   const clampedReps = Math.max(5, Math.min(30, Math.round(Number(rawSt.plannedReps) || meta.reps || 10)));
                   const clampedRest = Math.max(25, Math.min(90, Math.round(Number(rawSt.restSeconds) || 45)));
-                  const targetRpeNum = Number(sessionEffortGameplan.value.baseRpe) || 8.0;
+                  const capVal = activeTrainerRpeCap.value;
+                  const rawTargetRpe = Number(sessionEffortGameplan.value.baseRpe) || 8.0;
+                  const targetRpeNum = capVal !== null ? Math.min(rawTargetRpe, capVal) : rawTargetRpe;
 
                   resolvedStations.push({
                     name: cleanName,
@@ -4497,7 +4500,7 @@ Return ONLY valid JSON:
             currentStationIndex.value++;
             persistActiveCircuitProgress('circuit');
             speakGuidedBriefingForCurrentStep();
-          } else if (currentRound.value < (coachCtx.value.mesocyclePhase?.rounds || 3)) {
+          } else if (currentRound.value < totalRoundsCount.value) {
             currentRound.value++;
             currentStationIndex.value = 0;
             persistActiveCircuitProgress('circuit');
@@ -4724,7 +4727,7 @@ Return ONLY valid JSON:
             : { regions: ['core', 'glutes'], impactLevel: 'moderate', systemicLoad: 'moderate', injuryRiskFlags: [], notes: notesVal };
 
           activityLogs.value.unshift({
-            id: 'act-' + Date.now(),
+            id: 'act-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
             date: selectedCalendarDate.value,
             label: cleanLabel,
             durationMin: mins,
@@ -4800,7 +4803,7 @@ Return ONLY valid JSON:
           try {
             const parsed = parseActivityFromSpeech(text);
             activityLogs.value.unshift({
-              id: 'act-' + Date.now(),
+              id: 'act-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
               date: todayIso.value,
               label: parsed.label,
               durationMin: parsed.mins,

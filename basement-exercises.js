@@ -3026,7 +3026,7 @@
       "core"
     ],
     "secondaryMovers": [
-      "shoulders",
+      "side_delts",
       "glutes"
     ],
     "quickCue": "Rotate through your ribcage and shoulders while keeping your front knee completely still.",
@@ -3035,7 +3035,7 @@
     "cue": "1. Set up in a half-kneeling stance sideways to a high band anchor (outside knee up).\n2. Grip the band with straight arms above your inside shoulder.\n3. Rotate your ribcage diagonally downward to pull hands toward your outside hip pocket.\n4. Control the return upward without letting your front knee wobble.",
     "trap": "The 'Hip-Sway Chop' Trap: Swinging the hips side-to-side instead of rotating the thoracic spine.",
     "science": "Integrates diagonal oblique slings across the torso while stabilizing the pelvis.",
-    "muscles": "Core & Obliques, shoulders, Glutes",
+    "muscles": "Core & Obliques, Side Delts, Glutes",
     "weight": 0,
     "reps": 12
   },

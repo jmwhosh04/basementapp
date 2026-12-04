@@ -1854,10 +1854,24 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
                   if (!updatedFields.some((u) => u.startsWith('Sex'))) updatedFields.push(`Sex (${parsed.sex === 'female' ? 'Female' : 'Male'})`);
                 }
                 if (parsed.birthDate) { context.value.birthDate = parsed.birthDate; if (!updatedFields.some((u) => u.startsWith('DOB'))) updatedFields.push(`DOB (${parsed.birthDate})`); }
-                if (parsed.weightLbs) { context.value.weightLbs = Number(parsed.weightLbs); if (!updatedFields.some((u) => u.startsWith('Weight'))) updatedFields.push(`Weight (${parsed.weightLbs} lbs)`); }
-                if (parsed.heightFeet) { context.value.heightFeet = Number(parsed.heightFeet); context.value.heightInches = Number(parsed.heightInches || 0); if (!updatedFields.some((u) => u.startsWith('Height'))) updatedFields.push(`Height (${parsed.heightFeet}'${parsed.heightInches || 0}")`); }
+                if (parsed.weightLbs != null) {
+                  const wNum = Number(parsed.weightLbs);
+                  if (Number.isFinite(wNum) && wNum >= 70 && wNum <= 450) {
+                    context.value.weightLbs = wNum;
+                    if (!updatedFields.some((u) => u.startsWith('Weight'))) updatedFields.push(`Weight (${wNum} lbs)`);
+                  }
+                }
+                if (parsed.heightFeet != null) {
+                  const ftNum = Math.round(Number(parsed.heightFeet));
+                  const inNum = Math.max(0, Math.min(11, Math.round(Number(parsed.heightInches || 0))));
+                  if (Number.isFinite(ftNum) && ftNum >= 3 && ftNum <= 8) {
+                    context.value.heightFeet = ftNum;
+                    context.value.heightInches = inNum;
+                    if (!updatedFields.some((u) => u.startsWith('Height'))) updatedFields.push(`Height (${ftNum}'${inNum}")`);
+                  }
+                }
                 if (parsed.primaryGoalTitle) { context.value.primaryGoal.title = parsed.primaryGoalTitle; if (!updatedFields.some((u) => u.startsWith('1° Goal'))) updatedFields.push(`1° Goal (${parsed.primaryGoalTitle})`); }
-                if (parsed.secondaryGoalTitle) { context.value.secondaryGoal = { title: parsed.secondaryGoalTitle, allocation: 30 }; updatedFields.push(`2° Goal (${parsed.secondaryGoalTitle})`); }
+                if (parsed.secondaryGoalTitle) { context.value.secondaryGoal = { title: parsed.secondaryGoalTitle, allocation: 30, focusArea: 'dynamic_strength' }; updatedFields.push(`2° Goal (${parsed.secondaryGoalTitle})`); }
                 if (parsed.targetDaysPerWeek) context.value.modalityPreferences.targetDaysPerWeek = Number(parsed.targetDaysPerWeek);
                 if (parsed.targetDurationMin) context.value.targetDurationMin = Number(parsed.targetDurationMin);
                 if (parsed.targetDurationMax) context.value.targetDurationMax = Number(parsed.targetDurationMax);
