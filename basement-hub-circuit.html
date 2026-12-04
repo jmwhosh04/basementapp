@@ -4291,7 +4291,7 @@ Return ONLY valid JSON:
             const explanation = (meta.quickCue || meta.topCue || primer.reason || '').replace(/[.]+$/, '');
             const caution = formatCautionForSpeech(meta.trap).replace(/[.]+$/, '');
             const script = `Warm-up drill ${currentPrimerIndex.value + 1}: ${cleanTitle}. ${explanation}.${caution ? ` Watch out for: ${caution}.` : ''}`;
-            speakTextOutLoud(script, 'guided-circuit', { rateHint: 'calm, clear warm-up coach' });
+            speakTextOutLoud(script, 'guided-circuit', { rateHint: 'upbeat, brisk warm-up coach' });
             return;
           }
           if (guidedStage.value === 'circuit' && guidedState.value === 'ready') {

@@ -536,10 +536,10 @@
 
       const isQuestion = phrase.endsWith('?');
       const isCaution = /^(caution|watch out|trap|warning)/i.test(phrase);
-      utter.rate = isCaution ? 0.94 : 1.01;
-      utter.pitch = isQuestion ? 1.06 : (isCaution ? 0.97 : 1.01);
+      utter.rate = isCaution ? 1.12 : 1.18;
+      utter.pitch = isQuestion ? 1.07 : (isCaution ? 1.01 : 1.04);
 
-      const pauseAfterMs = /[.!?]$/.test(phrase) ? 240 : 140;
+      const pauseAfterMs = /[.!?]$/.test(phrase) ? 110 : 60;
 
       utter.onend = () => {
         if (token !== _speechToken) return;
@@ -590,6 +590,7 @@
         source.connect(ctx.destination);
         _activeBufferSource = source;
         _activeAudioUrl = wavUrl;
+        source.playbackRate.value = 1.08;
         source.onended = () => {
           if (_activeBufferSource === source) _activeBufferSource = null;
           if (_activeAudioUrl === wavUrl) {
@@ -609,6 +610,7 @@
     }
     _activeAudioUrl = wavUrl;
     _activeAudio = new Audio(wavUrl);
+    _activeAudio.playbackRate = 1.08;
     _activeAudio.onended = () => {
       if (_activeAudioUrl === wavUrl) {
         try { URL.revokeObjectURL(wavUrl); } catch (_e) {}
@@ -626,7 +628,7 @@
     return true;
   }
 
-  async function speakText(text, { onEnd = null, voiceName = 'Kore', rateHint = 'energetic, encouraging personal trainer' } = {}) {
+  async function speakText(text, { onEnd = null, voiceName = 'Puck', rateHint = 'upbeat, brisk, confident strength coach' } = {}) {
     const clean = _normalizeTextForSpeech(text);
     if (!clean) return;
     stopSpeech();
@@ -660,7 +662,7 @@
                 parts: [{
                   text: clean,
                   speechMetadata: {
-                    style: `Encouraging, natural personal trainer (${rateHint}) with warm human cadence and clear pauses at punctuation`
+                    style: `Upbeat, brisk, professional athletic trainer (${rateHint}). Speak at a lively, crisp 1.15x conversational tempo with positive gym-floor energy, tight punctuation pauses, and zero theatrical drama or slowness.`
                   }
                 }]
               }],
@@ -672,7 +674,7 @@
           : {
               contents: [{
                 parts: [{
-                  text: `Speak like an encouraging personal trainer (${rateHint}): ${clean}`
+                  text: `Speak at a brisk, upbeat, professional athletic coach pace with positive energy and zero slowness or drama (${rateHint}): ${clean}`
                 }]
               }],
               generationConfig: {
