@@ -1399,55 +1399,265 @@
 
           <!-- Logged Entries for Selected Date -->
           <div class="space-y-1.5 pt-1">
-            <div v-for="act in selectedDateActivityLogs" :key="act.id" class="p-2.5 rounded-xl bg-fuchsia-950/25 border border-fuchsia-500/40 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <span class="font-bold text-fuchsia-300">🏈 {{ act.label }} ({{ act.durationMin }}m • RPE {{ act.perceivedRpe }})</span>
-                <span class="text-[10px] font-mono text-fuchsia-200/80 block">
-                  Sport/Life Lane • Impact: {{ act.extra?.impactLevel || 'moderate' }} • Systemic: {{ act.extra?.systemicLoad || 'moderate' }}
-                  <template v-if="act.extra?.regions && act.extra.regions.length"> • Dominant: {{ act.extra.regions.join(', ') }}</template>
-                </span>
-              </div>
-              <button @click="deleteActivityLog(act.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
-            </div>
-            <div v-for="s in selectedDateSaunaLogs" :key="s.id" class="p-2.5 rounded-xl bg-orange-950/25 border border-orange-500/40 flex items-center justify-between">
-              <div>
-                <span class="font-bold text-orange-300">🔥 {{ s.duration }} min Traditional Sauna</span>
-                <span class="text-[10px] font-mono text-orange-200/80 block">{{ s.timing }} &bull; Logged on {{ s.date }}</span>
-              </div>
-              <button @click="deleteSaunaLog(s.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
-            </div>
-
-            <div v-for="c in selectedDateCardioLogs" :key="c.id" class="p-2.5 rounded-xl bg-slate-950 border border-amber-500/30 flex items-center justify-between">
-              <div>
-                <span class="font-bold" :class="(c.modality || '').includes('Row') ? 'text-sky-300' : 'text-amber-300'">
-                  {{ (c.modality || '').includes('Row') ? '🚣' : '🏃' }} {{ c.modality }}
-                  <span v-if="c.duration" class="font-mono text-white">({{ c.duration }} min)</span>
-                </span>
-                <span class="text-[10px] font-mono text-slate-400 block">
-                  <template v-if="(c.modality || '').includes('Row')">
-                    Resistance {{ c.resistance ?? 12 }} &bull; {{ c.meters ? c.meters + 'm' : '' }}<span v-if="c.rpe"> &bull; RPE {{ c.rpe }}</span>
-                  </template>
-                  <template v-else>
-                    <template v-if="c.distance">{{ c.distance }} miles &bull; </template>{{ c.incline }}% incline<span v-if="c.rpe"> &bull; RPE {{ c.rpe }}</span>
-                  </template>
-                </span>
-              </div>
-              <button @click="deleteCardioLog(c.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
-            </div>
-
-            <div v-for="l in selectedDateStrengthLogs" :key="l.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-              <div class="flex items-center gap-2 cursor-pointer" @click="openFormCardByName(l.exercise)">
-                <img :src="getExercisePhoto(l.exercise, 'top')" class="w-8 h-8 rounded object-cover border border-slate-700" />
-                <div>
-                  <span class="font-bold text-white underline decoration-dotted">{{ l.exercise }}</span>
-                  <span class="text-[10px] font-mono text-emerald-400 block">
-                    <template v-if="l.bandLevel">{{ l.bandLevel }} &bull; {{ l.reps }} reps</template>
-                    <template v-else>{{ l.weight }} lb &times; {{ l.reps }} reps</template>
-                    &bull; RPE {{ l.rpe }}
+            <!-- Activity Logs -->
+            <div v-for="act in selectedDateActivityLogs" :key="act.id" class="p-2.5 rounded-xl bg-fuchsia-950/25 border border-fuchsia-500/40 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="font-bold text-fuchsia-300">🏈 {{ act.label }} ({{ act.durationMin }}m • RPE {{ act.perceivedRpe }})</span>
+                  <span class="text-[10px] font-mono text-fuchsia-200/80 block">
+                    Sport/Life Lane • Impact: {{ act.extra?.impactLevel || 'moderate' }} • Systemic: {{ act.extra?.systemicLoad || 'moderate' }}
+                    <template v-if="act.extra?.regions && act.extra.regions.length"> • Dominant: {{ act.extra.regions.join(', ') }}</template>
                   </span>
                 </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" @click="startEditCalendarEntry('activity', act)" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-fuchsia-500/40 text-fuchsia-200 font-bold text-[10px]">
+                    {{ editingLogItem && editingLogItem.id === act.id ? 'Close' : '✎ Edit' }}
+                  </button>
+                  <button type="button" @click="deleteActivityLog(act.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
+                </div>
               </div>
-              <button @click="deleteStrengthLog(l.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
+              <div v-if="editingLogItem && editingLogItem.type === 'activity' && editingLogItem.id === act.id" class="p-2.5 rounded-xl bg-slate-950 border border-fuchsia-500/50 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Date</label>
+                    <input v-model="editingLogItem.date" type="date" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-[11px]" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Activity</label>
+                    <input v-model="editingLogItem.label" type="text" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-fuchsia-300 mb-1">Minutes</label>
+                    <input v-model.number="editingLogItem.durationMin" type="number" min="5" max="360" step="5" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Effort (1–10)</label>
+                    <input v-model.number="editingLogItem.perceivedRpe" type="number" min="1" max="10" step="0.5" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Notes</label>
+                  <input v-model="editingLogItem.notes" type="text" placeholder="Optional context..." class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs" />
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" @click="saveEditedCalendarEntry" :disabled="editLogSaving" class="flex-1 py-1.5 rounded-lg bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black text-[11px] disabled:opacity-50">
+                    {{ editLogSaving ? 'Saving...' : '✓ Save Changes' }}
+                  </button>
+                  <button type="button" @click="cancelEditCalendarEntry" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sauna Logs -->
+            <div v-for="s in selectedDateSaunaLogs" :key="s.id" class="p-2.5 rounded-xl bg-orange-950/25 border border-orange-500/40 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-orange-300">🔥 {{ s.duration }} min Traditional Sauna</span>
+                  <span class="text-[10px] font-mono text-orange-200/80 block">{{ s.timing }} &bull; Logged on {{ s.date }}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" @click="startEditCalendarEntry('sauna', s)" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-orange-500/40 text-orange-200 font-bold text-[10px]">
+                    {{ editingLogItem && editingLogItem.id === s.id ? 'Close' : '✎ Edit' }}
+                  </button>
+                  <button type="button" @click="deleteSaunaLog(s.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
+                </div>
+              </div>
+              <div v-if="editingLogItem && editingLogItem.type === 'sauna' && editingLogItem.id === s.id" class="p-2.5 rounded-xl bg-slate-950 border border-orange-500/50 space-y-2">
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Date</label>
+                    <input v-model="editingLogItem.date" type="date" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-[10px]" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-orange-300 mb-1">Minutes</label>
+                    <input v-model.number="editingLogItem.duration" type="number" min="5" max="60" step="1" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Timing</label>
+                    <select v-model="editingLogItem.timing" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px]">
+                      <option value="Post-Lift">Post-Lift</option>
+                      <option value="Post-Run">Post-Run / Walk</option>
+                      <option value="Standalone Recovery">Standalone Recovery</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" @click="saveEditedCalendarEntry" :disabled="editLogSaving" class="flex-1 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-[11px] disabled:opacity-50">
+                    {{ editLogSaving ? 'Saving...' : '✓ Save Changes' }}
+                  </button>
+                  <button type="button" @click="cancelEditCalendarEntry" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cardio Logs -->
+            <div v-for="c in selectedDateCardioLogs" :key="c.id" class="p-2.5 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold" :class="(c.modality || '').includes('Row') ? 'text-sky-300' : 'text-amber-300'">
+                    {{ (c.modality || '').includes('Row') ? '🚣' : '🏃' }} {{ c.modality }}
+                    <span v-if="c.duration" class="font-mono text-white">({{ c.duration }} min)</span>
+                  </span>
+                  <span class="text-[10px] font-mono text-slate-400 block">
+                    <template v-if="(c.modality || '').includes('Row')">
+                      Resistance {{ c.resistance ?? 12 }} &bull; {{ c.meters ? c.meters + 'm' : '' }}<span v-if="c.rpe"> &bull; RPE {{ c.rpe }}</span>
+                    </template>
+                    <template v-else-if="/pilates|yoga/i.test(c.modality || '')">
+                      {{ c.extra?.focusStyle || c.modality }}<span v-if="c.rpe"> &bull; RPE {{ c.rpe }}</span>
+                    </template>
+                    <template v-else>
+                      <template v-if="c.distance">{{ c.distance }} miles &bull; </template>{{ c.incline ?? 0 }}% incline<span v-if="c.rpe"> &bull; RPE {{ c.rpe }}</span>
+                    </template>
+                  </span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" @click="startEditCalendarEntry('cardio', c)" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-200 font-bold text-[10px]">
+                    {{ editingLogItem && editingLogItem.id === c.id ? 'Close' : '✎ Edit' }}
+                  </button>
+                  <button type="button" @click="deleteCardioLog(c.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
+                </div>
+              </div>
+              <div v-if="editingLogItem && editingLogItem.type === 'cardio' && editingLogItem.id === c.id" class="p-2.5 rounded-xl bg-slate-900/90 border border-amber-500/50 space-y-2">
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Date</label>
+                    <input v-model="editingLogItem.date" type="date" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-[10px]" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Modality</label>
+                    <select v-model="editingLogItem.modality" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px]">
+                      <option value="Rowing">Rowing</option>
+                      <option value="Treadmill Run">Treadmill Run</option>
+                      <option value="Treadmill Walk">Treadmill Walk</option>
+                      <option value="Outdoor Run">Outdoor Run / Walk</option>
+                      <option value="Mat Pilates">Mat Pilates</option>
+                      <option value="Reformer Pilates">Reformer Pilates</option>
+                      <option value="Vinyasa / Flow Yoga">Vinyasa / Flow Yoga</option>
+                      <option value="Restorative Mobility Yoga">Restorative Mobility Yoga</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-amber-300 mb-1">Minutes</label>
+                    <input v-model.number="editingLogItem.duration" type="number" min="5" max="180" step="1" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                </div>
+                <div v-if="editingLogItem.modality === 'Rowing'" class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-sky-300 mb-1">Resistance (1–30)</label>
+                    <input v-model.number="editingLogItem.resistance" type="number" min="1" max="30" step="1" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-sky-300 font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Meters (Opt)</label>
+                    <input v-model.number="editingLogItem.meters" type="number" min="0" max="50000" step="100" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">RPE</label>
+                    <input v-model.number="editingLogItem.rpe" type="number" min="1" max="10" step="0.5" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                </div>
+                <div v-else class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-amber-300 mb-1">Incline %</label>
+                    <input v-model.number="editingLogItem.incline" type="number" min="0" max="15" step="0.5" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-amber-500/50 text-amber-300 font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Miles (Opt)</label>
+                    <input v-model.number="editingLogItem.distance" type="number" min="0" max="50" step="0.1" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">RPE</label>
+                    <input v-model.number="editingLogItem.rpe" type="number" min="1" max="10" step="0.5" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" @click="saveEditedCalendarEntry" :disabled="editLogSaving" class="flex-1 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] disabled:opacity-50">
+                    {{ editLogSaving ? 'Saving...' : '✓ Save Changes' }}
+                  </button>
+                  <button type="button" @click="cancelEditCalendarEntry" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Strength Logs -->
+            <div v-for="l in selectedDateStrengthLogs" :key="l.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 cursor-pointer min-w-0" @click="openFormCardByName(l.exercise)">
+                  <img :src="getExercisePhoto(l.exercise, 'top')" class="w-8 h-8 rounded object-cover border border-slate-700 shrink-0" />
+                  <div class="min-w-0">
+                    <span class="font-bold text-white underline decoration-dotted block truncate">{{ l.exercise }}</span>
+                    <span class="text-[10px] font-mono text-emerald-400 block">
+                      <template v-if="l.bandLevel">{{ l.bandLevel }} &bull; {{ l.reps }} reps</template>
+                      <template v-else>{{ l.weight }} lb &times; {{ l.reps }} reps</template>
+                      &bull; RPE {{ l.rpe }}
+                    </span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" @click="startEditCalendarEntry('strength', l)" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold text-[10px]">
+                    {{ editingLogItem && editingLogItem.id === l.id ? 'Close' : '✎ Edit' }}
+                  </button>
+                  <button type="button" @click="deleteStrengthLog(l.id)" class="text-slate-500 hover:text-rose-400 font-bold px-2">&times;</button>
+                </div>
+              </div>
+              <div v-if="editingLogItem && editingLogItem.type === 'strength' && editingLogItem.id === l.id" class="p-2.5 rounded-xl bg-slate-900/90 border border-emerald-500/50 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Date</label>
+                    <input v-model="editingLogItem.date" type="date" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-[11px]" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Exercise</label>
+                    <select v-model="editingLogItem.exercise" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px]">
+                      <option v-for="name in allCatalogLiftNames" :key="name" :value="name">{{ name }}</option>
+                    </select>
+                  </div>
+                </div>
+                <div v-if="getLiftMeta(editingLogItem.exercise).equipment === 'Band'" class="space-y-1">
+                  <label class="block text-[9px] font-bold uppercase text-teal-300">Band Resistance</label>
+                  <div class="grid grid-cols-2 gap-1">
+                    <button
+                      v-for="b in bandLevels"
+                      :key="b.id"
+                      type="button"
+                      @click="editingLogItem.bandLevel = b.label"
+                      class="py-1 px-2 rounded-lg text-[10px] font-bold border text-left"
+                      :class="editingLogItem.bandLevel === b.label ? 'bg-teal-500 text-slate-950 border-teal-400 font-black' : 'bg-slate-950 text-slate-300 border-slate-800'"
+                    >
+                      {{ b.label }}
+                    </button>
+                  </div>
+                </div>
+                <div class="grid gap-2" :class="getLiftMeta(editingLogItem.exercise).equipment !== 'Band' ? 'grid-cols-3' : 'grid-cols-2'">
+                  <div v-if="getLiftMeta(editingLogItem.exercise).equipment !== 'Band'">
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Weight (lb)</label>
+                    <input v-model.number="editingLogItem.weight" type="number" step="2.5" min="0" max="50" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Reps</label>
+                    <input v-model.number="editingLogItem.reps" type="number" min="1" max="50" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">RPE</label>
+                    <input v-model.number="editingLogItem.rpe" type="number" step="0.5" min="5" max="10" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs" />
+                  </div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" @click="saveEditedCalendarEntry" :disabled="editLogSaving" class="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] disabled:opacity-50">
+                    {{ editLogSaving ? 'Saving...' : '✓ Save Changes' }}
+                  </button>
+                  <button type="button" @click="cancelEditCalendarEntry" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]">
+                    Cancel
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div v-if="selectedDateStrengthLogs.length === 0 && selectedDateCardioLogs.length === 0 && selectedDateSaunaLogs.length === 0 && selectedDateActivityLogs.length === 0" class="text-center py-4 text-slate-500 text-[11px]">
@@ -4901,6 +5111,144 @@ Return ONLY valid JSON:
           await saveLogsToStorage(true);
         };
 
+        const editingLogItem = ref(null);
+        const editLogSaving = ref(false);
+
+        const startEditCalendarEntry = (type, item) => {
+          if (!item) return;
+          if (editingLogItem.value && editingLogItem.value.type === type && editingLogItem.value.id === item.id) {
+            editingLogItem.value = null;
+            return;
+          }
+          if (type === 'strength') {
+            const meta = getLiftMeta(item.exercise);
+            editingLogItem.value = {
+              type: 'strength',
+              id: item.id,
+              date: item.date || selectedCalendarDate.value,
+              exercise: item.exercise,
+              weight: meta.equipment === 'Band' ? 0 : (Number(item.weight) || 0),
+              bandLevel: meta.equipment === 'Band' ? (item.bandLevel || selectedManualBand.value.label) : null,
+              reps: Number(item.reps) || 10,
+              rpe: Number(item.rpe) || 8.0
+            };
+          } else if (type === 'cardio') {
+            editingLogItem.value = {
+              type: 'cardio',
+              id: item.id,
+              date: item.date || selectedCalendarDate.value,
+              modality: item.modality || 'Treadmill Walk',
+              duration: Number(item.duration) || 30,
+              distance: item.distance != null ? Number(item.distance) : null,
+              incline: item.incline != null ? Number(item.incline) : 0,
+              resistance: item.resistance != null ? Number(item.resistance) : 12,
+              meters: item.meters != null ? Number(item.meters) : null,
+              rpe: Number(item.rpe) || 7.5
+            };
+          } else if (type === 'sauna') {
+            editingLogItem.value = {
+              type: 'sauna',
+              id: item.id,
+              date: item.date || selectedCalendarDate.value,
+              duration: Number(item.duration) || 20,
+              timing: item.timing || 'Post-Lift'
+            };
+          } else if (type === 'activity') {
+            editingLogItem.value = {
+              type: 'activity',
+              id: item.id,
+              date: item.date || selectedCalendarDate.value,
+              label: item.label || 'Activity',
+              durationMin: Number(item.durationMin) || 30,
+              perceivedRpe: Number(item.perceivedRpe) || 7.0,
+              notes: item.extra?.notes || ''
+            };
+          }
+        };
+
+        const cancelEditCalendarEntry = () => {
+          editingLogItem.value = null;
+        };
+
+        const saveEditedCalendarEntry = async () => {
+          const draft = editingLogItem.value;
+          if (!draft || editLogSaving.value) return;
+          editLogSaving.value = true;
+          try {
+            const cleanDate = draft.date || selectedCalendarDate.value;
+            if (draft.type === 'strength') {
+              const target = workoutLogs.value.find(l => l.id === draft.id);
+              if (target) {
+                const meta = getLiftMeta(draft.exercise);
+                const isBand = meta.equipment === 'Band';
+                target.date = cleanDate;
+                target.exercise = draft.exercise;
+                target.weight = isBand ? 0 : Math.min(50, Math.max(0, Number(draft.weight) || 0));
+                target.bandLevel = isBand ? (draft.bandLevel || selectedManualBand.value.label) : null;
+                target.reps = Math.max(1, Math.min(50, Math.round(Number(draft.reps) || 10)));
+                target.rpe = Math.max(1, Math.min(10, Number(draft.rpe) || 8.0));
+              }
+            } else if (draft.type === 'cardio') {
+              const target = cardioLogs.value.find(c => c.id === draft.id);
+              if (target) {
+                const isRow = draft.modality === 'Rowing';
+                const isPilates = /pilates|yoga/i.test(draft.modality || '');
+                const mins = Math.max(5, Math.min(180, Math.round(Number(draft.duration) || 30)));
+                const metersVal = isRow && draft.meters != null && draft.meters !== '' ? Math.max(0, Math.round(Number(draft.meters))) : null;
+                const distVal = isRow
+                  ? (metersVal != null ? Number((metersVal / 1609.34).toFixed(2)) : null)
+                  : (!isPilates && draft.distance != null && draft.distance !== '' && Number(draft.distance) > 0 ? Number(draft.distance) : null);
+                const incVal = (isRow || isPilates)
+                  ? 0
+                  : (draft.incline != null && draft.incline !== '' ? Math.max(0, Math.min(15, Number(draft.incline))) : 0);
+                target.date = cleanDate;
+                target.modality = draft.modality;
+                target.duration = mins;
+                target.resistance = isRow ? Math.max(1, Math.min(30, Math.round(Number(draft.resistance) || 12))) : null;
+                target.meters = metersVal;
+                target.distance = distVal;
+                target.incline = incVal;
+                target.rpe = Math.max(1, Math.min(10, Number(draft.rpe) || 7.5));
+                if (isPilates) {
+                  target.extra = { ...(target.extra || {}), focusStyle: draft.modality };
+                }
+              }
+            } else if (draft.type === 'sauna') {
+              const target = saunaLogs.value.find(s => s.id === draft.id);
+              if (target) {
+                target.date = cleanDate;
+                target.duration = Math.max(5, Math.min(60, Math.round(Number(draft.duration) || 20)));
+                target.timing = draft.timing || 'Post-Lift';
+              }
+            } else if (draft.type === 'activity') {
+              const target = activityLogs.value.find(a => a.id === draft.id);
+              if (target) {
+                const cleanLabel = String(draft.label || '').trim() || 'Activity';
+                const mins = Math.max(5, Math.min(360, Math.round(Number(draft.durationMin) || 30)));
+                const rpeVal = Math.max(1, Math.min(10, Number(draft.perceivedRpe) || 7.0));
+                const notesVal = String(draft.notes || '').trim();
+                const profile = (window.BasementExercises && typeof window.BasementExercises.inferActivityProfile === 'function')
+                  ? window.BasementExercises.inferActivityProfile(cleanLabel, mins, rpeVal, notesVal)
+                  : { ...(target.extra || {}), notes: notesVal };
+                target.date = cleanDate;
+                target.label = cleanLabel;
+                target.durationMin = mins;
+                target.perceivedRpe = rpeVal;
+                target.extra = profile;
+              }
+            }
+
+            selectedCalendarDate.value = cleanDate;
+            editingLogItem.value = null;
+            const res = await saveLogsToStorage(true);
+            synthesizeCoachedCircuit(false);
+            const tag = res && res.ok ? ' • Synced ✓' : '';
+            showToast(`✓ Updated ${draft.type} entry on ${cleanDate}${tag}`);
+          } finally {
+            editLogSaving.value = false;
+          }
+        };
+
         const parseActivityFromSpeech = (rawText) => {
           const text = String(rawText || '').trim();
           const lower = text.toLowerCase();
@@ -5159,6 +5507,7 @@ Return ONLY valid JSON:
           calendarMonthLabel, calendarCells, monthlyWorkoutDaysCount, selectedCalendarDate, changeCalendarMonth,
           showQuickStrengthForm, showQuickCardioForm, showQuickSaunaForm, manualLiftName, manualWeight, manualReps, manualSets, manualRpe, manualSaveBusy,
           cardioModality, cardioDuration, cardioResistance, cardioMeters, cardioDistance, cardioIncline, cardioRpe,
+          editingLogItem, editLogSaving, startEditCalendarEntry, cancelEditCalendarEntry, saveEditedCalendarEntry,
           selectedDateStrengthLogs, selectedDateCardioLogs, selectedDateSaunaLogs, logManualStrengthSet, logCardioEntry, deleteStrengthLog, deleteCardioLog
         };
       }
