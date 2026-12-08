@@ -1342,16 +1342,16 @@
             const res = await window.BasementAI.generateText({
               jsonMode: true,
               timeoutMs: 10000,
-              prompt: `Summarize this user input describing ${catInstruction} into a concise pill label and an actionable Pro Trainer signal.
+              prompt: `Summarize this user input describing ${catInstruction} into a concise pill label and a context-aware Pro Trainer note WITHOUT hardcoding rigid numbers, incline caps, or fixed spacing rules.
 User input: "${rawText}"
 Return ONLY valid JSON:
 {
-  "label": "Short, clean 3-6 word summary title (e.g., 'On Feet All Day (Errands & Home)', 'Knee Sensitivity on Deep Lunges', 'Max 2 Consecutive Lift Days')",
-  "signalSummary": "1 concise phrase explaining how the Pro Trainer adapts workouts, warm-ups, recovery, or RPE (e.g., 'High daily step/standing load · Prioritizes calf/shin prep & manages lower-body fatigue')",
+  "label": "Short, clean 3-6 word summary title (e.g., 'On Feet All Day (Errands & Home)', 'Knee Sensitivity on Deep Lunges', 'Lift Cadence Preference')",
+  "signalSummary": "1 concise phrase describing what the Pro Trainer monitors dynamically alongside current soreness, recent logs, and check-ins (e.g., 'Evaluated dynamically with daily check-ins, soreness, and recent load')",
   "regions": ["subset of: quads, hamstrings, glutes, lats, upper_back, chest, front_delts, side_delts, rear_delts, calves, tibialis, adductors, abductors, core"],
   "loadLevel": "low" | "moderate" | "high",
   "fatigueWeight": number (0 for guardrails/preferences; 1 to 5 for daily life loads based on physical/CNS fatigue),
-  "coachingRule": "short snake_case rule tag"
+  "coachingRule": "dynamic_context"
 }`
             });
             if (res.ok && res.text) {
@@ -1958,10 +1958,10 @@ Return ONLY valid JSON:
                 jsonMode: true,
                 timeoutMs: 14000,
                 prompt: `Extract profile updates from the user's free-form statement: "${text}".
-Distill verbose descriptions into concise 3-6 word pill labels AND a 1-line Pro Trainer signal explaining how workouts, warm-ups, recovery, or RPE should adapt:
-- Joint, anatomical, or chronic injury boundaries -> chronicGuardrails: [{ "label": "Short title", "signalSummary": "How trainer adapts", "regions": [...], "coachingRule": "snake_case" }]
-- Workout modality preferences, cardio rules, or consecutive-day spacing rules -> trainingPreferences: [{ "label": "Short title", "signalSummary": "How trainer adapts", "coachingRule": "snake_case" }]
-- Non-gym physical stressors (e.g. on feet all day with kids/errands, desk job, yard work, travel, long shifts) -> externalLifeLoads: [{ "label": "Short title", "signalSummary": "How trainer adapts", "regions": [...], "loadLevel": "low"|"moderate"|"high", "fatigueWeight": 1-5, "coachingRule": "snake_case" }]
+Distill verbose descriptions into concise 3-6 word pill labels AND a 1-line dynamic context summary WITHOUT hardcoding fixed incline caps, fixed rep/set prescriptions, or rigid day-count rules into saved strings:
+- Joint, anatomical, or chronic injury boundaries -> chronicGuardrails: [{ "label": "Short title", "signalSummary": "Evaluated dynamically with soreness, recent load, and check-ins", "regions": [...], "coachingRule": "dynamic_context" }]
+- Workout modality preferences, cardio preferences, or consecutive-day spacing preferences -> trainingPreferences: [{ "label": "Short title", "signalSummary": "Evaluated dynamically against recovery, soreness, and recent schedule", "regions": [...], "coachingRule": "dynamic_context" }]
+- Non-gym physical stressors (e.g. on feet all day with kids/errands, desk job, yard work, travel, long shifts) -> externalLifeLoads: [{ "label": "Short title", "signalSummary": "Evaluated dynamically with daily check-ins, soreness, and recent activity", "regions": [...], "loadLevel": "low"|"moderate"|"high", "fatigueWeight": 1-5, "coachingRule": "dynamic_context" }]
 - Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
 Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails, trainingPreferences, externalLifeLoads, temporaryInjury.`
               });
