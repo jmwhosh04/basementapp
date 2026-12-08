@@ -3033,119 +3033,273 @@
           return getAthleteBiometrics().descriptor;
         };
 
-        const stepZeroPrimerList = computed(() => {
-          const goalLow = `${coachCtx.value.primaryGoal?.title || coachCtx.value.activeGoal?.title || ''} ${coachCtx.value.secondaryGoal?.title || ''}`.toLowerCase();
-          const activeGuards = (coachCtx.value.chronicGuardrails || [])
-            .filter(g => (typeof g === 'string' ? true : g.active !== false))
-            .map(g => (typeof g === 'string' ? g : `${g.label || ''} ${g.region || ''}`).toLowerCase());
-          const guardText = activeGuards.join(' | ');
-          const activeInjs = (coachCtx.value.activeTemporaryInjuries || [])
-            .filter(i => i && (!i.expiresAt || i.expiresAt >= todayIso.value));
-          const injText = activeInjs.map(i => `${i.name || ''} ${i.region || ''}`.toLowerCase()).join(' | ');
-          const lifeText = (coachCtx.value.externalLifeLoads || [])
-            .map((x) => (typeof x === 'string' ? x : `${x?.label || ''} ${x?.signalSummary || ''} ${x?.coachingRule || ''} ${(x?.regions || []).join(' ')}`))
-            .join(' | ')
-            .toLowerCase();
-          const checkInText = (todayPreWorkoutNoteObj.value?.transcript || '').toLowerCase();
-          const combined = `${goalLow} ${guardText} ${injText} ${lifeText} ${checkInText}`;
+        const WARMUP_TRIGGER_LABELS = {
+          quads: 'QUAD & KNEE PREP',
+          hamstrings: 'HAMSTRING PREP',
+          glutes: 'GLUTE ACTIVATION',
+          lats: 'LAT & PULL PREP',
+          upper_back: 'UPPER BACK & POSTURE',
+          chest: 'CHEST & PUSH PREP',
+          front_delts: 'FRONT DELT PREP',
+          side_delts: 'SIDE DELT & SHOULDER',
+          rear_delts: 'REAR DELT & CUFF',
+          calves: 'CALF & ANKLE PREP',
+          tibialis: 'SHIN / TIBIALIS PREP',
+          adductors: 'ADDUCTOR & GROIN PREP',
+          abductors: 'HIP ABDUCTOR PREP',
+          core: 'CORE & SPINE PREP'
+        };
 
-          const drills = [];
-          if (/calf|shin|tibialis|achilles|plantar|ankle|heel|running/.test(combined) || getZoneSorenessLevel('calves') > 0) {
-            drills.push({
-              title: 'Wall Tibialis Raises & Slow Eccentric Calf Pumps (15 reps)',
-              catalogName: 'Wall Tibialis Raise',
-              reason: 'Pre-activates anterior tibialis and soleus blood flow based on your active lower-leg focus/guardrails.',
-              triggerBadge: 'LOWER-LEG PREP'
-            });
+        const _hashSeedString = (str) => {
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
           }
-          if (/hip|glute|sit|desk|commute|drive|travel/.test(combined) || getZoneSorenessLevel('quads') > 0 || getZoneSorenessLevel('posterior') > 0) {
-            drills.push({
-              title: 'Half-Kneeling Hip Flexor & Psoas Opener (30s/side)',
-              catalogName: 'Half-Kneeling Hip Flexor Stretch',
-              reason: 'Opens tight hip flexors and wakes up glutes based on your active soreness or daily check-in.',
-              triggerBadge: 'HIP & PELVIS PREP'
-            });
-          }
-          if (/lower_back|lumbar|spine|core|yard|labor|football/.test(combined)) {
-            drills.push({
-              title: 'Cat-Cow & Bird-Dog Decompression (10 reps)',
-              catalogName: 'Cat-Cow Thoracic Flow',
-              reason: 'Lubricates lumbar segments and activates deep core stabilizers.',
-              triggerBadge: 'SPINE & CORE PREP'
-            });
-          }
-          if (drills.length === 0) {
-            drills.push(
-              {
-                title: 'Half-Kneeling Hip Flexor & Psoas Opener (30s/side)',
-                catalogName: 'Half-Kneeling Hip Flexor Stretch',
-                reason: 'Dynamic lower-body and hip activation before resistance training.',
-                triggerBadge: 'DYNAMIC WARM-UP'
-              },
-              {
-                title: 'Cat-Cow Thoracic Flow (10 slow breaths)',
-                catalogName: 'Cat-Cow Thoracic Flow',
-                reason: 'Dynamic upper-back and spine mobility before loading.',
-                triggerBadge: 'DYNAMIC WARM-UP'
+          return Math.abs(h >>> 0);
+        };
+
+        const _getBlockedWarmupMuscles = () => {
+          const blocked = new Set();
+          const zoneToMuscles = {
+            quads: ['quads'],
+            posterior: ['hamstrings', 'glutes'],
+            calves: ['calves', 'tibialis'],
+            chest: ['chest', 'front_delts'],
+            back: ['lats', 'upper_back'],
+            shoulders_arms: ['side_delts', 'rear_delts']
+          };
+          hubDomsZones.forEach((z) => {
+            if (getZoneSorenessLevel(z.key) === 2) {
+              (zoneToMuscles[z.key] || []).forEach((m) => blocked.add(m));
+            }
+          });
+          (coachCtx.value.activeTemporaryInjuries || [])
+            .filter((i) => i && (!i.expiresAt || i.expiresAt >= todayIso.value))
+            .forEach((inj) => {
+              const reg = String(inj.region || '').toLowerCase();
+              if (reg.includes('ankle') || reg.includes('foot') || reg.includes('shin') || reg.includes('calf')) {
+                blocked.add('calves');
+                blocked.add('tibialis');
+              } else if (reg.includes('knee')) {
+                blocked.add('quads');
+              } else if (reg.includes('hip') || reg.includes('groin')) {
+                blocked.add('abductors');
+                blocked.add('adductors');
+              } else if (reg.includes('shoulder') || reg.includes('rotator')) {
+                blocked.add('front_delts');
+                blocked.add('side_delts');
+                blocked.add('rear_delts');
               }
-            );
+            });
+          return blocked;
+        };
+
+        const _collectTargetWarmupMuscles = (extraText = '') => {
+          const targets = new Map();
+          const addTarget = (muscle, weight, badge) => {
+            if (!muscle || !WARMUP_TRIGGER_LABELS[muscle]) return;
+            const prev = targets.get(muscle);
+            if (!prev || weight > prev.weight) {
+              targets.set(muscle, { weight, badge: badge || WARMUP_TRIGGER_LABELS[muscle] });
+            }
+          };
+
+          (activeCircuitStations.value || []).forEach((st) => {
+            const meta = getLiftMeta(st.name);
+            (meta.primaryMovers || []).forEach((m) => addTarget(m, 4.0, WARMUP_TRIGGER_LABELS[m]));
+            (meta.secondaryMovers || []).forEach((m) => addTarget(m, 1.5, WARMUP_TRIGGER_LABELS[m]));
+          });
+
+          const zoneMap = {
+            quads: ['quads'],
+            posterior: ['hamstrings', 'glutes'],
+            calves: ['calves', 'tibialis'],
+            chest: ['chest', 'front_delts'],
+            back: ['lats', 'upper_back'],
+            shoulders_arms: ['side_delts', 'rear_delts']
+          };
+          hubDomsZones.forEach((z) => {
+            const lvl = getZoneSorenessLevel(z.key);
+            if (lvl > 0) {
+              (zoneMap[z.key] || []).forEach((m) => addTarget(m, lvl === 2 ? 5.5 : 4.5, `${z.label.toUpperCase()} PREP`));
+            }
+          });
+
+          const guardText = (coachCtx.value.chronicGuardrails || [])
+            .filter((g) => (typeof g === 'string' ? Boolean(g.trim()) : g && g.active !== false))
+            .map((g) => (typeof g === 'string' ? g : `${g.label || ''} ${g.signalSummary || ''} ${(g.regions || []).join(' ')}`))
+            .join(' ');
+          const lifeText = (coachCtx.value.externalLifeLoads || [])
+            .filter((x) => (typeof x === 'string' ? Boolean(x.trim()) : x && x.active !== false))
+            .map((x) => (typeof x === 'string' ? x : `${x.label || ''} ${x.signalSummary || ''} ${(x.regions || []).join(' ')}`))
+            .join(' ');
+          const noteText = todayPreWorkoutNoteObj.value?.transcript || '';
+          const signalBlob = `${guardText} ${lifeText} ${noteText} ${extraText}`.toLowerCase();
+
+          if (/calf|calves|shin|tibialis|achilles|plantar|ankle|heel|running/.test(signalBlob)) {
+            addTarget('calves', 5.0, 'LOWER-LEG GUARD');
+            addTarget('tibialis', 5.0, 'SHIN / TIBIALIS GUARD');
           }
-          return drills.slice(0, 4);
+          if (/hip|glute|sit|desk|commute|drive|travel/.test(signalBlob)) {
+            addTarget('glutes', 4.2, 'HIP & GLUTE PREP');
+            addTarget('abductors', 4.2, 'HIP ABDUCTOR PREP');
+          }
+          if (/shoulder|rotator|pop|overhead|press|bench|chest|row|lat|posture|back/.test(signalBlob)) {
+            addTarget('rear_delts', 4.5, 'SHOULDER & CUFF PREP');
+            addTarget('upper_back', 4.5, 'THORACIC & BACK PREP');
+            addTarget('lats', 3.5, 'LAT PREP');
+          }
+          if (/lower_back|lumbar|spine|core|football|sled|hike/.test(signalBlob)) {
+            addTarget('core', 4.8, 'CORE & SPINE PREP');
+          }
+
+          return targets;
+        };
+
+        const _selectCatalogWarmups = ({ targetMuscles, blockedMuscles, count = 3, seedSalt = '' }) => {
+          const bannedSet = new Set([
+            ...(coachCtx.value.exercisePreferences?.banned || []),
+            ...(coachCtx.value.preferences?.banned || [])
+          ]);
+
+          const allEntries = Object.entries(LIFT_DB).map(([name, meta]) => ({ name, meta }));
+          const recentExSet = new Set(
+            workoutLogs.value.filter((l) => l.date >= getLocalIsoDate(-2)).map((l) => l.exercise)
+          );
+          const baseSeed = _hashSeedString(`${todayIso.value}|${seedSalt}|${workoutLogs.value.length}`);
+
+          const candidates = allEntries
+            .filter(({ name, meta }) => {
+              if (!name || !meta || bannedSet.has(name)) return false;
+              const isMobility = meta.category === 'Mobility';
+              const isBandOrBodyweight = meta.equipment === 'Band' || meta.equipment === 'Bodyweight';
+              const isLightDumbbell = meta.equipment === 'Dumbbell' && (Number(meta.weight) || 0) <= 15;
+              if (!isMobility && !isBandOrBodyweight && !isLightDumbbell) return false;
+
+              const movers = [...(meta.primaryMovers || []), ...(meta.secondaryMovers || [])];
+              if (movers.some((m) => blockedMuscles.has(m))) return false;
+              return true;
+            })
+            .map(({ name, meta }) => {
+              const pMovers = meta.primaryMovers || [];
+              const sMovers = meta.secondaryMovers || [];
+              let matchScore = 0;
+              let bestBadge = meta.category === 'Mobility' ? 'MOBILITY PRIMER' : `${meta.equipment.toUpperCase()} WARM-UP`;
+
+              pMovers.forEach((m) => {
+                if (targetMuscles.has(m)) {
+                  const info = targetMuscles.get(m);
+                  matchScore += info.weight * 2.5;
+                  bestBadge = info.badge;
+                }
+              });
+              sMovers.forEach((m) => {
+                if (targetMuscles.has(m)) {
+                  matchScore += targetMuscles.get(m).weight * 1.0;
+                }
+              });
+
+              if (meta.category === 'Mobility') matchScore += 6;
+              if (meta.equipment === 'Band' || meta.equipment === 'Bodyweight') matchScore += 3;
+              if (recentExSet.has(name)) matchScore -= 5;
+
+              const jitter = (_hashSeedString(`${name}|${baseSeed}`) % 17) * 0.45;
+              return {
+                name,
+                meta,
+                pMovers,
+                score: matchScore + jitter,
+                badge: bestBadge
+              };
+            })
+            .sort((a, b) => b.score - a.score);
+
+          const picked = [];
+          const usedNames = new Set();
+          const usedPrimaryMuscles = new Set();
+
+          for (const cand of candidates) {
+            if (picked.length >= count) break;
+            const primaryKey = cand.pMovers[0] || cand.name;
+            if (usedNames.has(cand.name) || usedPrimaryMuscles.has(primaryKey)) continue;
+            usedNames.add(cand.name);
+            usedPrimaryMuscles.add(primaryKey);
+            picked.push(cand);
+          }
+
+          for (const cand of candidates) {
+            if (picked.length >= count) break;
+            if (usedNames.has(cand.name)) continue;
+            usedNames.add(cand.name);
+            picked.push(cand);
+          }
+
+          return picked.map((item) => ({
+            title: `${item.name} (${item.meta.equipment === 'Bodyweight' && item.meta.category === 'Mobility' ? 'Mobility Flow' : 'Warm-Up Pace'})`,
+            catalogName: item.name,
+            reason: `Selected from your ${item.meta.equipment.toLowerCase()} catalog to prime ${item.meta.muscles.toLowerCase()} for today's session.`,
+            triggerBadge: item.badge
+          }));
+        };
+
+        const stepZeroPrimerList = computed(() => {
+          const blocked = _getBlockedWarmupMuscles();
+          const targets = _collectTargetWarmupMuscles();
+          const drills = _selectCatalogWarmups({
+            targetMuscles: targets,
+            blockedMuscles: blocked,
+            count: 3,
+            seedSalt: 'lift-step0'
+          });
+
+          const customPrimers = Array.isArray(coachCtx.value.stepZeroPrimers) ? coachCtx.value.stepZeroPrimers : [];
+          const mappedCustom = customPrimers
+            .filter((p) => p && p.title)
+            .slice(0, 1)
+            .map((p) => ({
+              title: p.title,
+              catalogName: p.catalogName || 'Half-Kneeling Hip Flexor Stretch',
+              reason: p.reason || 'Profile warm-up primer.',
+              triggerBadge: p.triggerBadge || 'PROFILE WARM-UP'
+            }));
+
+          return [...mappedCustom, ...drills].slice(0, 3);
         });
 
         const cardioStepZeroDrills = computed(() => {
+          const blocked = _getBlockedWarmupMuscles();
+          const modalityTargets = new Map();
+
           if (activeTodayModality.value === 'pilates_yoga') {
-            return [
-              {
-                shortName: 'Cat-Cow Flow',
-                title: 'Cat-Cow Thoracic & Spine Flow (10 reps)',
-                catalogName: 'Cat-Cow Thoracic Flow',
-                triggerBadge: 'PRE-FLOW DRILL 1/2',
-                reason: 'Coordinates lateral ribcage breathing with segmental spinal articulation before Pilates or Yoga.'
-              },
-              {
-                shortName: 'Hip Flexor Opener',
-                title: 'Half-Kneeling Hip Flexor & Psoas Opener (30s/side)',
-                catalogName: 'Half-Kneeling Hip Flexor Stretch',
-                triggerBadge: 'PRE-FLOW DRILL 2/2',
-                reason: 'Releases anterior hip tension so pelvic neutral alignment holds effortlessly.'
-              }
-            ];
+            modalityTargets.set('core', { weight: 5.0, badge: 'CORE & SPINE PREP' });
+            modalityTargets.set('glutes', { weight: 4.5, badge: 'PELVIC & GLUTE PREP' });
+            modalityTargets.set('upper_back', { weight: 4.0, badge: 'THORACIC FLOW PREP' });
+          } else if (activeTodayModality.value === 'row') {
+            modalityTargets.set('lats', { weight: 5.0, badge: 'PRE-ROW LAT PREP' });
+            modalityTargets.set('upper_back', { weight: 4.5, badge: 'PRE-ROW BACK PREP' });
+            modalityTargets.set('hamstrings', { weight: 4.0, badge: 'PRE-ROW HINGE PREP' });
+          } else {
+            modalityTargets.set('calves', { weight: 5.0, badge: 'PRE-RUN CALF PREP' });
+            modalityTargets.set('tibialis', { weight: 5.0, badge: 'PRE-RUN SHIN PREP' });
+            modalityTargets.set('abductors', { weight: 4.2, badge: 'PRE-RUN HIP PREP' });
           }
-          if (activeTodayModality.value === 'row') {
-            return [
-              {
-                shortName: 'Hip Flexor Opener',
-                title: 'Half-Kneeling Hip Flexor & Psoas Opener (30s/side)',
-                catalogName: 'Half-Kneeling Hip Flexor Stretch',
-                triggerBadge: 'PRE-ROW DRILL 1/2',
-                reason: 'Opens tight hip flexors from desk sitting so you can hinge forward cleanly at the catch without rounding your lower back.'
-              },
-              {
-                shortName: 'Cat-Cow Flow',
-                title: 'Cat-Cow Thoracic & Spine Flow (10 reps)',
-                catalogName: 'Cat-Cow Thoracic Flow',
-                triggerBadge: 'PRE-ROW DRILL 2/2',
-                reason: 'Mobilizes your upper back and spine before rowing.'
-              }
-            ];
-          }
-          return [
-            {
-              shortName: 'Wall Tibialis Prep',
-              title: 'Wall Tibialis Raises (15 reps)',
-              catalogName: 'Wall Tibialis Raise',
-              triggerBadge: 'PRE-RUN/WALK DRILL 1/2',
-              reason: 'Flushes warm blood into your front shin (anterior tibialis) so foot-strike impact never shocks cold tendons.'
-            },
-            {
-              shortName: 'Hip Flexor & Glute Wake-Up',
-              title: 'Half-Kneeling Hip Flexor & Glute Opener (30s/side)',
-              catalogName: 'Half-Kneeling Hip Flexor Stretch',
-              triggerBadge: 'PRE-RUN/WALK DRILL 2/2',
-              reason: 'Unlocks hip extension so your stride extends smoothly behind your hips.'
-            }
-          ];
+
+          const allTargets = _collectTargetWarmupMuscles(activeTodayModality.value);
+          allTargets.forEach((val, key) => {
+            const existing = modalityTargets.get(key);
+            modalityTargets.set(key, {
+              weight: Math.max(val.weight, existing ? existing.weight : 0),
+              badge: existing ? existing.badge : val.badge
+            });
+          });
+
+          return _selectCatalogWarmups({
+            targetMuscles: modalityTargets,
+            blockedMuscles: blocked,
+            count: 2,
+            seedSalt: `cardio-${activeTodayModality.value}`
+          });
         });
 
         const isCardioWarmupMode = ref(false);
