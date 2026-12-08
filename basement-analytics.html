@@ -293,6 +293,100 @@
     <!-- TAB 2: 2. E1RM & VOLUME                                               -->
     <!-- ===================================================================== -->
     <section v-if="activeSubTab === 'volume'" class="space-y-3">
+      <!-- Collapsible "Explain These Numbers to Me" Trainer Walkthrough Drawer -->
+      <div class="rounded-2xl bg-gradient-to-br from-indigo-950/75 via-slate-900 to-slate-950 border border-indigo-500/45 overflow-hidden">
+        <button
+          type="button"
+          @click="toggleExplainNumbersDrawer"
+          class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-indigo-950/40 transition"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm">🧠</span>
+            <div class="min-w-0">
+              <span class="text-xs font-black text-white block truncate">Explain These Numbers to Me</span>
+              <span class="text-[10px] text-indigo-300 block truncate">Trainer walkthrough of your workload, ACWR, fatigue &amp; muscle balance</span>
+            </div>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-slate-950/90 border border-indigo-500/40 text-[10px] font-mono font-black text-indigo-200 shrink-0">
+            {{ showExplainNumbersDrawer ? 'Hide ▲' : 'Open ▼' }}
+          </span>
+        </button>
+
+        <div v-if="showExplainNumbersDrawer" class="px-4 pb-4 pt-2 border-t border-indigo-500/30 space-y-3 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono font-bold text-emerald-300">🏋️‍♂️ PRO TRAINER BREAKDOWN OF YOUR OUTPUTS</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                @click="generateNumbersExplanationAi(true)"
+                :disabled="explainNumbersAiLoading"
+                class="text-[10px] font-bold text-indigo-300 hover:text-white underline disabled:opacity-40"
+              >
+                {{ explainNumbersAiLoading ? 'Thinking...' : '✨ Refresh' }}
+              </button>
+              <button
+                type="button"
+                @click="speakCoachTake(activeNumbersExplanation)"
+                class="text-[10px] font-bold text-emerald-300 hover:text-white underline"
+              >
+                🔊 Listen
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] text-slate-100 leading-relaxed whitespace-pre-line">
+            {{ activeNumbersExplanation }}
+          </div>
+
+          <!-- Integrated Ask Section Inside the Dropdown -->
+          <div class="pt-2 border-t border-slate-800/90 space-y-2">
+            <label class="block text-[10px] font-black uppercase tracking-wider text-indigo-300">
+              💬 Ask a Question About These Numbers
+            </label>
+            <div class="flex gap-1.5">
+              <button
+                type="button"
+                @click="toggleNumbersQaMic"
+                class="px-2.5 py-2 rounded-xl border text-xs font-black shrink-0"
+                :class="isListeningNumbersQa ? 'bg-rose-500 text-white border-rose-300 animate-pulse' : 'bg-slate-950 text-emerald-300 border-slate-700'"
+              >
+                {{ isListeningNumbersQa ? '⏹' : '🎤' }}
+              </button>
+              <input
+                v-model="numbersQuestionInput"
+                type="text"
+                placeholder="e.g., Why is my ACWR building baseline, or what does my fatigue score mean?"
+                @keyup.enter="submitNumbersQuestion"
+                class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+              />
+              <button
+                type="button"
+                @click="submitNumbersQuestion"
+                :disabled="!numbersQuestionInput.trim() || numbersQaLoading"
+                class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black disabled:opacity-40 shrink-0"
+              >
+                {{ numbersQaLoading ? '...' : 'Ask' }}
+              </button>
+            </div>
+
+            <div v-if="numbersQuestionAnswer" class="p-2.5 rounded-xl bg-indigo-950/45 border border-indigo-500/40 space-y-1">
+              <div class="flex items-center justify-between text-[10px] font-mono text-indigo-300">
+                <span>🏋️‍♂️ Trainer Answer</span>
+                <button
+                  type="button"
+                  @click="speakCoachTake(numbersQuestionAnswer)"
+                  class="text-emerald-300 hover:text-white underline font-bold"
+                >
+                  🔊 Listen
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-100 leading-relaxed whitespace-pre-line">{{ numbersQuestionAnswer }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. 7-Day Acute vs. 6-Week Chronic Workload -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <h2 class="text-sm font-black text-white">7-Day Acute vs. 6-Week Chronic Workload</h2>
         <div class="grid grid-cols-2 gap-2 text-xs">
@@ -313,29 +407,7 @@
         </div>
       </div>
 
-      <!-- Sport / Life Load Lane (Separate from Hypertrophy Strength Sets) -->
-      <div class="rounded-2xl bg-slate-900 border border-fuchsia-500/40 p-4 space-y-2">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300 block">4th Lane • Incidental Sport &amp; Life Load</span>
-            <h3 class="text-xs font-black text-white">7-Day Sport / Life Activity ({{ compiledModel.sportLifeLoad?.sessions7d || 0 }} sessions • {{ compiledModel.sportLifeLoad?.minutes7d || 0 }}m)</h3>
-          </div>
-          <span class="text-[10px] font-mono text-fuchsia-200 bg-fuchsia-500/15 border border-fuchsia-500/30 px-2 py-0.5 rounded">
-            Impact {{ compiledModel.sportLifeLoad?.impactScore7d || 0 }}
-          </span>
-        </div>
-        <p class="text-[11px] text-slate-300 leading-snug">
-          Tracked separately from strength set targets so flag football, basketball, sledding, or hiking inform fatigue, impact ACWR, and circuit nudges without inflating hypertrophy set counts.
-        </p>
-        <div v-if="compiledModel.sportLifeLoad?.recentLogs?.length" class="space-y-1 pt-1">
-          <div v-for="act in compiledModel.sportLifeLoad.recentLogs.slice(0, 3)" :key="act.id" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-[11px] font-mono">
-            <span class="text-white font-bold truncate">{{ act.date }} • {{ act.label }} ({{ act.durationMin }}m)</span>
-            <span class="text-fuchsia-300 shrink-0 ml-2">RPE {{ act.perceivedRpe }} • {{ act.extra?.impactLevel || 'mod' }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Acute:Chronic Workload Ratio (ACWR) & Composite Fatigue Card -->
+      <!-- 2. Acute:Chronic Workload Ratio (ACWR) & Composite Fatigue Card -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-black text-white">Acute:Chronic Workload Ratio (ACWR) &amp; Fatigue</h3>
@@ -362,7 +434,7 @@
         </div>
       </div>
 
-      <!-- Fractional Per-Muscle Weekly Volume Ledger -->
+      <!-- 3. Fractional Per-Muscle Weekly Volume Ledger -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <div class="flex items-center justify-between">
           <div>
@@ -389,7 +461,29 @@
         </div>
       </div>
 
-      <!-- Interactive SVG Brzycki E1RM Progression Line Chart -->
+      <!-- 4. Sport / Life Load Lane (Above E1RM, Below Workload / ACWR / Muscle Ledger) -->
+      <div class="rounded-2xl bg-slate-900 border border-fuchsia-500/40 p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300 block">4th Lane • Incidental Sport &amp; Life Load</span>
+            <h3 class="text-xs font-black text-white">7-Day Sport / Life Activity ({{ compiledModel.sportLifeLoad?.sessions7d || 0 }} sessions • {{ compiledModel.sportLifeLoad?.minutes7d || 0 }}m)</h3>
+          </div>
+          <span class="text-[10px] font-mono text-fuchsia-200 bg-fuchsia-500/15 border border-fuchsia-500/30 px-2 py-0.5 rounded">
+            Impact {{ compiledModel.sportLifeLoad?.impactScore7d || 0 }}
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-snug">
+          Tracked separately from strength set targets so flag football, basketball, sledding, or hiking inform fatigue, impact ACWR, and circuit nudges without inflating hypertrophy set counts.
+        </p>
+        <div v-if="compiledModel.sportLifeLoad?.recentLogs?.length" class="space-y-1 pt-1">
+          <div v-for="act in compiledModel.sportLifeLoad.recentLogs.slice(0, 3)" :key="act.id" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-[11px] font-mono">
+            <span class="text-white font-bold truncate">{{ act.date }} • {{ act.label }} ({{ act.durationMin }}m)</span>
+            <span class="text-fuchsia-300 shrink-0 ml-2">RPE {{ act.perceivedRpe }} • {{ act.extra?.impactLevel || 'mod' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Interactive SVG Brzycki E1RM Progression Line Chart -->
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-xs font-black text-white">Brzycki E1RM Progression</h3>
@@ -856,6 +950,173 @@ Return ONLY valid JSON with these exact keys:
         const rollup7d = computed(() => computeWindowRollup(7));
         const rollup42d = computed(() => computeWindowRollup(42));
 
+        // =====================================================================
+        // "EXPLAIN THESE NUMBERS TO ME" DRAWER + LIVE TRAINER Q&A (TAB 2)
+        // =====================================================================
+        const showExplainNumbersDrawer = ref(false);
+        const aiNumbersExplanationText = ref('');
+        const explainNumbersAiLoading = ref(false);
+        const numbersQuestionInput = ref('');
+        const numbersQuestionAnswer = ref('');
+        const isListeningNumbersQa = ref(false);
+        const numbersQaLoading = ref(false);
+
+        const localNumbersExplanation = computed(() => {
+          const r7 = rollup7d.value;
+          const r42 = rollup42d.value;
+          const acwr = compiledModel.value?.acwr || {};
+          const fat = compiledModel.value?.fatigue || {};
+          const lagging = (compiledModel.value?.laggingMuscles || []).slice(0, 2);
+          const sore = compiledModel.value?.soreAvoidMuscles || [];
+          const labels = (window.BasementExercises && window.BasementExercises.MUSCLE_TAXONOMY_LABELS) || {};
+          const weeklyChronicTonnage = Math.round((Number(r42.tonnage) || 0) / 6);
+
+          // 1. 7d vs 42d Workload & ACWR walkthrough
+          let workloadLine = '';
+          if (r7.sets === 0 && r42.sets === 0) {
+            workloadLine = `• Workload & ACWR: You don't have any sets logged yet. Once you complete a few sessions, I'll compare your last 7 days against your 6-week weekly average to make sure you're building safely without sudden spikes.`;
+          } else if (acwr.status === 'insufficient_history') {
+            workloadLine = `• Workload & ACWR (${r7.tonnage.toLocaleString()} lb across ${r7.sets} sets this week): Your ACWR says "Building Baseline" because we need ~2+ weeks of logged history before comparing this week's load to a 6-week average. Right now, focus on steady consistency at RPE ${r7.avgRpe}.`;
+          } else if (acwr.status === 'danger_spike') {
+            workloadLine = `• Workload & ACWR (Strength ${acwr.strengthAcwr ?? '—'}x • Impact ${acwr.impactAcwr ?? '—'}x): Your 7-day workload (${r7.tonnage.toLocaleString()} lb) jumped more than 1.5x above your 6-week weekly average (~${weeklyChronicTonnage.toLocaleString()} lb/wk). That's a classic "too much, too soon" spike for tendons—keep reps smooth and respect today's RPE cap.`;
+          } else if (acwr.status === 'elevated_caution') {
+            workloadLine = `• Workload & ACWR (Strength ${acwr.strengthAcwr ?? '—'}x • Impact ${acwr.impactAcwr ?? '—'}x): You're pushing slightly above your 6-week weekly norm (~${weeklyChronicTonnage.toLocaleString()} lb/wk) into the 1.3–1.5x caution zone. Productive if you feel fresh, just avoid stacking extra high-impact sessions back-to-back.`;
+          } else {
+            workloadLine = `• Workload & ACWR (Strength ${acwr.strengthAcwr ?? '—'}x • Impact ${acwr.impactAcwr ?? '—'}x): You're right in the 0.8–1.3x sweet spot—this week's ${r7.tonnage.toLocaleString()} lb across ${r7.sets} sets (plus ${r7.runMiles} mi run/walk & ${r7.rowMins}m row) matches what your body and tendons are conditioned to handle.`;
+          }
+
+          // 2. Fatigue Index & Auto-Deload walkthrough
+          let fatigueLine = '';
+          if (fat.shouldAutoDeload) {
+            fatigueLine = `• Fatigue Index (${fat.score}/100 — Auto-Deload Active): Your fatigue score crossed into recovery territory${fat.deloadReasonSummary ? ` (${fat.deloadReasonSummary})` : ''}, so I've automatically lightened your circuit to 2 rounds at an RPE 7.0 ceiling to let your nervous system and joints bounce back.`;
+          } else if (fat.score >= 50) {
+            fatigueLine = `• Fatigue Index (${fat.score}/100 — Moderate Strain): You've accumulated solid training stress${fat.deloadReasonSummary ? ` (${fat.deloadReasonSummary})` : ''}. You're still good to train, just keep 2 clean reps in reserve rather than grinding to failure.`;
+          } else {
+            fatigueLine = `• Fatigue Index (${fat.score}/100 — Fresh & Ready): Your 7-day average effort (RPE ${r7.avgRpe}) and recovery signals look clean, meaning you're well-recovered to push quality sets without overreaching.`;
+          }
+
+          // 3. Fractional Muscle Ledger walkthrough
+          let muscleLine = '';
+          if (sore.length > 0) {
+            const soreNames = sore.map((m) => labels[m] || m.replace('_', ' ')).join(', ');
+            muscleLine = `• Muscle Volume Ledger: Because ${soreNames} is flagged Sore today, I temporarily zeroed out its weekly set target so your circuit shifts volume onto fresh muscle groups while it recovers.`;
+          } else if (lagging.length > 0) {
+            const lagNames = lagging.map((m) => `${labels[m.muscle] || m.muscle.replace('_', ' ')} (${m.done}/${m.target} sets)`).join(' and ');
+            muscleLine = `• Muscle Volume Ledger: Direct exercises count as 1.0 set and secondary movers count as 0.5 set. Right now, ${lagNames} have the most room to grow this week, so I'm prioritizing them in your next lineup.`;
+          } else {
+            muscleLine = `• Muscle Volume Ledger: Direct movers count as 1.0 set and secondary movers as 0.5 set—your weekly volume across all 14 muscle groups is right on pace.`;
+          }
+
+          return `${workloadLine}
+
+${fatigueLine}
+
+${muscleLine}`;
+        });
+
+        const activeNumbersExplanation = computed(() => aiNumbersExplanationText.value || localNumbersExplanation.value);
+
+        async function generateNumbersExplanationAi(force = false) {
+          if (explainNumbersAiLoading.value) return;
+          if (!force && aiNumbersExplanationText.value) return;
+          if (!window.BasementAI || !window.BasementAI.hasApiKey()) {
+            aiNumbersExplanationText.value = localNumbersExplanation.value;
+            return;
+          }
+          explainNumbersAiLoading.value = true;
+          try {
+            const r7 = rollup7d.value;
+            const r42 = rollup42d.value;
+            const acwr = compiledModel.value?.acwr || {};
+            const fat = compiledModel.value?.fatigue || {};
+            const lagging = (compiledModel.value?.laggingMuscles || []).slice(0, 3);
+            const athleteBio = (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function')
+              ? window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value)
+              : { descriptor: 'home-gym athlete', longevityNotes: [] };
+
+            const prompt = `You are a supportive, down-to-earth personal trainer walking your client (${athleteBio.descriptor}) through their performance dashboard numbers in plain English.
+Do NOT mention E1RM—focus strictly on:
+1. 7-Day Acute vs. 6-Week Chronic Workload (${r7.sets} sets, ${r7.tonnage} lb tonnage, Avg RPE ${r7.avgRpe}, ${r7.runMiles} mi run/walk, ${r7.rowMins}m row, ${r7.saunaMins}m sauna vs. 42-day ${r42.sets} sets, ${r42.tonnage} lb tonnage).
+2. ACWR Status (${acwr.status}, Strength ACWR=${acwr.strengthAcwr ?? 'building baseline'}, Impact ACWR=${acwr.impactAcwr ?? 'building baseline'})—explain what their specific status means right now.
+3. Fatigue Index (${fat.score}/100, auto-deload=${fat.shouldAutoDeload}, reasons="${fat.deloadReasonSummary || 'none'}").
+4. 7-Day Fractional Muscle Ledger (lagging groups: ${JSON.stringify(lagging)}, sore avoided: ${JSON.stringify(compiledModel.value?.soreAvoidMuscles || [])}).
+Write 3 short, conversational bullet points ("• Workload & ACWR:", "• Fatigue & Recovery:", "• Muscle Balance:") explaining what these exact outputs mean for how they feel and what to focus on next.`;
+
+            const res = await window.BasementAI.generateText({
+              prompt,
+              timeoutMs: 14000
+            });
+            if (res.ok && res.text) {
+              aiNumbersExplanationText.value = res.text;
+            }
+          } catch (_e) {
+          } finally {
+            explainNumbersAiLoading.value = false;
+          }
+        }
+
+        function toggleExplainNumbersDrawer() {
+          showExplainNumbersDrawer.value = !showExplainNumbersDrawer.value;
+          if (showExplainNumbersDrawer.value && !aiNumbersExplanationText.value) {
+            generateNumbersExplanationAi(false);
+          }
+        }
+
+        async function submitNumbersQuestion() {
+          const q = numbersQuestionInput.value.trim();
+          if (!q || numbersQaLoading.value) return;
+          numbersQuestionInput.value = '';
+          numbersQaLoading.value = true;
+          numbersQuestionAnswer.value = 'Checking your numbers...';
+
+          const r7 = rollup7d.value;
+          const r42 = rollup42d.value;
+          const acwr = compiledModel.value?.acwr || {};
+          const fat = compiledModel.value?.fatigue || {};
+          const fallback = `Based on your current numbers (${r7.sets} sets / ${r7.tonnage.toLocaleString()} lb in the last 7 days, ACWR status: ${acwr.status}, Fatigue Index: ${fat.score}/100), your workload is being paced against your 6-week baseline so tendons and muscles recover cleanly between circuits.`;
+
+          try {
+            if (window.BasementAI && window.BasementAI.hasApiKey()) {
+              const athleteBio = (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function')
+                ? window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value)
+                : { descriptor: 'home-gym athlete', longevityNotes: [] };
+              const res = await window.BasementAI.generateText({
+                prompt: `You are an encouraging personal trainer answering a question about your client's workload, ACWR, fatigue index, and muscle volume ledger. Keep it conversational, clear, and grounded in their actual numbers (2-4 sentences).
+Client Question: "${q}"
+Athlete Profile: ${athleteBio.descriptor}
+7d Rollup: ${r7.sets} sets, ${r7.tonnage} lb tonnage, Avg RPE ${r7.avgRpe}, ${r7.runMiles} mi run/walk, ${r7.rowMins}m row, ${r7.saunaMins}m sauna.
+42d Rollup: ${r42.sets} sets, ${r42.tonnage} lb tonnage, Avg RPE ${r42.avgRpe}.
+ACWR: status=${acwr.status}, strengthAcwr=${acwr.strengthAcwr}, impactAcwr=${acwr.impactAcwr}.
+Fatigue Index: ${fat.score}/100 (shouldAutoDeload=${fat.shouldAutoDeload}, reasons="${fat.deloadReasonSummary || 'none'}").
+Lagging Muscles: ${JSON.stringify((compiledModel.value?.laggingMuscles || []).slice(0, 4))}.
+Sport/Life Load (7d): ${JSON.stringify(compiledModel.value?.sportLifeLoad || {})}.`,
+                timeoutMs: 14000
+              });
+              if (res.ok && res.text) {
+                numbersQuestionAnswer.value = res.text;
+                numbersQaLoading.value = false;
+                return;
+              }
+            }
+          } catch (_e) {}
+          numbersQuestionAnswer.value = fallback;
+          numbersQaLoading.value = false;
+        }
+
+        function toggleNumbersQaMic() {
+          if (window.BasementAI && typeof window.BasementAI.startDictation === 'function') {
+            window.BasementAI.startDictation({
+              initialText: numbersQuestionInput.value || '',
+              silenceMs: 3000,
+              onStateChange: (active) => { isListeningNumbersQa.value = Boolean(active); },
+              onResult: (fullText) => { numbersQuestionInput.value = fullText; },
+              onAutoFinish: () => {
+                if (numbersQuestionInput.value.trim()) submitNumbersQuestion();
+              }
+            });
+          }
+        }
+
         const availableE1rmExercises = computed(() => {
           const names = [...new Set(strengthLogs.value.filter((l) => Number(l.weight) > 0).map((l) => l.exercise))];
           return names.length ? names : ['Goblet Squat', 'Flat Dumbbell Bench Press', 'Seated Calf Raise'];
@@ -1282,6 +1543,8 @@ Return ONLY valid JSON:
           }
           autoUpdateMesocycle(true);
           publishDirectives(!fromStorageEvent);
+          aiNumbersExplanationText.value = '';
+          if (showExplainNumbersDrawer.value) generateNumbersExplanationAi(false);
           if (notify || !aiCoachingTake.value) generateProTrainerCoaching(notify);
           if (shouldRunScheduledMonthlyCorrelationScan()) {
             runDeepCorrelationAudit(false);
@@ -1528,6 +1791,8 @@ Trainer Notes: ${recentNotes}`,
           followUpQuestion, followUpAnswer, isListeningQa, submitFollowUp, toggleQaMic,
           stepBlockWeek, showGraduateDrawer, nextPrimaryGoalInput, openGraduatePicker, confirmGraduateGoal,
           mesocycleReason, roadmapPillars, aiRecommendedNextGoal,
+          showExplainNumbersDrawer, toggleExplainNumbersDrawer, activeNumbersExplanation, explainNumbersAiLoading, generateNumbersExplanationAi,
+          numbersQuestionInput, numbersQuestionAnswer, isListeningNumbersQa, numbersQaLoading, submitNumbersQuestion, toggleNumbersQaMic,
           compiledModel, topMuscleLedgerBars, rollup7d, rollup42d, availableE1rmExercises, selectedE1rmExercise,
           e1rmPoints, e1rmStats, e1rmPlateauAdvice, e1rmSvgCoords, e1rmSvgPolyline,
           correlationCacheState, correlationScanLoading, allCorrelationsList, displayedCorrelations, showAllCorrelations, runDeepCorrelationAudit,
