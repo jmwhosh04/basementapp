@@ -583,7 +583,7 @@
                     </div>
                   </div>
 
-                  <div v-if="todayRunIncline > 1.5 && activeCardioPrescription.intentMode !== 'walk'" class="flex justify-end pt-0.5">
+                  <div v-if="todayRunIncline > 1.5" class="flex justify-end pt-0.5">
                     <span class="text-[10px] font-mono text-rose-400 font-bold">⚠️ &gt;1.5% Incline Guard</span>
                   </div>
                 </div>
@@ -1290,14 +1290,14 @@
               </div>
             </div>
 
-            <div v-else class="grid grid-cols-3 gap-2">
+            <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
-                <label class="block text-[9px] font-bold uppercase text-amber-300 mb-1">Miles (Opt)</label>
-                <input v-model.number="cardioDistance" type="number" step="0.1" min="0" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-amber-500/50 text-amber-300 font-mono" />
+                <label class="block text-[9px] font-bold uppercase text-amber-300 mb-1">Incline %</label>
+                <input v-model.number="cardioIncline" type="number" step="0.5" min="0" max="15" placeholder="1.0" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-amber-500/50 text-amber-300 font-mono" />
               </div>
               <div>
-                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Incline %</label>
-                <input v-model.number="cardioIncline" type="number" step="0.5" min="0" max="15" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono" />
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Miles (Opt)</label>
+                <input v-model.number="cardioDistance" type="number" step="0.1" min="0" placeholder="Opt" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono" />
               </div>
               <div>
                 <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Actual RPE</label>
@@ -4805,7 +4805,7 @@ Return ONLY valid JSON:
           const mins = Math.max(5, Number(cardioDuration.value) || 30);
           const meters = Number(cardioMeters.value) || mins * 200;
           const actualDist = isRow ? Number((meters / 1609.34).toFixed(2)) : (Number(cardioDistance.value) > 0 ? Number(cardioDistance.value) : null);
-          const actualInc = isRow ? 0 : (Number(cardioIncline.value) || 1.0);
+          const actualInc = isRow ? 0 : (cardioIncline.value != null && cardioIncline.value !== '' ? Number(cardioIncline.value) : 0);
           const actualRes = isRow ? (Number(cardioResistance.value) || 12) : null;
           const actualRpe = Number(cardioRpe.value) || 7.5;
 
