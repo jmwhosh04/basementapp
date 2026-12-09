@@ -1,5 +1,5 @@
 /**
- * Basement Lab · Canonical Exercise Catalog & 14-Muscle Taxonomy (v7.4 — 130 Exercises + Mobility Primers)
+ * Basement Lab · Canonical Exercise Catalog & 14-Muscle Taxonomy (v7.5 — 130 Exercises + Mobility Primers (Visual Audit & Muscle Taxonomy Patch))
  * - 70 Dumbbell, 30 Bodyweight, and 30 Resistance Band exercises (130 catalog lifts) + 2 Step-0 Mobility Primers
  * - Verified yuhonas/free-exercise-db 2-stage human photo slugs (fixes Banded Clamshell, Hip Abduction, Tibialis, Suitcase Carry)
  * - Full compatibility with BasementDB, BasementEngine, BasementHub, BasementCatalog, and BasementAnalytics
@@ -24,7 +24,9 @@
     tibialis: 'Tibialis Anterior',
     adductors: 'Adductors (Inner Thigh)',
     abductors: 'Abductors (Glute Med)',
-    core: 'Core & Obliques'
+    core: 'Core & Obliques',
+    biceps: 'Biceps',
+    triceps: 'Triceps'
   };
 
   const NAME_ALIASES = {
@@ -49,8 +51,6 @@
   };
 
   const SLUG_CORRECTIONS = {
-    'Banded_Clamshell': 'Groiners',
-    'Clamshell': 'Groiners',
     'Side_Lying_Hip_Abduction': 'Thigh_Abductor',
     'Bodyweight_Side-Lying_Hip_Abduction': 'Thigh_Abductor',
     'Tibialis_Raise': 'Ankle_Circles',
@@ -79,7 +79,7 @@
     "quickCue": "Elbows inside knees at the bottom; drive the floor apart with your mid-foot.",
     "topCue": "Hold single dumbbell vertically tight to sternum with elbows tucked down.",
     "bottomCue": "Descend between knees until hip crease drops below knee level with upright torso.",
-    "cue": "1. Cup top bell of a single dumbbell against your chest with elbows tucked tight.\n2. Set feet slightly wider than shoulder-width with toes angled 15\u201320 degrees out.\n3. Sit straight down between your hips while keeping chest proud and heels planted.\n4. Drive through mid-foot to full hip extension without letting knees cave inward.",
+    "cue": "1. Cup top bell of a single dumbbell against your chest with elbows tucked tight.\n2. Set feet slightly wider than shoulder-width with toes angled 15–20 degrees out.\n3. Sit straight down between your hips while keeping chest proud and heels planted.\n4. Drive through mid-foot to full hip extension without letting knees cave inward.",
     "trap": "The 'Elbows-Flare' Trap: Letting elbows flare out pulls the torso forward and dumps load into the low back.",
     "science": "Front-loaded goblet positioning shifts center of mass forward, allowing deep knee flexion with minimal lumbar shear.",
     "muscles": "Quadriceps, Glutes, Core & Obliques, Adductors (Inner Thigh)",
@@ -102,7 +102,7 @@
       "abductors"
     ],
     "quickCue": "Drop straight down toward the rear knee; keep 80% of load on the front mid-foot.",
-    "topCue": "Front foot planted firmly 24\u201330 inches ahead of bench; rear laces resting softly on pad.",
+    "topCue": "Front foot planted firmly 24–30 inches ahead of bench; rear laces resting softly on pad.",
     "bottomCue": "Lower back knee toward floor until front thigh is parallel, shin slightly forward.",
     "cue": "1. Place top of back foot on bench behind you and hop front foot out to a balanced stride.\n2. Hold dumbbells at arms' length with shoulders packed down and torso angled 10 degrees forward.\n3. Lower straight down until your front thigh reaches parallel and rear knee hovers above floor.\n4. Push through the front heel and big-toe knuckle to stand without pushing off the rear bench.",
     "trap": "The 'Tightrope Stance' Trap: Placing feet inline kills lateral stability and forces hip wobble.",
@@ -125,10 +125,10 @@
       "upper_back",
       "core"
     ],
-    "quickCue": "Push hips straight back until hamstrings stop moving\u2014stop before your spine rounds.",
+    "quickCue": "Push hips straight back until hamstrings stop moving—stop before your spine rounds.",
     "topCue": "Stand tall with dumbbells resting against front of thighs, knees unlocked 15 degrees.",
     "bottomCue": "Hinge hips backward until bells reach mid-shin with flat back and loaded hamstrings.",
-    "cue": "1. Hold dumbbells in front of thighs with lats engaged as if squeezing oranges in armpits.\n2. Unlock knees slightly and keep that exact knee angle frozen throughout the entire set.\n3. Push glutes straight toward the wall behind you while shaving bells down your thighs.\n4. Snap hips forward to stand tall as soon as hamstring stretch peaks\u2014never round the lumbar spine.",
+    "cue": "1. Hold dumbbells in front of thighs with lats engaged as if squeezing oranges in armpits.\n2. Unlock knees slightly and keep that exact knee angle frozen throughout the entire set.\n3. Push glutes straight toward the wall behind you while shaving bells down your thighs.\n4. Snap hips forward to stand tall as soon as hamstring stretch peaks—never round the lumbar spine.",
     "trap": "The 'Squatting the Hinge' Trap: Bending the knees deeper past mid-shin turns a hamstring hinge into a half-squat.",
     "science": "Long-length hamstring loading creates superior hypertrophy stimulus and protects against sprint/run strains.",
     "muscles": "Hamstrings, Glutes, Upper Back & Traps, Core & Obliques",
@@ -200,14 +200,15 @@
       "calves"
     ],
     "quickCue": "Drive knee forward over toes to maximize deep quad stretch at the bottom.",
-    "topCue": "Front foot flat on a 2\u20134 inch weight plate or step; rear ball of foot on floor.",
+    "topCue": "Front foot flat on a 2–4 inch weight plate or step; rear ball of foot on floor.",
     "bottomCue": "Front hamstring covers calf at bottom while front heel stays glued to the step.",
-    "cue": "1. Place front foot flat on a sturdy 2\u20134 inch riser and step rear foot back into a split stance.\n2. Hold dumbbells at sides with chest upright and core braced.\n3. Let front knee travel forward over toes as you sink hips straight down into deep flexion.\n4. Press through the entire front foot to return to lockout without locking the knee aggressively.",
+    "cue": "1. Place front foot flat on a sturdy 2–4 inch riser and step rear foot back into a split stance.\n2. Hold dumbbells at sides with chest upright and core braced.\n3. Let front knee travel forward over toes as you sink hips straight down into deep flexion.\n4. Press through the entire front foot to return to lockout without locking the knee aggressively.",
     "trap": "The 'Heel Lift' Trap: Rising onto the front toes reduces ankle dorsiflexion and unloads the glute.",
     "science": "Elevating the front foot unlocks extra hip and knee range of motion without needing heavier dumbbells.",
     "muscles": "Quadriceps, Glutes, Adductors (Inner Thigh), Calves (Gastroc/Soleus)",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_sumo_squat",
@@ -224,14 +225,15 @@
       "core"
     ],
     "quickCue": "Push knees wide over toes while keeping torso upright like sliding down a wall.",
-    "topCue": "Wide stance (1.5x shoulder width), toes turned out 35\u201345 degrees, single heavy dumbbell held vertically.",
+    "topCue": "Wide stance (1.5x shoulder width), toes turned out 35–45 degrees, single heavy dumbbell held vertically.",
     "bottomCue": "Thighs parallel to floor with shins vertical and knees aligned over middle toes.",
-    "cue": "1. Take a wide stance with toes angled 35\u201345 degrees outward and hold one heavy dumbbell between thighs.\n2. Brace your core and keep your torso as vertical as possible as you descend.\n3. Actively press knees outward in line with your toes throughout the descent.\n4. Squeeze inner thighs and glutes to drive back up to standing.",
+    "cue": "1. Take a wide stance with toes angled 35–45 degrees outward and hold one heavy dumbbell between thighs.\n2. Brace your core and keep your torso as vertical as possible as you descend.\n3. Actively press knees outward in line with your toes throughout the descent.\n4. Squeeze inner thighs and glutes to drive back up to standing.",
     "trap": "The 'Good-Morning Sumo' Trap: Folding chest forward over the dumbbell instead of dropping hips straight down.",
     "science": "Wide external hip rotation shifts emphasis onto adductor magnus and medial quads.",
     "muscles": "Adductors (Inner Thigh), Glutes, Quadriceps, Core & Obliques",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_step_up",
@@ -248,7 +250,7 @@
       "abductors",
       "calves"
     ],
-    "quickCue": "Control the 3-second lowering phase\u2014never drop like a stone off the bench.",
+    "quickCue": "Control the 3-second lowering phase—never drop like a stone off the bench.",
     "topCue": "Whole working foot planted flat on bench; rear toes pulled up (dorsiflexed) on floor.",
     "bottomCue": "Standing tall on top of bench with working hip and knee fully extended.",
     "cue": "1. Place your entire working foot flat on a sturdy bench with dumbbells at your sides.\n2. Pull the toes of your floor foot up toward your shin so you cannot push off the back calf.\n3. Lean torso slightly forward over the bench foot and drive through the heel to stand tall.\n4. Take a full 3 seconds to lower your trailing heel softly back to the floor.",
@@ -271,7 +273,7 @@
       "hamstrings",
       "core"
     ],
-    "quickCue": "Tuck chin to chest and scoop pelvis under at the top\u2014never hyperextend your low back.",
+    "quickCue": "Tuck chin to chest and scoop pelvis under at the top—never hyperextend your low back.",
     "topCue": "Shoulder blades anchored across bench edge, knees bent 90 degrees, heavy dumbbell padded across hip crease.",
     "bottomCue": "Shins vertical, torso parallel to floor, and glutes squeezed hard at full hip extension.",
     "cue": "1. Rest lower shoulder blades against a bench with a heavy dumbbell resting across your hip crease.\n2. Plant feet flat hip-width apart so shins are vertical when hips reach the top.\n3. Keep ribs tucked down and eyes forward as you drive heels into the floor to lift hips.\n4. Hold peak glute squeeze for 2 seconds at the top without arching your lumbar spine.",
@@ -297,7 +299,7 @@
       "core",
       "calves"
     ],
-    "quickCue": "Keep belt buckle pointing straight at the floor\u2014do not let the lifted hip open up.",
+    "quickCue": "Keep belt buckle pointing straight at the floor—do not let the lifted hip open up.",
     "topCue": "Standing tall on one slightly bent leg with dumbbell held in opposite hand.",
     "bottomCue": "Torso and back leg form a straight horizontal line parallel to the floor.",
     "cue": "1. Stand on your working leg with knee unlocked 15 degrees and hold a dumbbell in the opposite hand.\n2. Hinge at the hip by reaching your free heel straight back toward the wall behind you.\n3. Keep both hip bones square to the ground as the dumbbell lowers toward mid-shin.\n4. Drive working heel into the floor and squeeze glute to pull torso back upright.",
@@ -369,7 +371,7 @@
     "secondaryMovers": [
       "abductors"
     ],
-    "quickCue": "Refuse to lean toward the loaded side\u2014keep shoulders completely level.",
+    "quickCue": "Refuse to lean toward the loaded side—keep shoulders completely level.",
     "topCue": "Single heavy dumbbell held at one side like a suitcase, feet shoulder-width apart.",
     "bottomCue": "Deep squat depth with spine strictly vertical and obliques bracing against lateral pull.",
     "cue": "1. Hold a single heavy dumbbell at your right side while keeping your left arm free for balance.\n2. Brace your obliques hard so your torso does not tilt toward the dumbbell.\n3. Squat to parallel or below while keeping knees tracking evenly over toes.\n4. Drive evenly through both feet to stand tall without shifting hips sideways.",
@@ -377,7 +379,8 @@
     "science": "Asymmetric lower-body loading trains quadratus lumborum and obliques alongside quad strength.",
     "muscles": "Quadriceps, Glutes, Core & Obliques, Abductors (Glute Med)",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_heel_elevated_cyclist_squat",
@@ -393,9 +396,9 @@
       "core"
     ],
     "quickCue": "Keep torso upright and ride knees forward over toes for pure quad tension.",
-    "topCue": "Heels elevated 1.5\u20132 inches on plates/wedge, feet narrow (6\u20138 inches apart), dumbbells at sides.",
+    "topCue": "Heels elevated 1.5–2 inches on plates/wedge, feet narrow (6–8 inches apart), dumbbells at sides.",
     "bottomCue": "Hams-to-calves bottom position with upright torso and constant quad tension.",
-    "cue": "1. Elevate heels 1.5\u20132 inches on a wedge or plates with feet spaced 6\u20138 inches apart.\n2. Hold dumbbells at your sides with chest lifted and core braced.\n3. Bend knees forward and sit straight down until hamstrings rest against calves.\n4. Drive up stopping just short of full knee lockout to maintain continuous quad tension.",
+    "cue": "1. Elevate heels 1.5–2 inches on a wedge or plates with feet spaced 6–8 inches apart.\n2. Hold dumbbells at your sides with chest lifted and core braced.\n3. Bend knees forward and sit straight down until hamstrings rest against calves.\n4. Drive up stopping just short of full knee lockout to maintain continuous quad tension.",
     "trap": "The 'Hip-Hinge Escape' Trap: Pushing hips backward shifts tension off the quads and onto the glutes.",
     "science": "Heel elevation removes ankle mobility limits and maximizes knee flexion moment for vastus lateralis growth.",
     "muscles": "Quadriceps, Glutes, Core & Obliques",
@@ -517,7 +520,7 @@
     "topCue": "Extra-wide stance, single dumbbell held goblet-style at chest.",
     "bottomCue": "Deep single-leg squat on one side while straight leg rests on heel with toes up.",
     "cue": "1. Take a wide stance with toes angled slightly outward and cup a dumbbell at your chest.\n2. Shift weight onto your right leg and sink hips deep toward your right heel.\n3. Let your left leg straighten completely and pivot onto the left heel with toes pointing up.\n4. Drive through your right mid-foot to rise and alternate smoothly to the left side.",
-    "trap": "The 'Heel Pop' Trap: Lifting the working heel onto the toes indicates tight ankles\u2014widen stance slightly.",
+    "trap": "The 'Heel Pop' Trap: Lifting the working heel onto the toes indicates tight ankles—widen stance slightly.",
     "science": "Combines deep end-range hip mobility with loaded adductor and unilateral quad strength.",
     "muscles": "Adductors (Inner Thigh), Quadriceps, Glutes, Hamstrings, Abductors (Glute Med)",
     "weight": 25,
@@ -559,11 +562,11 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Set bench to 30 degrees\u2014not 45\u2014so upper pecs do the work instead of front delts.",
+    "quickCue": "Set bench to 30 degrees—not 45—so upper pecs do the work instead of front delts.",
     "topCue": "Bench angled 30 degrees, bells stacked over upper chest, wrists neutral and stacked over elbows.",
     "bottomCue": "Forearms perpendicular to floor at bottom with elbows tucked 45 degrees below shoulders.",
     "cue": "1. Set adjustable bench to a 30-degree incline (first or second notch) and retract shoulder blades.\n2. Press dumbbells straight above your collarbone with wrists stacked straight over forearms.\n3. Lower slowly until dumbbells reach upper chest level with elbows tucked at 45 degrees.\n4. Drive bells back up over your upper chest while keeping glutes and upper back glued to pad.",
-    "trap": "The 'Too-Steep Bench' Trap: Setting the bench to 45\u201360 degrees shifts tension from clavicular pecs to delts.",
+    "trap": "The 'Too-Steep Bench' Trap: Setting the bench to 45–60 degrees shifts tension from clavicular pecs to delts.",
     "science": "A 30-degree incline maximizes clavicular pectoralis major fiber alignment while sparing the AC joint.",
     "muscles": "Chest (Pecs), Front Delts, Core & Obliques",
     "weight": 25,
@@ -582,7 +585,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Pause 2 full seconds with triceps resting flat on the floor\u2014kill all momentum.",
+    "quickCue": "Pause 2 full seconds with triceps resting flat on the floor—kill all momentum.",
     "topCue": "Lying flat on floor, knees bent, palms facing each other (neutral grip), bells over mid-chest.",
     "bottomCue": "Upper arms resting gently on floor at 45 degrees with forearms strictly vertical.",
     "cue": "1. Lie flat on the floor with knees bent and hold dumbbells with palms facing each other.\n2. Lower dumbbells under control until the backs of your upper arms touch the floor.\n3. Pause for 2 full seconds on the floor without relaxing shoulder tightness.\n4. Press dumbbells explosively back to lockout over mid-chest.",
@@ -604,9 +607,9 @@
     "secondaryMovers": [
       "front_delts"
     ],
-    "quickCue": "Keep a fixed 15-degree bend in your elbows\u2014open like hugging a giant barrel.",
+    "quickCue": "Keep a fixed 15-degree bend in your elbows—open like hugging a giant barrel.",
     "topCue": "Bench at 30 degrees, palms facing each other, soft 15-degree elbow bend locked in.",
-    "bottomCue": "Arms opened wide until hands align with chest height\u2014never drop elbows below bench level.",
+    "bottomCue": "Arms opened wide until hands align with chest height—never drop elbows below bench level.",
     "cue": "1. Lie on a 30-degree incline bench holding dumbbells over chest with palms facing inward.\n2. Set a slight 15-degree bend in your elbows and freeze that angle for the entire set.\n3. Open arms wide in a smooth arc until you feel a deep stretch across your upper chest.\n4. Squeeze pecs to bring dumbbells back together over your sternum without straightening arms.",
     "trap": "The 'Over-Stretch Drop' Trap: Dropping elbows far below the bench places excessive strain on the biceps tendon.",
     "science": "Loaded long-length pec stretching stimulates stretch-mediated hypertrophy even with moderate weights.",
@@ -674,7 +677,7 @@
       "core",
       "upper_back"
     ],
-    "quickCue": "Keep ribs pulled down toward pelvis\u2014do not arch your back to reach farther.",
+    "quickCue": "Keep ribs pulled down toward pelvis—do not arch your back to reach farther.",
     "topCue": "Upper back resting across bench (or flat on bench), hands cupping one dumbbell overhead.",
     "bottomCue": "Arms extended behind head to ear level with ribs anchored and deep lat/pec stretch.",
     "cue": "1. Lie on a bench holding a single dumbbell with both hands forming a diamond under the top plate.\n2. Keep elbows slightly bent and brace your abs so your lower back stays flat.\n3. Lower the dumbbell slowly in an arc behind your head until biceps align with ears.\n4. Pull the dumbbell back over your chest by squeezing lats and lower pecs together.",
@@ -691,7 +694,7 @@
     "equipment": "Dumbbell",
     "slug": "Dumbbell_One-Arm_Triceps_Extension",
     "primaryMovers": [
-      "front_delts"
+      "triceps"
     ],
     "secondaryMovers": [
       "core",
@@ -703,7 +706,7 @@
     "cue": "1. Sit tall on a bench with back support and hold one dumbbell overhead with both hands.\n2. Keep upper arms vertical and elbows pointed forward rather than flaring wide.\n3. Lower the dumbbell slowly behind your head until forearms touch biceps.\n4. Extend elbows smoothly back to lockout without flaring ribs.",
     "trap": "The 'Rib-Cage Flare' Trap: Leaning back and flaring ribs compensates for tight lats.",
     "science": "Overhead shoulder flexion stretches the long head of the triceps for superior arm hypertrophy.",
-    "muscles": "Front Delts, Core & Obliques, Upper Back & Traps",
+    "muscles": "Triceps, Core & Obliques, Upper Back & Traps",
     "weight": 25,
     "reps": 12
   },
@@ -714,7 +717,7 @@
     "equipment": "Dumbbell",
     "slug": "Dumbbell_Lying_Triceps_Extension",
     "primaryMovers": [
-      "front_delts"
+      "triceps"
     ],
     "secondaryMovers": [
       "core"
@@ -725,7 +728,7 @@
     "cue": "1. Lie on a flat bench holding dumbbells overhead with a neutral grip.\n2. Tilt your upper arms 10 degrees back toward the wall behind your head and freeze them there.\n3. Bend strictly at the elbows to lower the bells beside your temples.\n4. Extend elbows back to the angled start position while keeping upper arms still.",
     "trap": "The 'Vertical-Arm Rest' Trap: Pressing straight to vertical lets joints stack and removes triceps tension.",
     "science": "Slight backward upper-arm angle keeps continuous torque on the triceps through full extension.",
-    "muscles": "Front Delts, Core & Obliques",
+    "muscles": "Triceps, Core & Obliques",
     "weight": 25,
     "reps": 12
   },
@@ -736,7 +739,7 @@
     "equipment": "Dumbbell",
     "slug": "Tricep_Dumbbell_Kickback",
     "primaryMovers": [
-      "rear_delts"
+      "triceps"
     ],
     "secondaryMovers": [
       "upper_back",
@@ -748,7 +751,7 @@
     "cue": "1. Hinge forward at the hips to 45 degrees with a flat back and dumbbells at your sides.\n2. Row elbows up until upper arms are parallel to the floor and lock them in place.\n3. Extend forearms straight back until arms are completely straight.\n4. Pause 1 second at peak contraction before lowering forearms to 90 degrees.",
     "trap": "The 'Pendulum Swing' Trap: Dropping elbows and swinging weights with momentum eliminates peak tension.",
     "science": "Maximizes shortened-position triceps activation when upper arms stay locked parallel to the floor.",
-    "muscles": "Rear Delts, Upper Back & Traps, Core & Obliques",
+    "muscles": "Triceps, Upper Back & Traps, Core & Obliques",
     "weight": 25,
     "reps": 12
   },
@@ -789,7 +792,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Drive elbows toward your back pockets\u2014not straight up toward your ears.",
+    "quickCue": "Drive elbows toward your back pockets—not straight up toward your ears.",
     "topCue": "Chest resting flat on a 30-degree incline bench, arms hanging straight down.",
     "bottomCue": "Elbows pulled past torso with shoulder blades squeezed together and chest still on pad.",
     "cue": "1. Set bench to 30 degrees and lie chest-down with feet planted firmly on the floor.\n2. Let dumbbells hang straight down with palms facing each other or slightly pronated.\n3. Pull elbows back toward your hips while squeezing shoulder blades together at the top.\n4. Lower dumbbells for 3 seconds until shoulder blades protract fully at the bottom.",
@@ -813,7 +816,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Pull the dumbbell in an arc toward your hip pocket\u2014keep shoulders square to the floor.",
+    "quickCue": "Pull the dumbbell in an arc toward your hip pocket—keep shoulders square to the floor.",
     "topCue": "One hand and knee supported on bench (or tripod stance), back flat parallel to floor.",
     "bottomCue": "Elbow driven past torso toward hip with dumbbell beside waist and zero torso twisting.",
     "cue": "1. Place your left hand and left knee on a bench with your right foot planted wide on the floor.\n2. Keep your spine completely flat and parallel to the floor while holding a dumbbell in your right hand.\n3. Let the shoulder blade stretch downward at the bottom, then pull the bell in an arc toward your hip.\n4. Pause 1 second at the top before lowering under control.",
@@ -884,7 +887,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Sweep dumbbells out toward the walls\u2014think 'wide wings', not 'shrugging up'.",
+    "quickCue": "Sweep dumbbells out toward the walls—think 'wide wings', not 'shrugging up'.",
     "topCue": "Seated at bench edge with chest resting on thighs (or chest-supported incline), palms facing in.",
     "bottomCue": "Arms swept out wide to shoulder height with soft elbow bend and shoulder blades down.",
     "cue": "1. Sit on the end of a bench and fold torso onto your thighs so your back is parallel to the floor.\n2. Hold light dumbbells beneath your legs with palms facing each other and elbows softly bent.\n3. Sweep your arms outward in a wide arc until upper arms align with your shoulders.\n4. Lower slowly for 3 seconds without letting weights swing together at the bottom.",
@@ -901,7 +904,7 @@
     "equipment": "Dumbbell",
     "slug": "Dumbbell_Bicep_Curl",
     "primaryMovers": [
-      "upper_back"
+      "biceps"
     ],
     "secondaryMovers": [
       "core"
@@ -912,7 +915,7 @@
     "cue": "1. Stand tall with feet hip-width apart, glutes braced, and dumbbells at your sides with palms forward.\n2. Lock your elbows against your ribs so they cannot drift forward during the curl.\n3. Curl the dumbbells upward while rotating your pinkies slightly inward at the top.\n4. Take 3 full seconds to lower the weights to complete elbow extension.",
     "trap": "The 'Elbow-Forward Swing' Trap: Driving elbows forward recruits front delts and cuts biceps tension.",
     "science": "Full supination at peak flexion maximizes biceps brachii short- and long-head recruitment.",
-    "muscles": "Upper Back & Traps, Core & Obliques",
+    "muscles": "Biceps, Core & Obliques",
     "weight": 25,
     "reps": 12
   },
@@ -923,18 +926,18 @@
     "equipment": "Dumbbell",
     "slug": "Hammer_Curls",
     "primaryMovers": [
-      "upper_back"
+      "biceps"
     ],
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Keep thumbs pointing straight up like holding hammers\u2014zero wrist twisting.",
+    "quickCue": "Keep thumbs pointing straight up like holding hammers—zero wrist twisting.",
     "topCue": "Standing tall with palms facing thighs (neutral grip) and elbows pinned to ribs.",
     "bottomCue": "Dumbbells curled to shoulder height with neutral wrists and zero torso sway.",
     "cue": "1. Hold dumbbells at your sides with palms facing inward toward your thighs.\n2. Brace your abs and lock your upper arms vertically against your torso.\n3. Curl the dumbbells straight up toward your shoulders while keeping thumbs on top.\n4. Lower under control to full arm extension before starting the next rep.",
     "trap": "The 'Body-Rock Momentum' Trap: Leaning backward to heave heavy dumbbells off the thighs.",
     "science": "Neutral grip aligns the brachioradialis and brachialis for elbow stability and forearm strength.",
-    "muscles": "Upper Back & Traps, Core & Obliques",
+    "muscles": "Biceps, Core & Obliques",
     "weight": 25,
     "reps": 12
   },
@@ -945,16 +948,16 @@
     "equipment": "Dumbbell",
     "slug": "Incline_Dumbbell_Curl",
     "primaryMovers": [
-      "upper_back"
+      "biceps"
     ],
     "secondaryMovers": [],
     "quickCue": "Keep elbows pointing straight at the floor behind your torso on every rep.",
-    "topCue": "Seated against a 45\u201360 degree incline bench, arms hanging vertically behind torso.",
+    "topCue": "Seated against a 45–60 degree incline bench, arms hanging vertically behind torso.",
     "bottomCue": "Forearms curled up while upper arms remain perpendicular to the floor behind the body.",
-    "cue": "1. Set bench to 45\u201360 degrees and sit back with head and shoulders resting firmly on the pad.\n2. Let arms hang straight down behind your torso with palms facing forward.\n3. Curl dumbbells upward without letting your elbows swing forward.\n4. Lower slowly back to a full stretched hang at the bottom.",
+    "cue": "1. Set bench to 45–60 degrees and sit back with head and shoulders resting firmly on the pad.\n2. Let arms hang straight down behind your torso with palms facing forward.\n3. Curl dumbbells upward without letting your elbows swing forward.\n4. Lower slowly back to a full stretched hang at the bottom.",
     "trap": "The 'Shoulder-Roll Forward' Trap: Rolling shoulders off the bench turns a stretched curl into a standard curl.",
     "science": "Shoulder extension places the long head of the biceps in a deep stretch for maximum hypertrophy.",
-    "muscles": "Upper Back & Traps",
+    "muscles": "Biceps",
     "weight": 25,
     "reps": 12
   },
@@ -965,16 +968,16 @@
     "equipment": "Dumbbell",
     "slug": "Concentration_Curls",
     "primaryMovers": [
-      "upper_back"
+      "biceps"
     ],
     "secondaryMovers": [],
-    "quickCue": "Brace the back of your tricep firmly against your inner thigh\u2014zero swinging allowed.",
+    "quickCue": "Brace the back of your tricep firmly against your inner thigh—zero swinging allowed.",
     "topCue": "Seated wide on bench, working elbow braced inside lower thigh, arm fully extended.",
     "bottomCue": "Dumbbell curled toward opposite shoulder with peak pinky supination.",
     "cue": "1. Sit on a bench with legs wide and press the back of your working upper arm against your inner thigh.\n2. Start from a dead-hang extended arm with palm facing forward.\n3. Curl the dumbbell smoothly toward your shoulder without moving your upper arm.\n4. Lower for 3 seconds to full extension.",
     "trap": "The 'Shoulder-Drop Heave' Trap: Dropping the torso down to meet the dumbbell.",
     "science": "Strict limb bracing eliminates momentum and isolates peak biceps contraction.",
-    "muscles": "Upper Back & Traps",
+    "muscles": "Biceps",
     "weight": 25,
     "reps": 12
   },
@@ -994,7 +997,7 @@
       "front_delts",
       "rear_delts"
     ],
-    "quickCue": "Widen your feet and freeze your belt buckle\u2014zero hip sway as one hand lifts.",
+    "quickCue": "Widen your feet and freeze your belt buckle—zero hip sway as one hand lifts.",
     "topCue": "High plank gripping hex dumbbells, feet set wider than shoulder-width, glutes squeezed.",
     "bottomCue": "One dumbbell rowed to hip while hips and shoulders remain completely square to floor.",
     "cue": "1. Set two hex dumbbells shoulder-width apart on the floor and assume a high plank with wide feet.\n2. Brace abs and squeeze glutes so your hips stay level like a tabletop.\n3. Press firmly into the floor with your left hand while rowing the right dumbbell to your hip.\n4. Place the dumbbell softly back down and repeat on the opposite side without swaying.",
@@ -1041,7 +1044,7 @@
     "secondaryMovers": [
       "side_delts"
     ],
-    "quickCue": "Lead with thumbs pointing up in a narrow Y shape\u2014use very light weight (5\u201315 lb).",
+    "quickCue": "Lead with thumbs pointing up in a narrow Y shape—use very light weight (5–15 lb).",
     "topCue": "Chest supported on 30-degree incline bench, light dumbbells hanging down with thumbs up.",
     "bottomCue": "Arms raised in a 30-degree Y above head level with lower traps depressed.",
     "cue": "1. Lie chest-down on a 30-degree incline bench holding light dumbbells with thumbs pointing up.\n2. Slide shoulder blades down away from your ears before lifting your arms.\n3. Raise straight arms in a Y-shape until biceps align alongside your ears.\n4. Lower slowly for 3 seconds while keeping upper traps relaxed.",
@@ -1049,7 +1052,8 @@
     "science": "Strengthens lower trapezius fibers crucial for upward scapular rotation and overhead shoulder health.",
     "muscles": "Upper Back & Traps, Rear Delts, Side Delts",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_seated_overhead_press",
@@ -1065,7 +1069,7 @@
       "upper_back",
       "core"
     ],
-    "quickCue": "Keep elbows slightly in front of your torso (scapular plane)\u2014never flared flat.",
+    "quickCue": "Keep elbows slightly in front of your torso (scapular plane)—never flared flat.",
     "topCue": "Seated upright on bench, dumbbells at ear level, elbows angled 30 degrees forward.",
     "bottomCue": "Dumbbells pressed overhead to full lockout with biceps framing ears and ribs tucked down.",
     "cue": "1. Sit upright against a vertical bench with feet planted flat and core braced.\n2. Hold dumbbells at ear height with elbows angled 30 degrees forward in the scapular plane.\n3. Press dumbbells smoothly overhead until arms are straight without clanking bells together.\n4. Lower under control back to ear height while keeping lower back neutral against the pad.",
@@ -1088,7 +1092,7 @@
       "upper_back",
       "front_delts"
     ],
-    "quickCue": "Push dumbbells outward toward the side walls\u2014not upward\u2014with soft elbows.",
+    "quickCue": "Push dumbbells outward toward the side walls—not upward—with soft elbows.",
     "topCue": "Standing tall with slight 10-degree torso lean, dumbbells beside hips, elbows softly bent.",
     "bottomCue": "Arms raised in the scapular plane to shoulder height with knuckles level with elbows.",
     "cue": "1. Stand tall with a slight 10-degree forward hip hinge and hold dumbbells beside your hips.\n2. Keep a slight bend in your elbows and push the weights out toward the walls rather than straight up.\n3. Stop when upper arms reach parallel to the floor in a slight 20-degree forward Y-angle.\n4. Lower for 3 full seconds without letting weights rest against your thighs.",
@@ -1179,7 +1183,7 @@
       "side_delts",
       "core"
     ],
-    "quickCue": "Raise thumbs-up to eye level with zero torso lean\u2014lower for 3 seconds.",
+    "quickCue": "Raise thumbs-up to eye level with zero torso lean—lower for 3 seconds.",
     "topCue": "Standing tall with dumbbells in front of thighs, thumbs pointing forward (neutral grip).",
     "bottomCue": "Arms extended forward at eye level with shoulders packed down and ribs braced.",
     "cue": "1. Stand tall with glutes and abs engaged, holding dumbbells with thumbs pointing forward.\n2. Keep elbows slightly unlocked and raise weights smoothly to eye level.\n3. Pause briefly at the top without shrugging your traps.\n4. Lower slowly for 3 seconds back to thigh level.",
@@ -1206,7 +1210,7 @@
     "quickCue": "Keep hands wider than shoulders and stop when elbows reach shoulder height.",
     "topCue": "Standing tall, dumbbells resting in front of thighs spaced shoulder-width apart.",
     "bottomCue": "Elbows driven up and out to shoulder level with dumbbells hanging below elbows.",
-    "cue": "1. Stand tall holding dumbbells in front of thighs with palms facing your body.\n2. Lead with your elbows outward and upward, keeping dumbbells spaced wider than shoulder-width.\n3. Stop as soon as upper arms reach parallel to the floor\u2014never pull hands above elbows.\n4. Lower slowly back to the starting hang.",
+    "cue": "1. Stand tall holding dumbbells in front of thighs with palms facing your body.\n2. Lead with your elbows outward and upward, keeping dumbbells spaced wider than shoulder-width.\n3. Stop as soon as upper arms reach parallel to the floor—never pull hands above elbows.\n4. Lower slowly back to the starting hang.",
     "trap": "The 'High-Pull Impingement' Trap: Pulling hands higher than elbows forces internal rotation under load.",
     "science": "Wider dumbbell spacing allows natural external rotation while hammering side delts and upper traps.",
     "muscles": "Side Delts, Upper Back & Traps, Front Delts, Rear Delts",
@@ -1252,10 +1256,10 @@
     "secondaryMovers": [
       "front_delts"
     ],
-    "quickCue": "Use light weights (5\u201315 lb) and rotate thumbs up as you sweep all the way overhead.",
+    "quickCue": "Use light weights (5–15 lb) and rotate thumbs up as you sweep all the way overhead.",
     "topCue": "Standing tall, light dumbbells at sides with palms facing thighs.",
     "bottomCue": "Arms raised smoothly past horizontal into a full overhead Y with thumbs pointing backward.",
-    "cue": "1. Hold light dumbbells at your sides with palms facing your thighs.\n2. Raise arms laterally to shoulder height, then rotate thumbs upward and continue smoothly overhead.\n3. Finish with arms straight overhead in a narrow Y without shrugging traps.\n4. Lower along the exact same wide arc for 3\u20134 seconds.",
+    "cue": "1. Hold light dumbbells at your sides with palms facing your thighs.\n2. Raise arms laterally to shoulder height, then rotate thumbs upward and continue smoothly overhead.\n3. Finish with arms straight overhead in a narrow Y without shrugging traps.\n4. Lower along the exact same wide arc for 3–4 seconds.",
     "trap": "The 'Heavy Shortcut' Trap: Using heavy dumbbells forces bent elbows and jerky momentum.",
     "science": "Trains full scapular upward rotation alongside lateral deltoid endurance.",
     "muscles": "Side Delts, Upper Back & Traps, Front Delts",
@@ -1277,10 +1281,10 @@
       "abductors",
       "calves"
     ],
-    "quickCue": "Walk tall with proud chest and crush the handles\u2014never let bells bang against thighs.",
+    "quickCue": "Walk tall with proud chest and crush the handles—never let bells bang against thighs.",
     "topCue": "Standing tall with heavy dumbbells at sides, shoulders packed down and back.",
     "bottomCue": "Brisk controlled stride with level shoulders, braced ribs, and tight grip.",
-    "cue": "1. Deadlift your heaviest dumbbells with a flat back and stand completely upright.\n2. Pull shoulder blades down into your back pockets and brace your midsection.\n3. Walk briskly in a straight line with short, controlled steps for 30\u201345 seconds.\n4. Set weights down using a clean hip hinge at the end of the carry.",
+    "cue": "1. Deadlift your heaviest dumbbells with a flat back and stand completely upright.\n2. Pull shoulder blades down into your back pockets and brace your midsection.\n3. Walk briskly in a straight line with short, controlled steps for 30–45 seconds.\n4. Set weights down using a clean hip hinge at the end of the carry.",
     "trap": "The 'Slumped Shoulder' Trap: Letting heavy dumbbells pull shoulders forward rounds the thoracic spine.",
     "science": "Builds grip endurance, upper-trap stability, and dynamic core bracing under real-world gait.",
     "muscles": "Upper Back & Traps, Core & Obliques, Glutes, Abductors (Glute Med), Calves (Gastroc/Soleus)",
@@ -1299,7 +1303,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Elevate shoulders straight toward ears\u2014do not roll them in circles.",
+    "quickCue": "Elevate shoulders straight toward ears—do not roll them in circles.",
     "topCue": "Standing tall with slight 5-degree torso lean, dumbbells hanging at sides.",
     "bottomCue": "Shoulders elevated straight up toward ears and held for 2 full seconds.",
     "cue": "1. Stand tall holding heavy dumbbells at your sides with arms completely straight.\n2. Shrug shoulders straight upward toward your ears without bending your elbows.\n3. Hold the peak contraction for 2 full seconds.\n4. Lower shoulders slowly to a full downward stretch before the next rep.",
@@ -1319,8 +1323,8 @@
       "calves"
     ],
     "secondaryMovers": [],
-    "quickCue": "Pause 2 seconds at the bottom stretch\u2014never bounce off your Achilles tendon.",
-    "topCue": "Balls of feet on a 2\u20133 inch step/plate, heels dropped below step level, dumbbells at sides.",
+    "quickCue": "Pause 2 seconds at the bottom stretch—never bounce off your Achilles tendon.",
+    "topCue": "Balls of feet on a 2–3 inch step/plate, heels dropped below step level, dumbbells at sides.",
     "bottomCue": "Full plantarflexion high on the big-toe knuckle with knees straight.",
     "cue": "1. Stand with the balls of your feet on a sturdy step or weight plate, holding dumbbells at your sides.\n2. Lower your heels slowly into a deep calf stretch and pause for 2 full seconds to kill Achilles rebound.\n3. Drive forcefully onto the balls of your feet, pressing through your big-toe knuckle.\n4. Hold peak calf squeeze for 1 second at the top before lowering slowly.",
     "trap": "The 'Achilles Bounce' Trap: Bouncing rapidly at the bottom relies on elastic tendon recoil instead of muscle.",
@@ -1361,15 +1365,16 @@
     "secondaryMovers": [
       "calves"
     ],
-    "quickCue": "Pull toes straight toward your shins\u2014keep knees locked straight.",
+    "quickCue": "Pull toes straight toward your shins—keep knees locked straight.",
     "topCue": "Back leaning against wall, heels 18 inches forward (or light dumbbell pinched between feet on bench).",
     "bottomCue": "Toes pulled as high toward shins as possible with a 1-second isometric hold.",
-    "cue": "1. Lean upper back against a wall with heels planted 18\u201324 inches in front of the baseboard.\n2. Keep knees completely straight and pull the tops of your feet toward your shins.\n3. Hold peak dorsiflexion for 1 second until front shins burn.\n4. Lower toes slowly to just above the floor without resting between reps.",
+    "cue": "1. Lean upper back against a wall with heels planted 18–24 inches in front of the baseboard.\n2. Keep knees completely straight and pull the tops of your feet toward your shins.\n3. Hold peak dorsiflexion for 1 second until front shins burn.\n4. Lower toes slowly to just above the floor without resting between reps.",
     "trap": "The 'Knee-Bend Assist' Trap: Bending the knees unloads the tibialis anterior.",
     "science": "Strengthening the tibialis anterior directly buffers tibial deceleration forces to prevent shin splints.",
     "muscles": "Tibialis Anterior, Calves (Gastroc/Soleus)",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_copenhagen_side_plank_hold_press",
@@ -1387,7 +1392,7 @@
     "quickCue": "Press top inner knee or ankle firmly into the bench and lift hips into a straight line.",
     "topCue": "Side-lying with elbow under shoulder and top inner knee/ankle resting on bench.",
     "bottomCue": "Hips lifted off floor in a straight line with bottom leg hovering underneath.",
-    "cue": "1. Lie on your side facing a bench with your bottom forearm planted directly under your shoulder.\n2. Place your top inner knee (short lever) or inner ankle (long lever) onto the bench pad.\n3. Brace your core and drive your top leg into the bench to lift hips off the floor.\n4. Hold steady for 20\u201330 seconds per side while keeping pelvis stacked.",
+    "cue": "1. Lie on your side facing a bench with your bottom forearm planted directly under your shoulder.\n2. Place your top inner knee (short lever) or inner ankle (long lever) onto the bench pad.\n3. Brace your core and drive your top leg into the bench to lift hips off the floor.\n4. Hold steady for 20–30 seconds per side while keeping pelvis stacked.",
     "trap": "The 'Hip-Sag Collapse' Trap: Letting the bottom hip droop toward the floor unloads the adductor.",
     "science": "Clinically proven to reduce groin strain incidence by strengthening isometric hip adduction.",
     "muscles": "Adductors (Inner Thigh), Core & Obliques, Abductors (Glute Med)",
@@ -1409,8 +1414,8 @@
     ],
     "quickCue": "Keep your top leg 5 degrees behind your torso and lead upward with your heel.",
     "topCue": "Side-lying with hips stacked vertically, light dumbbell resting on outer thigh.",
-    "bottomCue": "Top leg lifted 35\u201340 degrees with toes pointing slightly downward and pelvis motionless.",
-    "cue": "1. Lie on your side with bottom knee slightly bent for balance and top leg straight.\n2. Hold a light dumbbell against the outside of your top thigh just above the knee.\n3. Angle your top leg 5 degrees behind your torso and turn toes slightly toward the floor.\n4. Lift the leg smoothly 35\u201340 degrees without rolling your pelvis backward.",
+    "bottomCue": "Top leg lifted 35–40 degrees with toes pointing slightly downward and pelvis motionless.",
+    "cue": "1. Lie on your side with bottom knee slightly bent for balance and top leg straight.\n2. Hold a light dumbbell against the outside of your top thigh just above the knee.\n3. Angle your top leg 5 degrees behind your torso and turn toes slightly toward the floor.\n4. Lift the leg smoothly 35–40 degrees without rolling your pelvis backward.",
     "trap": "The 'TFL Hip-Flexor Cheat' Trap: Letting the top leg drift forward or toes turn up shifts work off glute medius.",
     "science": "Posteriorly angled abduction maximizes gluteus medius activation to prevent knee valgus during runs.",
     "muscles": "Abductors (Glute Med), Glutes, Core & Obliques",
@@ -1455,15 +1460,16 @@
       "quads",
       "core"
     ],
-    "quickCue": "Stay in a quarter-squat athletic stance and push off the trail hip\u2014never hop.",
+    "quickCue": "Stay in a quarter-squat athletic stance and push off the trail hip—never hop.",
     "topCue": "Quarter-squat stance holding dumbbells at sides, feet hip-width apart.",
     "bottomCue": "Wide controlled lateral step keeping torso level and knees pushed outward.",
-    "cue": "1. Drop into a quarter-squat athletic stance holding dumbbells at your sides.\n2. Take a wide step to the right while keeping your head level and hips low.\n3. Follow with your left foot to hip-width\u2014never let your feet touch together.\n4. Complete all steps in one direction before returning smoothly.",
+    "cue": "1. Drop into a quarter-squat athletic stance holding dumbbells at your sides.\n2. Take a wide step to the right while keeping your head level and hips low.\n3. Follow with your left foot to hip-width—never let your feet touch together.\n4. Complete all steps in one direction before returning smoothly.",
     "trap": "The 'Bobbing Head' Trap: Standing up between steps releases constant glute medius tension.",
     "science": "Sustained isometric abduction builds lateral hip endurance for single-leg stance control.",
     "muscles": "Abductors (Glute Med), Glutes, Quadriceps, Core & Obliques",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_single_leg_calf_raise_wall_assisted",
@@ -1509,7 +1515,8 @@
     "science": "Strengthens iliacus and psoas major through active end-range flexion for running stride drive.",
     "muscles": "Core & Obliques, Quadriceps, Abductors (Glute Med), Glutes",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_russian_twist_feet_anchored",
@@ -1523,7 +1530,7 @@
     "secondaryMovers": [
       "quads"
     ],
-    "quickCue": "Rotate your ribcage and shoulders\u2014do not just wave the dumbbell side to side with your arms.",
+    "quickCue": "Rotate your ribcage and shoulders—do not just wave the dumbbell side to side with your arms.",
     "topCue": "Seated in a 45-degree V-sit with heels planted (or hovering), dumbbell held at sternum.",
     "bottomCue": "Ribcage rotated 45 degrees to one side with spine long and chest lifted.",
     "cue": "1. Sit on the floor with knees bent, heels lightly planted, and torso leaned back 45 degrees with a flat spine.\n2. Hold a single dumbbell close to your chest with both hands.\n3. Rotate your entire ribcage smoothly to the right, bringing the bell beside your right hip.\n4. Rotate through center to the left side under full control.",
@@ -1545,7 +1552,7 @@
     "secondaryMovers": [
       "front_delts"
     ],
-    "quickCue": "Glue your lower back flat to the floor\u2014stop lowering your leg the instant your back arches.",
+    "quickCue": "Glue your lower back flat to the floor—stop lowering your leg the instant your back arches.",
     "topCue": "Lying supine, dumbbell pressed straight above chest, knees bent 90 degrees over hips.",
     "bottomCue": "One leg extended 2 inches off floor while dumbbell reaches slightly overhead and low back stays flat.",
     "cue": "1. Lie on your back holding a single dumbbell straight above your chest with knees bent at 90 degrees.\n2. Exhale forcefully to press your lower back completely flat against the floor.\n3. Slowly extend your right leg toward the floor while reaching the dumbbell slightly behind your head.\n4. Return to center before switching legs without ever letting your lower back lift.",
@@ -1572,7 +1579,7 @@
     "quickCue": "Walk completely upright as if carrying matching weights in both hands.",
     "topCue": "Single heavy dumbbell held at one side, opposite hand open, spine strictly vertical.",
     "bottomCue": "Controlled 30-second walk with zero lateral lean toward the weighted side.",
-    "cue": "1. Pick up a single heavy dumbbell in your right hand and stand completely upright.\n2. Engage your left obliques and glute medius so your torso stays 100% vertical.\n3. Walk forward in a straight line with smooth, measured steps for 30\u201340 seconds.\n4. Switch hands and repeat on the opposite side.",
+    "cue": "1. Pick up a single heavy dumbbell in your right hand and stand completely upright.\n2. Engage your left obliques and glute medius so your torso stays 100% vertical.\n3. Walk forward in a straight line with smooth, measured steps for 30–40 seconds.\n4. Switch hands and repeat on the opposite side.",
     "trap": "The 'Hip-Kick Lean' Trap: Leaning away or tilting toward the dumbbell defeats lateral core stabilization.",
     "science": "Unilateral carry creates massive anti-lateral-flexion torque across the obliques and quadratus lumborum.",
     "muscles": "Core & Obliques, Upper Back & Traps, Abductors (Glute Med), Glutes",
@@ -1615,8 +1622,8 @@
     "secondaryMovers": [],
     "quickCue": "Curl your ribcage toward your pelvis and push the dumbbell straight toward the ceiling.",
     "topCue": "Lying supine with knees bent, dumbbell held over chest with straight arms.",
-    "bottomCue": "Shoulder blades curled 3\u20134 inches off floor with dumbbell pressed vertically toward ceiling.",
-    "cue": "1. Lie on your back with knees bent, feet flat, and a dumbbell held over your chest with straight arms.\n2. Exhale and curl your ribcage smoothly toward your hip bones.\n3. Press the dumbbell straight upward toward the ceiling\u2014not forward toward your knees.\n4. Lower your shoulder blades slowly back to the floor under control.",
+    "bottomCue": "Shoulder blades curled 3–4 inches off floor with dumbbell pressed vertically toward ceiling.",
+    "cue": "1. Lie on your back with knees bent, feet flat, and a dumbbell held over your chest with straight arms.\n2. Exhale and curl your ribcage smoothly toward your hip bones.\n3. Press the dumbbell straight upward toward the ceiling—not forward toward your knees.\n4. Lower your shoulder blades slowly back to the floor under control.",
     "trap": "The 'Momentum Sit-Up' Trap: Swinging the weight forward uses hip flexors instead of rectus abdominis.",
     "science": "Vertical load vector increases abdominal flexion torque at peak spinal curl.",
     "muscles": "Core & Obliques",
@@ -1635,7 +1642,7 @@
     "secondaryMovers": [
       "upper_back"
     ],
-    "quickCue": "Slide strictly sideways along a pane of glass\u2014zero forward or backward twisting.",
+    "quickCue": "Slide strictly sideways along a pane of glass—zero forward or backward twisting.",
     "topCue": "Standing tall holding a single dumbbell at one side, opposite hand behind head.",
     "bottomCue": "Torso tilted 20 degrees toward the dumbbell, then pulled upright by opposite obliques.",
     "cue": "1. Stand tall with feet hip-width apart holding one dumbbell at your right side.\n2. Brace your abs and tilt strictly sideways to the right without leaning forward.\n3. Contract your left obliques to pull your torso smoothly back to vertical.\n4. Complete all reps on one side before switching hands.",
@@ -1662,11 +1669,12 @@
     "topCue": "Hollow-body hold on floor, low back pressed flat, dumbbells held over chest.",
     "bottomCue": "Single-arm or alternating presses performed while maintaining a rock-solid hollow hold.",
     "cue": "1. Lie on the floor, press your lower back flat, and lift shoulder blades and straight legs slightly off the ground.\n2. Hold dumbbells above your chest in a neutral grip.\n3. Press one dumbbell upward while keeping your lower back glued to the floor.\n4. Lower under control and alternate arms.",
-    "trap": "The 'Low-Back Pop' Trap: Letting the lumbar spine lift off the floor\u2014bend knees slightly to regress.",
+    "trap": "The 'Low-Back Pop' Trap: Letting the lumbar spine lift off the floor—bend knees slightly to regress.",
     "science": "Integrates full-body anterior chain tension with upper-body pressing.",
     "muscles": "Core & Obliques, Chest (Pecs), Front Delts",
     "weight": 25,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "dumbbell_sit_up_to_overhead_press",
@@ -1751,7 +1759,7 @@
       "side_delts",
       "core"
     ],
-    "quickCue": "Keep ribs tucked down\u2014do not let your lower back sag as feet are elevated.",
+    "quickCue": "Keep ribs tucked down—do not let your lower back sag as feet are elevated.",
     "topCue": "Toes resting on bench, hands on floor slightly wider than shoulders, rigid plank.",
     "bottomCue": "Nose and upper chest hovering 1 inch off floor with elbows at 45 degrees.",
     "cue": "1. Place toes on a bench and walk hands out to a strong plank position.\n2. Tuck your pelvis slightly under and brace abs to prevent lower-back sagging.\n3. Lower upper chest toward the floor between your hands with elbows angled 45 degrees.\n4. Press forcefully back to lockout.",
@@ -1774,7 +1782,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Keep elbows tracking backward along your ribs\u2014not flaring wide.",
+    "quickCue": "Keep elbows tracking backward along your ribs—not flaring wide.",
     "topCue": "Hands close together under sternum with thumbs and index fingers forming a triangle.",
     "bottomCue": "Sternum touching hands with elbows tucked close to sides and body rigid.",
     "cue": "1. Set hands close together beneath your sternum with thumbs and index fingers angled toward each other.\n2. Lock your plank position from head to heels.\n3. Lower your chest to your hands while keeping elbows tucked close to your torso.\n4. Press back to full triceps lockout.",
@@ -1798,7 +1806,7 @@
       "upper_back",
       "core"
     ],
-    "quickCue": "Shift your head forward in front of your hands at the bottom\u2014make a tripod, not a straight line.",
+    "quickCue": "Shift your head forward in front of your hands at the bottom—make a tripod, not a straight line.",
     "topCue": "Inverted V pike position with hips high, hands shoulder-width apart.",
     "bottomCue": "Crown of head hovering 1 inch ahead of hands with elbows tucked at 45 degrees.",
     "cue": "1. Start in a downward-dog pike position with hips high and hands shoulder-width apart.\n2. Bend elbows and shift your head forward so your crown aims 6 inches ahead of your fingertips.\n3. Lower smoothly until head hovers just above the floor.\n4. Press back along the same diagonal path to push head through your arms at the top.",
@@ -1872,7 +1880,7 @@
     "quickCue": "Point thumbs toward the ceiling and pull shoulder blades down into your back pockets.",
     "topCue": "Lying face-down on mat with arms at sides, palms facing floor, forehead hovering.",
     "bottomCue": "Chest and thighs lifted 2 inches off floor with thumbs rotated outward and upper back squeezed.",
-    "cue": "1. Lie face-down on a mat with legs straight and arms resting at your sides.\n2. Lift your chest slightly off the floor, externally rotate arms so thumbs point upward, and squeeze shoulder blades.\n3. Engage glutes to lift thighs slightly while keeping neck long and eyes looking at the mat.\n4. Hold peak isometric contraction for 2\u20133 seconds per rep.",
+    "cue": "1. Lie face-down on a mat with legs straight and arms resting at your sides.\n2. Lift your chest slightly off the floor, externally rotate arms so thumbs point upward, and squeeze shoulder blades.\n3. Engage glutes to lift thighs slightly while keeping neck long and eyes looking at the mat.\n4. Hold peak isometric contraction for 2–3 seconds per rep.",
     "trap": "The 'Neck-Hyperextension' Trap: Looking straight ahead at the wall compresses cervical vertebrae.",
     "science": "Strengthens thoracic extensors, rear delts, and lower traps to counteract desk posture.",
     "muscles": "Upper Back & Traps, Rear Delts, Glutes, Hamstrings",
@@ -1892,7 +1900,7 @@
     "secondaryMovers": [
       "side_delts"
     ],
-    "quickCue": "Lift with thumbs up on Y and W, palms down on T\u2014keep forehead resting on a folded towel.",
+    "quickCue": "Lift with thumbs up on Y and W, palms down on T—keep forehead resting on a folded towel.",
     "topCue": "Lying prone on floor, arms extended overhead in a Y position.",
     "bottomCue": "Sequential 2-second holds in Y, T, and W shapes with scapulae depressed.",
     "cue": "1. Lie face-down with forehead resting on a folded towel so your neck stays completely relaxed.\n2. Raise straight arms in a Y-shape with thumbs up for 2 seconds, then lower.\n3. Raise arms straight out to sides in a T-shape with palms down for 2 seconds, then lower.\n4. Pull elbows into a W-shape squeezing shoulder blades together for 2 seconds.",
@@ -1915,15 +1923,16 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Keep elbows locked straight\u2014move strictly by pinching and spreading your shoulder blades.",
+    "quickCue": "Keep elbows locked straight—move strictly by pinching and spreading your shoulder blades.",
     "topCue": "High plank with arms locked straight and shoulders stacked over wrists.",
     "bottomCue": "Chest sunk between straight arms (retraction), then pushed high into a dome (protraction).",
-    "cue": "1. Assume a strong high plank with elbows completely locked straight.\n2. Without bending your elbows, let your chest sink downward as shoulder blades pinch together.\n3. Push the floor away forcefully to spread your shoulder blades wide across your ribcage.\n4. Move slowly for 12\u201315 controlled reps.",
+    "cue": "1. Assume a strong high plank with elbows completely locked straight.\n2. Without bending your elbows, let your chest sink downward as shoulder blades pinch together.\n3. Push the floor away forcefully to spread your shoulder blades wide across your ribcage.\n4. Move slowly for 12–15 controlled reps.",
     "trap": "The 'Bending-Elbows' Trap: Bending the elbows turns an isolated scapular drill into a quarter push-up.",
     "science": "Directly activates the serratus anterior to stabilize the scapula against the ribcage.",
     "muscles": "Upper Back & Traps, Chest (Pecs), Core & Obliques",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "bodyweight_air_squat_tempo_3_2_1",
@@ -1964,7 +1973,7 @@
       "abductors"
     ],
     "quickCue": "Keep 85% of weight on the front foot and control a 3-second descent.",
-    "topCue": "Rear laces resting softly on bench, front foot planted 24\u201330 inches ahead.",
+    "topCue": "Rear laces resting softly on bench, front foot planted 24–30 inches ahead.",
     "bottomCue": "Front thigh parallel to floor with vertical shin and upright torso.",
     "cue": "1. Place the top of one foot on a bench behind you and hop your front foot forward.\n2. Lower hips straight down for 3 seconds until your front thigh is parallel to the floor.\n3. Keep your front knee aligned over your middle toes without caving inward.\n4. Drive through your front heel to return to standing.",
     "trap": "The 'Front-Knee Cave' Trap: Letting the front knee collapse inward during ascent.",
@@ -1995,7 +2004,8 @@
     "science": "Joint-friendly unilateral movement ideal for active recovery or high-rep metabolic finishers.",
     "muscles": "Glutes, Quadriceps, Hamstrings, Abductors (Glute Med)",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "bodyweight_single_leg_glute_bridge",
@@ -2010,7 +2020,7 @@
       "hamstrings",
       "core"
     ],
-    "quickCue": "Keep both belt-buckle points completely level\u2014do not let the non-working hip drop.",
+    "quickCue": "Keep both belt-buckle points completely level—do not let the non-working hip drop.",
     "topCue": "Lying supine, working heel planted flat, opposite knee hugged or extended straight.",
     "bottomCue": "Hips fully extended in line with torso and thigh with level pelvis.",
     "cue": "1. Lie on your back with your right foot planted flat and your left leg extended straight in line with your right thigh.\n2. Brace your core and press your low back flat before lifting.\n3. Drive through your right heel to raise hips until torso and thigh form a straight line.\n4. Pause 2 seconds at the top with a level pelvis before lowering slowly.",
@@ -2037,9 +2047,9 @@
     "quickCue": "Keep your hips lifted high off the floor the entire time your heels slide out and back.",
     "topCue": "Lying supine on smooth floor with heels on a towel/sliders and hips bridged up.",
     "bottomCue": "Knees pulled back to 90 degrees with hips elevated high and hamstrings contracted hard.",
-    "cue": "1. Lie on your back with heels resting on a folded towel (or paper plates on carpet) and lift hips into a bridge.\n2. Slowly slide your heels outward for 3\u20134 seconds until legs are nearly straight while keeping hips off the floor.\n3. Dig your heels into the towel and curl your knees back to 90 degrees while driving hips upward.\n4. Lower hips briefly if needed, or keep constant tension across the set.",
+    "cue": "1. Lie on your back with heels resting on a folded towel (or paper plates on carpet) and lift hips into a bridge.\n2. Slowly slide your heels outward for 3–4 seconds until legs are nearly straight while keeping hips off the floor.\n3. Dig your heels into the towel and curl your knees back to 90 degrees while driving hips upward.\n4. Lower hips briefly if needed, or keep constant tension across the set.",
     "trap": "The 'Hip-Drop Slide' Trap: Dropping hips to the floor before curling heels back eliminates hamstring load.",
-    "science": "Trains both hip extension and knee flexion simultaneously\u2014one of the strongest bodyweight hamstring builders.",
+    "science": "Trains both hip extension and knee flexion simultaneously—one of the strongest bodyweight hamstring builders.",
     "muscles": "Hamstrings, Glutes, Calves (Gastroc/Soleus), Core & Obliques",
     "weight": 0,
     "reps": 12
@@ -2060,8 +2070,8 @@
     "quickCue": "Press your entire back flat against the wall and keep hands off your thighs.",
     "topCue": "Back flat against wall, feet 24 inches forward hip-width apart.",
     "bottomCue": "Hips and knees bent at exact 90-degree angles with shins vertical.",
-    "cue": "1. Slide your back down a sturdy wall until your thighs are completely parallel to the floor.\n2. Adjust feet so your shins are vertical and knees sit directly over your ankles.\n3. Press lower back flat into the wall and keep your hands at your sides\u2014never on your knees.\n4. Hold steady for 30\u201360 seconds while breathing steadily.",
-    "trap": "The 'Hands-on-Thighs' Trap: Resting palms on quads offloads 20\u201330% of quad tension.",
+    "cue": "1. Slide your back down a sturdy wall until your thighs are completely parallel to the floor.\n2. Adjust feet so your shins are vertical and knees sit directly over your ankles.\n3. Press lower back flat into the wall and keep your hands at your sides—never on your knees.\n4. Hold steady for 30–60 seconds while breathing steadily.",
+    "trap": "The 'Hands-on-Thighs' Trap: Resting palms on quads offloads 20–30% of quad tension.",
     "science": "Sustained isometric quad loading builds patellar tendon resilience and muscular endurance.",
     "muscles": "Quadriceps, Glutes, Core & Obliques",
     "weight": 0,
@@ -2106,8 +2116,8 @@
     ],
     "quickCue": "Keep your top leg 5 degrees behind your torso and lead upward with your heel.",
     "topCue": "Side-lying with hips stacked vertically and bottom knee slightly bent.",
-    "bottomCue": "Top leg lifted 35\u201340 degrees with toes angled slightly toward the floor.",
-    "cue": "1. Lie on your side with hips stacked straight over one another and bottom knee bent for stability.\n2. Extend your top leg straight, angle it 5 degrees behind your torso, and turn toes slightly down.\n3. Raise your top leg 35\u201340 degrees using your side glute without rolling your hips backward.\n4. Lower slowly for 3 seconds and repeat.",
+    "bottomCue": "Top leg lifted 35–40 degrees with toes angled slightly toward the floor.",
+    "cue": "1. Lie on your side with hips stacked straight over one another and bottom knee bent for stability.\n2. Extend your top leg straight, angle it 5 degrees behind your torso, and turn toes slightly down.\n3. Raise your top leg 35–40 degrees using your side glute without rolling your hips backward.\n4. Lower slowly for 3 seconds and repeat.",
     "trap": "The 'Pelvic Roll-Back' Trap: Rolling torso backward recruits the hip flexor instead of glute medius.",
     "science": "Isolates gluteus medius and minimus to stabilize the knee and pelvis during walking and running.",
     "muscles": "Abductors (Glute Med), Glutes, Core & Obliques",
@@ -2124,7 +2134,7 @@
       "calves"
     ],
     "secondaryMovers": [],
-    "quickCue": "Pause 2 full seconds in the deep heel drop\u2014zero bouncing.",
+    "quickCue": "Pause 2 full seconds in the deep heel drop—zero bouncing.",
     "topCue": "Ball of one foot on step edge, hand lightly on wall for balance.",
     "bottomCue": "Driven high onto the big-toe knuckle with knee straight.",
     "cue": "1. Stand on the ball of one foot on a step edge with one hand touching a wall for balance.\n2. Lower your heel slowly below step level and pause for 2 full seconds.\n3. Drive straight up onto the ball of your foot, pressing through your big-toe knuckle.\n4. Lower slowly for 3 seconds.",
@@ -2149,12 +2159,13 @@
     "quickCue": "Keep knees locked straight and pull toes as high toward shins as possible.",
     "topCue": "Upper back flat against wall, heels planted 20 inches forward.",
     "bottomCue": "Toes lifted high off floor with 1-second isometric peak squeeze.",
-    "cue": "1. Lean your upper back and glutes against a wall with heels 18\u201324 inches in front.\n2. Keep knees completely straight and pull the balls of your feet high toward your shins.\n3. Hold the top squeeze for 1 second.\n4. Lower feet slowly without letting toes slap the floor.",
+    "cue": "1. Lean your upper back and glutes against a wall with heels 18–24 inches in front.\n2. Keep knees completely straight and pull the balls of your feet high toward your shins.\n3. Hold the top squeeze for 1 second.\n4. Lower feet slowly without letting toes slap the floor.",
     "trap": "The 'Knee-Bend' Trap: Unlocking the knees shortens the tibialis and reduces shin activation.",
     "science": "Essential prehab for preventing anterior shin splints on treadmill runs.",
     "muscles": "Tibialis Anterior, Calves (Gastroc/Soleus)",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "bodyweight_copenhagen_side_plank",
@@ -2172,7 +2183,7 @@
     "quickCue": "Drive top inner ankle or knee down into the bench to keep hips lifted straight.",
     "topCue": "Side-lying forearm plank with top inner leg supported on bench.",
     "bottomCue": "Hips lifted off floor in a straight line with bottom leg hovering underneath.",
-    "cue": "1. Lie on your side facing a bench with your bottom elbow stacked directly beneath your shoulder.\n2. Rest your top inner knee (beginner) or inner ankle (advanced) onto the bench.\n3. Lift hips off the floor into a straight line and hover your bottom leg underneath.\n4. Hold for 20\u201330 seconds per side.",
+    "cue": "1. Lie on your side facing a bench with your bottom elbow stacked directly beneath your shoulder.\n2. Rest your top inner knee (beginner) or inner ankle (advanced) onto the bench.\n3. Lift hips off the floor into a straight line and hover your bottom leg underneath.\n4. Hold for 20–30 seconds per side.",
     "trap": "The 'Hip-Dip' Trap: Allowing the pelvis to sag toward the ground.",
     "science": "Gold-standard bodyweight adductor strengthening exercise.",
     "muscles": "Adductors (Inner Thigh), Core & Obliques, Abductors (Glute Med)",
@@ -2193,10 +2204,10 @@
       "chest",
       "front_delts"
     ],
-    "quickCue": "Pull elbows toward toes and squeeze glutes at 100% tension for 20\u201330 seconds.",
+    "quickCue": "Pull elbows toward toes and squeeze glutes at 100% tension for 20–30 seconds.",
     "topCue": "Forearms on floor, elbows under shoulders, feet hip-width apart.",
     "bottomCue": "Body rigid as steel with posterior pelvic tilt and maximal abdominal/glute tension.",
-    "cue": "1. Set forearms on the floor with elbows directly under shoulders and fists clenched.\n2. Step feet back, squeeze glutes hard, and tuck your tailbone slightly under.\n3. Isometrically pull your elbows toward your toes and toes toward your elbows without moving.\n4. Hold maximum tension for 20\u201330 seconds while breathing behind the brace.",
+    "cue": "1. Set forearms on the floor with elbows directly under shoulders and fists clenched.\n2. Step feet back, squeeze glutes hard, and tuck your tailbone slightly under.\n3. Isometrically pull your elbows toward your toes and toes toward your elbows without moving.\n4. Hold maximum tension for 20–30 seconds while breathing behind the brace.",
     "trap": "The 'Passive Hang' Trap: Hanging out on hip flexors and lower back for 2 minutes with zero abdominal tension.",
     "science": "Hardstyle isometric co-contraction triples rectus abdominis and oblique activation compared to passive planks.",
     "muscles": "Core & Obliques, Glutes, Chest (Pecs), Front Delts",
@@ -2219,7 +2230,7 @@
     "quickCue": "Push the floor away with your bottom shoulder and stack hips straight vertically.",
     "topCue": "Side-lying with bottom elbow directly under shoulder and feet stacked or staggered.",
     "bottomCue": "Straight line from head through hips to heels with bottom obliques braced.",
-    "cue": "1. Lie on your side with your forearm flat and elbow directly beneath your shoulder.\n2. Stack your feet (or stagger top foot forward) and lift hips into a straight diagonal line.\n3. Keep your top hip stacked straight over your bottom hip without rotating forward.\n4. Hold for 25\u201340 seconds per side.",
+    "cue": "1. Lie on your side with your forearm flat and elbow directly beneath your shoulder.\n2. Stack your feet (or stagger top foot forward) and lift hips into a straight diagonal line.\n3. Keep your top hip stacked straight over your bottom hip without rotating forward.\n4. Hold for 25–40 seconds per side.",
     "trap": "The 'Shoulder-Shrug Collapse' Trap: Letting the bottom ear sink toward the supporting shoulder.",
     "science": "Trains obliques and gluteus medius together with minimal lumbar disc compression.",
     "muscles": "Core & Obliques, Abductors (Glute Med), Upper Back & Traps",
@@ -2259,7 +2270,7 @@
     "secondaryMovers": [
       "upper_back"
     ],
-    "quickCue": "Reach heel straight back\u2014not high\u2014so your lower back never arches.",
+    "quickCue": "Reach heel straight back—not high—so your lower back never arches.",
     "topCue": "Quadruped tabletop with wrists under shoulders and knees under hips.",
     "bottomCue": "Opposite arm and leg extended horizontally in line with torso for 3 full seconds.",
     "cue": "1. Set up on hands and knees with a flat neutral spine.\n2. Extend your right arm forward and push your left heel straight back until parallel to the floor.\n3. Hold for 3 full seconds without letting your hips shift sideways or low back dip.\n4. Return to tabletop and alternate sides.",
@@ -2281,10 +2292,10 @@
     "secondaryMovers": [
       "quads"
     ],
-    "quickCue": "Keep your lower back glued to the floor\u2014bend knees if your back starts to lift.",
+    "quickCue": "Keep your lower back glued to the floor—bend knees if your back starts to lift.",
     "topCue": "Lying supine with low back pressed flat into mat.",
     "bottomCue": "Shoulder blades and straight legs hovering off floor in a shallow banana curve.",
-    "cue": "1. Lie flat on your back and press your lower back firmly into the floor.\n2. Lift your head and shoulder blades 3 inches off the mat with arms alongside ears (or at sides).\n3. Extend straight legs 6\u201312 inches off the floor\u2014raise legs higher if lower back begins to arch.\n4. Hold steady for 20\u201335 seconds.",
+    "cue": "1. Lie flat on your back and press your lower back firmly into the floor.\n2. Lift your head and shoulder blades 3 inches off the mat with arms alongside ears (or at sides).\n3. Extend straight legs 6–12 inches off the floor—raise legs higher if lower back begins to arch.\n4. Hold steady for 20–35 seconds.",
     "trap": "The 'Lumbar Gap' Trap: Letting a gap open under the lower back turns a hollow hold into a hip-flexor strain.",
     "science": "Develops full-length anterior chain stiffness essential for overhead pressing and running posture.",
     "muscles": "Core & Obliques, Quadriceps",
@@ -2303,7 +2314,7 @@
     "secondaryMovers": [
       "quads"
     ],
-    "quickCue": "Bring your armpit\u2014not your elbow\u2014across toward the opposite knee with a 2-second pause.",
+    "quickCue": "Bring your armpit—not your elbow—across toward the opposite knee with a 2-second pause.",
     "topCue": "Lying supine, fingertips lightly behind ears, knees bent over hips.",
     "bottomCue": "Shoulder blade lifted and rotated toward opposite knee while extended leg hovers low.",
     "cue": "1. Lie on your back with fingertips lightly behind your ears and knees bent at 90 degrees.\n2. Curl shoulder blades off the floor and rotate your right armpit toward your left knee while extending your right leg.\n3. Pause for 2 full seconds at peak rotation without pulling on your neck.\n4. Switch smoothly to the opposite side.",
@@ -2323,10 +2334,10 @@
       "core"
     ],
     "secondaryMovers": [],
-    "quickCue": "Curl your tailbone off the floor toward your ribs\u2014do not swing your legs.",
+    "quickCue": "Curl your tailbone off the floor toward your ribs—do not swing your legs.",
     "topCue": "Lying supine, hands anchored at sides, knees bent 90 degrees.",
     "bottomCue": "Pelvis curled upward off the mat with knees drawn toward chest under control.",
-    "cue": "1. Lie on your back with palms pressed into the floor at your sides and knees bent at 90 degrees.\n2. Exhale and curl your tailbone and lower back smoothly off the floor toward your ribcage.\n3. Lower your pelvis vertebra by vertebra until tailbone touches the mat\u2014do not drop legs down.\n4. Repeat for 12\u201315 controlled reps.",
+    "cue": "1. Lie on your back with palms pressed into the floor at your sides and knees bent at 90 degrees.\n2. Exhale and curl your tailbone and lower back smoothly off the floor toward your ribcage.\n3. Lower your pelvis vertebra by vertebra until tailbone touches the mat—do not drop legs down.\n4. Repeat for 12–15 controlled reps.",
     "trap": "The 'Leg-Swing Kick' Trap: Throwing legs overhead with momentum instead of flexing the lower spine.",
     "science": "Targets lower rectus abdominis fibers through posterior pelvic tilt.",
     "muscles": "Core & Obliques",
@@ -2424,7 +2435,8 @@
     "science": "Combines rear-delt horizontal abduction with infraspinatus/teres minor external rotation.",
     "muscles": "Rear Delts, Upper Back & Traps, Side Delts",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_seated_row",
@@ -2440,7 +2452,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Sit tall on a proud chest and drive elbows past your ribs\u2014do not lean back.",
+    "quickCue": "Sit tall on a proud chest and drive elbows past your ribs—do not lean back.",
     "topCue": "Seated with legs extended (or on bench), band looped securely around mid-feet.",
     "bottomCue": "Hands pulled to lower ribs with shoulder blades retracted and torso vertical.",
     "cue": "1. Sit tall with legs extended and loop the center of a resistance band securely around the arches of your feet.\n2. Grip both handles/ends with palms facing each other and sit upright with chest lifted.\n3. Pull elbows straight back past your torso while squeezing shoulder blades together.\n4. Return slowly for 3 seconds until arms are fully extended.",
@@ -2517,7 +2529,8 @@
     "science": "Targets rhomboids, mid-traps, and rear delts in the transverse plane.",
     "muscles": "Upper Back & Traps, Rear Delts, Side Delts",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_biceps_curl",
@@ -2526,7 +2539,7 @@
     "equipment": "Band",
     "slug": "Standing_Biceps_Cable_Curl",
     "primaryMovers": [
-      "upper_back"
+      "biceps"
     ],
     "secondaryMovers": [
       "core"
@@ -2537,7 +2550,7 @@
     "cue": "1. Stand on the middle of a resistance band with feet hip-width apart and grip the ends with palms forward.\n2. Lock your elbows against your sides.\n3. Curl hands smoothly toward your shoulders against increasing band tension.\n4. Control the lowering phase for 3 seconds so the band does not snap your arms down.",
     "trap": "The 'Rapid Snap-Back' Trap: Letting the band yank arms downward skips eccentric muscle growth.",
     "science": "Band tension increases near the top of the curl where biceps leverage is strongest.",
-    "muscles": "Upper Back & Traps, Core & Obliques",
+    "muscles": "Biceps, Core & Obliques",
     "weight": 0,
     "reps": 12
   },
@@ -2548,7 +2561,7 @@
     "equipment": "Band",
     "slug": "Hammer_Curls",
     "primaryMovers": [
-      "upper_back"
+      "biceps"
     ],
     "secondaryMovers": [
       "core"
@@ -2559,7 +2572,7 @@
     "cue": "1. Stand on the center of the band and hold the ends with palms facing inward.\n2. Pin elbows tightly against your ribs.\n3. Curl thumbs straight up toward your shoulders while keeping wrists completely neutral.\n4. Lower under strict 3-second control.",
     "trap": "The 'Shoulder Swing' Trap: Driving elbows forward to overcome peak top tension.",
     "science": "Overloads brachialis and brachioradialis at peak elbow flexion.",
-    "muscles": "Upper Back & Traps, Core & Obliques",
+    "muscles": "Biceps, Core & Obliques",
     "weight": 0,
     "reps": 12
   },
@@ -2584,7 +2597,8 @@
     "science": "Horizontal standing pressing builds chest strength alongside anti-extension core stability.",
     "muscles": "Chest (Pecs), Front Delts, Core & Obliques",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_push_up_loop_across_upper_back",
@@ -2599,7 +2613,7 @@
     "secondaryMovers": [
       "core"
     ],
-    "quickCue": "Hook the band across your shoulder blades\u2014not your neck\u2014and explode through lockout.",
+    "quickCue": "Hook the band across your shoulder blades—not your neck—and explode through lockout.",
     "topCue": "Band looped under palms and across upper back in a rigid high plank.",
     "bottomCue": "Chest hovering 1 inch off floor, then pressed to full lockout against peak band tension.",
     "cue": "1. Loop a resistance band across your upper back and pin each end under your palms on the floor.\n2. Set a rigid plank with glutes squeezed and elbows tucked 45 degrees.\n3. Lower chest to 1 inch above the floor under control.\n4. Drive explosively to full lockout against peak accommodating band resistance.",
@@ -2616,7 +2630,7 @@
     "equipment": "Band",
     "slug": "Cable_Rope_Overhead_Triceps_Extension",
     "primaryMovers": [
-      "front_delts"
+      "triceps"
     ],
     "secondaryMovers": [
       "core"
@@ -2627,7 +2641,7 @@
     "cue": "1. Step on one end of a resistance band and hold the other end behind your head with both hands.\n2. Point your elbows straight upward and brace your abs so ribs stay down.\n3. Extend your elbows until arms are completely straight overhead.\n4. Lower slowly behind your head for 3 seconds.",
     "trap": "The 'Elbow-Flare Out' Trap: Letting elbows bow wide outward during extension.",
     "science": "Loads the long head of the triceps in a stretched overhead position.",
-    "muscles": "Front Delts, Core & Obliques",
+    "muscles": "Triceps, Core & Obliques",
     "weight": 0,
     "reps": 12
   },
@@ -2638,7 +2652,7 @@
     "equipment": "Band",
     "slug": "Triceps_Pushdown",
     "primaryMovers": [
-      "front_delts"
+      "triceps"
     ],
     "secondaryMovers": [
       "core"
@@ -2649,7 +2663,7 @@
     "cue": "1. Anchor a resistance band high overhead and grip both sides at chest height.\n2. Pin your upper arms vertically against your ribs.\n3. Press hands straight down until elbows are completely locked out.\n4. Return slowly to 90 degrees without letting elbows drift forward.",
     "trap": "The 'Shoulder-Roll Push' Trap: Rounding shoulders forward to press the band down.",
     "science": "High-tension elbow extension with zero joint stress.",
-    "muscles": "Front Delts, Core & Obliques",
+    "muscles": "Triceps, Core & Obliques",
     "weight": 0,
     "reps": 12
   },
@@ -2673,7 +2687,8 @@
     "science": "Maintains peak pectoral tension right at full horizontal adduction.",
     "muscles": "Chest (Pecs), Front Delts",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_overhead_shoulder_press",
@@ -2732,9 +2747,9 @@
       "upper_back"
     ],
     "secondaryMovers": [],
-    "quickCue": "Pin a rolled towel between your elbow and ribs\u2014rotate strictly around your upper arm.",
+    "quickCue": "Pin a rolled towel between your elbow and ribs—rotate strictly around your upper arm.",
     "topCue": "Standing sideways to waist-high anchor, elbow bent 90 degrees pinned to ribs, forearm across belly.",
-    "bottomCue": "Forearm rotated outward 45\u201360 degrees while elbow stays glued to your side.",
+    "bottomCue": "Forearm rotated outward 45–60 degrees while elbow stays glued to your side.",
     "cue": "1. Anchor a light band at elbow height and stand sideways with your working elbow bent at 90 degrees.\n2. Pin a folded towel between your elbow and ribs so your upper arm cannot move.\n3. Rotate your forearm outward away from your stomach as far as comfortable.\n4. Return slowly for 3 seconds.",
     "trap": "The 'Elbow-Wing' Trap: Letting the elbow lift away from the ribs fakes rotation.",
     "science": "Isolates infraspinatus and teres minor to protect the rotator cuff during heavy pressing.",
@@ -2787,7 +2802,8 @@
     "science": "Accommodating resistance overloads the top half of the squat where quads and glutes are strongest.",
     "muscles": "Quadriceps, Glutes, Core & Obliques, Adductors (Inner Thigh)",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_romanian_deadlift",
@@ -2827,7 +2843,7 @@
       "upper_back",
       "core"
     ],
-    "quickCue": "Anchor the band behind your neck/traps\u2014never on your head\u2014and push hips straight back.",
+    "quickCue": "Anchor the band behind your neck/traps—never on your head—and push hips straight back.",
     "topCue": "Standing on band, top loop resting comfortably across upper traps, hands holding band at chest.",
     "bottomCue": "Torso hinged to 45 degrees with flat spine and deep hamstring stretch.",
     "cue": "1. Stand on a resistance band with feet hip-width apart and place the top loop across your upper traps.\n2. Hold the front of the band with both hands to take any pressure off your neck.\n3. Unlock knees slightly and hinge hips straight back until torso reaches 45 degrees.\n4. Drive hips forward to stand tall.",
@@ -2859,7 +2875,8 @@
     "science": "Simultaneously trains hip extension (glute max) and hip abduction (glute medius).",
     "muscles": "Glutes, Abductors (Glute Med), Hamstrings, Core & Obliques",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "banded_clamshell",
@@ -2882,7 +2899,8 @@
     "science": "Targeted gluteus medius external-rotation armor to prevent runner's knee and hip drop.",
     "muscles": "Abductors (Glute Med), Glutes, Core & Obliques",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_lateral_monster_walk",
@@ -2901,7 +2919,7 @@
     "quickCue": "Keep toes pointing straight ahead and never let your feet come closer than hip-width.",
     "topCue": "Loop band around ankles or calves, quarter-squat athletic stance.",
     "bottomCue": "Wide controlled lateral steps maintaining constant band tension and level head.",
-    "cue": "1. Place a loop band around your ankles (or just below knees) and drop into a quarter squat.\n2. Keep toes pointing straight forward\u2014do not let feet turn outward.\n3. Step wide to the side with your lead foot, then step halfway in with your trail foot.\n4. Keep hips low and level for 12\u201315 steps each direction.",
+    "cue": "1. Place a loop band around your ankles (or just below knees) and drop into a quarter squat.\n2. Keep toes pointing straight forward—do not let feet turn outward.\n3. Step wide to the side with your lead foot, then step halfway in with your trail foot.\n4. Keep hips low and level for 12–15 steps each direction.",
     "trap": "The 'Toe-Out Duck Walk' Trap: Turning toes outward lets the hip flexors take over from glute medius.",
     "science": "Ankle-level band placement creates a long lever arm for intense gluteus medius endurance.",
     "muscles": "Abductors (Glute Med), Glutes, Quadriceps, Core & Obliques",
@@ -2940,7 +2958,7 @@
       "tibialis"
     ],
     "secondaryMovers": [],
-    "quickCue": "Pull your toes straight back toward your shin against the band\u2014keep your heel planted.",
+    "quickCue": "Pull your toes straight back toward your shin against the band—keep your heel planted.",
     "topCue": "Seated with leg straight, band anchored in front and looped over top of forefoot.",
     "bottomCue": "Foot pulled back into full dorsiflexion against band resistance.",
     "cue": "1. Sit on the floor or bench with leg straight and loop an anchored band over the top of your forefoot.\n2. Keep your heel planted motionless on the floor.\n3. Pull your toes and forefoot straight back toward your shin against the band.\n4. Pause 1 second at peak dorsiflexion before returning slowly.",
@@ -2948,7 +2966,8 @@
     "science": "Direct resistance training for the tibialis anterior to bulletproof shins against running impact.",
     "muscles": "Tibialis Anterior",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_seated_plantarflexion_calf_press",
@@ -2960,7 +2979,7 @@
       "calves"
     ],
     "secondaryMovers": [],
-    "quickCue": "Press through the ball of your foot and big-toe knuckle\u2014do not let the band slip off.",
+    "quickCue": "Press through the ball of your foot and big-toe knuckle—do not let the band slip off.",
     "topCue": "Seated with leg straight, band held in hands and looped securely across ball of foot.",
     "bottomCue": "Ankle pointed forward into full plantarflexion with 2-second peak hold.",
     "cue": "1. Sit tall with your leg straight and wrap the center of a band securely around the ball of your foot.\n2. Pull the band ends toward your hips to set strong tension while your foot is pulled toward your shin.\n3. Press the ball of your foot forward as far as possible into full plantarflexion.\n4. Return slowly into a deep ankle stretch.",
@@ -2968,7 +2987,8 @@
     "science": "Isolates gastrocnemius and soleus smoothly with zero axial spine load.",
     "muscles": "Calves (Gastroc/Soleus)",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_standing_hip_flexor_march",
@@ -2991,7 +3011,8 @@
     "science": "Strengthens psoas major and iliacus through active hip flexion for late-run stride mechanics.",
     "muscles": "Core & Obliques, Quadriceps, Abductors (Glute Med)",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_pallof_press_anti_rotation",
@@ -3006,7 +3027,7 @@
       "glutes",
       "chest"
     ],
-    "quickCue": "Press hands straight out from your sternum\u2014refuse to let the band pull your hands sideways.",
+    "quickCue": "Press hands straight out from your sternum—refuse to let the band pull your hands sideways.",
     "topCue": "Standing sideways to chest-height anchor, athletic quarter-squat stance, hands at sternum.",
     "bottomCue": "Arms locked straight ahead with hands centered on sternum and hips/shoulders square.",
     "cue": "1. Anchor a band at sternum height and stand sideways with feet shoulder-width apart.\n2. Hold the band at the center of your chest with both hands and step out to create strong tension.\n3. Press your hands straight forward until elbows are locked out without letting the band pull you toward the anchor.\n4. Hold 2 full seconds at full extension before returning hands to your chest.",
@@ -3037,7 +3058,8 @@
     "science": "Integrates diagonal oblique slings across the torso while stabilizing the pelvis.",
     "muscles": "Core & Obliques, Side Delts, Glutes",
     "weight": 0,
-    "reps": 12
+    "reps": 12,
+    "needsVisualFix": true
   },
   {
     "id": "band_dead_bug_overhead_anchor",

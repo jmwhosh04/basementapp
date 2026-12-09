@@ -359,7 +359,72 @@
           showToast('Reset to default library photo');
         };
 
-        // Fallback AI 2-Stage Image Generation routed strictly through shared BasementAI + BasementDB
+        // Upgraded AI 2-Stage Image Generation: reads all cues, step-by-step instructions, traps, and visual continuity
+        const buildVisualBlueprint = async (ex) => {
+          const equipDesc = ex.equipment === 'Band'
+            ? 'using a fabric or latex resistance loop/tube band clearly visible under tension'
+            : ex.equipment === 'Dumbbell'
+            ? 'using sleek black hex dumbbell(s) matching the exact count in the instructions (single dumbbell vs. pair)'
+            : 'using strict bodyweight only with NO dumbbells, NO barbells, and NO resistance bands';
+
+          const cleanCue = String(ex.cue || '').replace(/\n+/g, ' ').trim();
+          const trapGuard = ex.trap
+            ? `STRICT FORM RULE — NEVER SHOW THIS MISTAKE: ${ex.trap}.`
+            : '';
+
+          const fallbackTop = `${ex.topCue || 'Starting setup alignment'}. ${cleanCue}`;
+          const fallbackBot = `${ex.bottomCue || 'Peak contraction position'}. ${cleanCue}`;
+
+          if (!window.BasementAI || typeof window.BasementAI.generateText !== 'function') {
+            return {
+              equipDesc,
+              topVisual: fallbackTop,
+              bottomVisual: fallbackBot,
+              trapGuard
+            };
+          }
+
+          try {
+            const specPrompt = [
+              'Translate this exercise into concrete visual photography directions for a fitness image generator.',
+              'Convert coaching metaphors into exact physical body position, joint angles, limb alignment, and equipment placement.',
+              'Return JSON only with keys "setupVisual" and "peakVisual" (each 1-2 crisp, literal visual sentences, no coaching jargon or metaphors).',
+              `Exercise: ${ex.name}`,
+              `Equipment: ${equipDesc}`,
+              `Target muscles: ${ex.muscles || ''}`,
+              `Quick cue: ${ex.quickCue || ''}`,
+              `Setup cue: ${ex.topCue || ''}`,
+              `Peak cue: ${ex.bottomCue || ''}`,
+              `Full instructions: ${cleanCue}`,
+              `Avoid trap: ${ex.trap || ''}`
+            ].join('\n');
+
+            const res = await window.BasementAI.generateText({
+              prompt: specPrompt,
+              jsonMode: true,
+              timeoutMs: 12000
+            });
+            if (res && res.ok && res.text) {
+              const parsed = JSON.parse(res.text);
+              if (parsed && parsed.setupVisual && parsed.peakVisual) {
+                return {
+                  equipDesc,
+                  topVisual: `${String(parsed.setupVisual).trim()} (${ex.topCue || ''})`,
+                  bottomVisual: `${String(parsed.peakVisual).trim()} (${ex.bottomCue || ''})`,
+                  trapGuard
+                };
+              }
+            }
+          } catch (_e) {}
+
+          return {
+            equipDesc,
+            topVisual: fallbackTop,
+            bottomVisual: fallbackBot,
+            trapGuard
+          };
+        };
+
         const generateAiExercisePhotos = async () => {
           const ex = activeExercise.value;
           if (!ex) return;
@@ -375,27 +440,51 @@
 
           isGeneratingImage.value = true;
           try {
-            const equipDesc = ex.equipment === 'Band'
-              ? 'using a resistance loop or tube band'
-              : ex.equipment === 'Dumbbell'
-              ? 'using a sleek black hex dumbbell'
-              : 'using strict bodyweight only';
+            imageGenStatus.value = 'Analyzing cues...';
+            const bp = await buildVisualBlueprint(ex);
 
-            const styleBase = 'Clean, realistic instructional fitness photography in a modern home gym studio with dark slate wall and rubber flooring, athletic adult in fitted dark workout gear, bright even studio lighting, full body in frame, square 1:1, no text or watermarks.';
+            const cameraAngle = /side-lying|clamshell|plank|push-up|hip thrust|bridge|dead bug|hollow|crunch|row|rdl|deadlift|lunge|split squat|step-up|calf|tibialis/i.test(ex.name)
+              ? '3/4 side-profile camera angle so joint angles, spine alignment, elbow lockout, and knee tracking are unmistakable'
+              : '3/4 front-diagonal camera angle showing full body and limb symmetry clearly';
+
+            const styleBase = [
+              'Clean, realistic instructional fitness photography in a modern home gym studio with a dark charcoal wall, black rubber mat flooring, and a black adjustable weight bench available when needed.',
+              'One athletic adult in fitted dark athletic wear, bright even studio lighting, full body from head to shoes completely inside the frame, square 1:1 composition, photorealistic, zero text, zero labels, zero arrows, zero watermarks.',
+              `Camera framing: ${cameraAngle}.`
+            ].join(' ');
+
+            const fullContext = [
+              `Exercise: "${ex.name}" (${ex.category || 'Strength'} · ${bp.equipDesc}).`,
+              `Target muscles: ${ex.muscles || ''}.`,
+              `Key cue: ${ex.quickCue || ''}.`,
+              `Full performance steps: ${String(ex.cue || '').replace(/\n+/g, ' ').trim()}.`,
+              bp.trapGuard
+            ].filter(Boolean).join(' ');
 
             imageGenStatus.value = 'Stage 1 (Setup)...';
-            const topRes = await window.BasementAI.generateImage({
-              prompt: `${styleBase} Exercise: "${ex.name}" (${equipDesc}). STAGE 1 STARTING SETUP POSITION: ${ex.topCue || 'Starting setup alignment'}.`
-            });
+            const topPrompt = [
+              styleBase,
+              fullContext,
+              `RENDER STAGE 1 (STARTING SETUP POSITION): ${bp.topVisual}.`,
+              'Show the exact starting alignment before the rep begins, with exact equipment placement and joint angles.'
+            ].join('\n');
+
+            const topRes = await window.BasementAI.generateImage({ prompt: topPrompt });
             if (!topRes.ok || !topRes.dataUrl) {
               throw new Error(`Setup render failed (${topRes.reason})`);
             }
             const topJpeg = await window.BasementAI.compressDataUrlToJpeg(topRes.dataUrl, 640, 0.82);
 
             imageGenStatus.value = 'Stage 2 (Peak)...';
-            const botRes = await window.BasementAI.generateImage({
-              prompt: `${styleBase} Exercise: "${ex.name}" (${equipDesc}). STAGE 2 PEAK CONTRACTION POSITION: ${ex.bottomCue || 'Peak contraction position'}. Match the exact same athlete, outfit, camera angle, and gym background.`
-            });
+            const botPrompt = [
+              styleBase,
+              fullContext,
+              `STAGE 1 STARTING REFERENCE: ${bp.topVisual}.`,
+              `RENDER STAGE 2 (PEAK CONTRACTION / END-RANGE POSITION): ${bp.bottomVisual}.`,
+              'Keep the exact same athlete, clothing, gym background, camera distance, and camera angle as Stage 1, showing ONLY the joint and equipment change at peak contraction.'
+            ].join('\n');
+
+            const botRes = await window.BasementAI.generateImage({ prompt: botPrompt });
             if (!botRes.ok || !botRes.dataUrl) {
               throw new Error(`Peak render failed (${botRes.reason})`);
             }
@@ -415,10 +504,21 @@
 
             const updated = {
               ...ex,
+              needsVisualFix: false,
               customPhotoTop: topUrl,
               customPhotoBottom: bottomUrl,
               updatedAt: new Date().toISOString()
             };
+            await persistCatalogOverride(updated);
+            showToast(uploadWarn ? '✨ AI photos saved locally (check Supabase exercise-images bucket permissions for cloud sync).' : `✨ Generated & saved 2-stage AI photos for ${ex.name}!`);
+          } catch (err) {
+            console.error('AI image generation error:', err);
+            showToast(`AI photo error: ${err.message}`);
+          } finally {
+            isGeneratingImage.value = false;
+            imageGenStatus.value = '';
+          }
+        };
             await persistCatalogOverride(updated);
             showToast(uploadWarn ? `✨ AI photos saved locally (check Supabase exercise-images bucket permissions for cloud sync).` : `✨ Generated & saved 2-stage AI photos for ${ex.name}!`);
           } catch (err) {
