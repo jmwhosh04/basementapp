@@ -519,16 +519,6 @@
             imageGenStatus.value = '';
           }
         };
-            await persistCatalogOverride(updated);
-            showToast(uploadWarn ? `✨ AI photos saved locally (check Supabase exercise-images bucket permissions for cloud sync).` : `✨ Generated & saved 2-stage AI photos for ${ex.name}!`);
-          } catch (err) {
-            console.error('AI image generation error:', err);
-            showToast(`AI photo error: ${err.message}`);
-          } finally {
-            isGeneratingImage.value = false;
-            imageGenStatus.value = '';
-          }
-        };
 
         const toggleFavorite = (name) => {
           bannedLifts.value = bannedLifts.value.filter(x => x !== name);
