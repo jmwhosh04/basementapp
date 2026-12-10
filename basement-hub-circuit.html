@@ -187,20 +187,48 @@
             </button>
           </div>
 
-          <!-- Collapsible "Why This Workout?" Drawer -->
-          <div v-if="showWhyWorkoutDrawer" class="p-3 rounded-xl bg-slate-950 border border-indigo-500/40 space-y-2 text-xs">
+          <!-- Collapsible "Why This Workout?" Pro Trainer Validation Receipt Drawer -->
+          <div v-if="showWhyWorkoutDrawer" class="p-3.5 rounded-xl bg-slate-950 border border-indigo-500/50 space-y-2.5 text-xs shadow-lg">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-black uppercase tracking-wider text-indigo-400">🏋️‍♂️ Why Today Matters</span>
-              <div class="flex items-center gap-2">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-indigo-400 block">🏋️‍♂️ Pro Trainer Validation Receipt</span>
+                <span class="text-[9px] font-mono text-slate-400">Audit of your logs, debriefs, guardrails &amp; today's lineup</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" @click="speakTextOutLoud(dynamicWhyWorkoutSummary, 'why-workout')" class="text-[10px] text-sky-300 hover:text-white font-bold underline">
+                  🔊 Listen
+                </button>
                 <button type="button" @click="generateDynamicWhyWorkoutAi(true)" :disabled="whyWorkoutAiLoading" class="text-[10px] text-emerald-300 hover:text-white font-bold underline">
-                  {{ whyWorkoutAiLoading ? 'Thinking...' : '✨ Refresh' }}
+                  {{ whyWorkoutAiLoading ? 'Auditing...' : '✨ Refresh' }}
                 </button>
                 <button @click="showWhyWorkoutDrawer = false" class="text-[10px] text-slate-400 hover:text-white font-bold">Hide ▲</button>
               </div>
             </div>
+
+            <div v-if="whyWorkoutAiLoading" class="p-2 rounded-lg bg-slate-900 border border-indigo-500/30 text-[10px] font-mono text-indigo-300 animate-pulse">
+              🔍 Auditing yesterday's logs, 21-day debriefs, muscle deficits &amp; guardrails...
+            </div>
+
             <p class="text-[11px] text-slate-100 leading-relaxed whitespace-pre-line">
               {{ dynamicWhyWorkoutSummary }}
             </p>
+
+            <!-- Scannable Signals & Telemetry Receipt -->
+            <div class="pt-2 border-t border-slate-800/90 space-y-1.5">
+              <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block">
+                ✓ Data &amp; Directives Audited for Today's Plan:
+              </span>
+              <div class="grid grid-cols-1 gap-1 text-[10px] font-mono">
+                <div
+                  v-for="(sig, sIdx) in whyWorkoutAuditReceipts"
+                  :key="sIdx"
+                  class="px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-800 flex items-start gap-1.5 text-slate-200"
+                >
+                  <span class="text-emerald-400 shrink-0">{{ sig.icon }}</span>
+                  <span class="leading-snug"><strong class="text-white">{{ sig.label }}:</strong> {{ sig.detail }}</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- CONDITIONAL HIGH-VISIBILITY REDLINE / INJURY-TRAJECTORY WARNING BANNER (ONLY SHOWS WHEN TRIGGERED) -->
@@ -3854,6 +3882,12 @@ Return ONLY valid JSON:
         const whyWorkoutAiLoading = ref(false);
         const aiWhyWorkoutText = ref('');
 
+        Vue.watch(showWhyWorkoutDrawer, (isOpen) => {
+          if (isOpen && !aiWhyWorkoutText.value) {
+            generateDynamicWhyWorkoutAi(false);
+          }
+        });
+
         const getActiveSorenessSummaryList = () => {
           return hubDomsZones
             .map(z => ({ label: z.label, lvl: getZoneSorenessLevel(z.key) }))
@@ -3861,40 +3895,117 @@ Return ONLY valid JSON:
             .map(item => `${item.label} (${item.lvl === 2 ? 'Sore' : 'Tight'})`);
         };
 
+        const whyWorkoutAuditReceipts = computed(() => {
+          const receipts = [];
+          const model = compiledAthleteModel.value || {};
+          const labelsMap = (window.BasementExercises && window.BasementExercises.MUSCLE_TAXONOMY_LABELS) || {};
+
+          // 1. Yesterday / Recent 48h Activity
+          const yStrength = workoutLogs.value.filter(l => l.date === yesterdayIso.value);
+          const yCardio = cardioLogs.value.filter(c => c.date === yesterdayIso.value);
+          const ySauna = saunaLogs.value.filter(s => s.date === yesterdayIso.value);
+          const yAct = activityLogs.value.filter(a => a.date === yesterdayIso.value);
+          const yParts = [];
+          if (yStrength.length) {
+            const uniqLifts = [...new Set(yStrength.map(l => l.exercise))];
+            yParts.push(`${yStrength.length} lift sets (${uniqLifts.slice(0, 3).join(', ')})`);
+          }
+          if (yCardio.length) yParts.push(yCardio.map(c => `${c.duration}m ${c.modality}`).join(', '));
+          if (ySauna.length) yParts.push(`${ySauna.reduce((s, x) => s + (Number(x.duration) || 0), 0)}m sauna`);
+          if (yAct.length) yParts.push(yAct.map(a => `${a.durationMin}m ${a.label}`).join(', '));
+          receipts.push({
+            icon: '📅',
+            label: 'Yesterday',
+            detail: yParts.length ? yParts.join(' + ') : 'Rest / active recovery day (no logged training)'
+          });
+
+          // 2. 21-Day Debrief & Check-In Memory
+          const cut21 = getLocalIsoDate(-21);
+          const recentDebriefs = trainerNotesLogs.value.filter(n => (n.date || '') >= cut21 && n.phase === 'post_workout');
+          const queuedLifts = Array.isArray(trainerDirectivesState.value?.autoInjectLifts) ? trainerDirectivesState.value.autoInjectLifts : [];
+          const weightCaps = trainerDirectivesState.value?.exerciseWeightCaps || {};
+          const capKeys = Object.keys(weightCaps);
+          if (queuedLifts.length || capKeys.length || recentDebriefs.length) {
+            const memParts = [];
+            if (queuedLifts.length) memParts.push(`Queued: ${queuedLifts.join(', ')}`);
+            if (capKeys.length) memParts.push(`Load cap: ${capKeys.map(k => `${k} ≤${weightCaps[k]}lb`).join(', ')}`);
+            if (!memParts.length && recentDebriefs[0]) {
+              memParts.push(`${recentDebriefs[0].date}: "${recentDebriefs[0].transcript.slice(0, 68)}${recentDebriefs[0].transcript.length > 68 ? '...' : ''}"`);
+            }
+            receipts.push({
+              icon: '🗣️',
+              label: 'Debrief Memory (21d)',
+              detail: memParts.join(' • ')
+            });
+          }
+
+          // 3. Weekly Muscle Volume Ledger & Lagging Targets
+          const lagging = Array.isArray(model.laggingMuscles) ? model.laggingMuscles.slice(0, 3) : [];
+          if (lagging.length) {
+            const lagText = lagging.map(m => `${labelsMap[m.muscle] || m.muscle} (${m.done}/${m.target} sets)`).join(', ');
+            receipts.push({
+              icon: '📊',
+              label: '7d Muscle Priority',
+              detail: `Targeting deficits in ${lagText}`
+            });
+          }
+
+          // 4. Effort, ACWR, Fatigue & Guardrails
+          const fatScore = model.fatigue?.score ?? 25;
+          const acwrStat = model.acwr?.status === 'insufficient_history'
+            ? 'building baseline'
+            : `${model.acwr?.peakAcwr ?? 1.0}x (${model.acwr?.status || 'sweet_spot'})`;
+          const soreList = getActiveSorenessSummaryList();
+          const guardNote = activeTrainerRpeCap.value !== null
+            ? `RPE ${activeTrainerRpeCap.value.toFixed(1)} recovery cap active`
+            : `${sessionEffortGameplan.value.headlineRpe} (${totalRoundsCount.value} rds)`;
+          receipts.push({
+            icon: '🛡️',
+            label: 'Load & Recovery Guard',
+            detail: `Readiness ${coachCtx.value.readinessScore}/100 • Fatigue ${fatScore}/100 • ACWR ${acwrStat} • ${guardNote}${soreList.length ? ` • Soreness: ${soreList.join(', ')}` : ''}`
+          });
+
+          return receipts;
+        });
+
         const dynamicWhyWorkoutSummary = computed(() => {
           if (aiWhyWorkoutText.value) return aiWhyWorkoutText.value;
           const goalTitle = coachCtx.value.primaryGoal?.title || coachCtx.value.activeGoal?.title || 'Strength & Conditioning';
           const trainerCap = activeTrainerRpeCap.value;
-          const trainerDir = trainerDirectivesState.value || {};
           const soreList = getActiveSorenessSummaryList();
+          const model = compiledAthleteModel.value || {};
+          const labelsMap = (window.BasementExercises && window.BasementExercises.MUSCLE_TAXONOMY_LABELS) || {};
+          const laggingTop = (model.laggingMuscles || []).slice(0, 2).map(m => labelsMap[m.muscle] || m.muscle);
+          const yStrength = workoutLogs.value.filter(l => l.date === yesterdayIso.value);
+          const queuedLifts = Array.isArray(trainerDirectivesState.value?.autoInjectLifts) ? trainerDirectivesState.value.autoInjectLifts : [];
+          const stationNames = (activeCircuitStations.value || []).slice(0, 4).map(s => s.name);
 
-          const contextClauses = [];
-          if (todayPreWorkoutNoteObj.value?.transcript) {
-            contextClauses.push(`you mentioned "${todayPreWorkoutNoteObj.value.transcript}"`);
-          }
-          if (soreList.length > 0) {
-            contextClauses.push(`you flagged ${soreList.join(' & ')} today`);
-          }
-          const noteContext = contextClauses.length > 0
-            ? `Given that ${contextClauses.join(' and ')}, `
-            : '';
-
-          const dur = recommendedCardioDurationMins.value;
-          let modalityLine = '';
-          if (activeTodayModality.value === 'run' || activeTodayModality.value === 'row' || activeTodayModality.value === 'pilates_yoga') {
-            modalityLine = `${activeCardioPrescription.value.paceIntentGuidance}`;
+          const parts = [];
+          if (yStrength.length > 0) {
+            const yUniq = [...new Set(yStrength.map(l => l.exercise))].slice(0, 2).join(' and ');
+            parts.push(`After yesterday's ${yStrength.length}-set session (${yUniq}), today's ${activeTodayModality.value === 'lift' ? `${estimatedCircuitMinutes.value}-minute circuit` : activeCardioPrescription.value.sessionHeadline.replace(/^★\s*AI PRESCRIPTION:\s*/i, '')} rotates stress onto fresh tissues while supporting ${goalTitle}.`);
           } else {
-            modalityLine = `Today's ${estimatedCircuitMinutes.value}-minute strength circuit builds steady progress toward ${goalTitle} while rotating away from fatigued tissues.`;
+            parts.push(`Today's ${activeTodayModality.value === 'lift' ? `${estimatedCircuitMinutes.value}-minute strength circuit` : activeCardioPrescription.value.sessionHeadline.replace(/^★\s*AI PRESCRIPTION:\s*/i, '')} is calibrated to your ${coachCtx.value.readinessScore}/100 readiness and ${goalTitle} block.`);
           }
 
-          let focusLine = '';
+          if (activeTodayModality.value === 'lift' && stationNames.length > 0) {
+            const queueClause = queuedLifts.length > 0
+              ? ` honoring your debrief commitment by queuing ${queuedLifts.join(', ')} alongside `
+              : ' pairing ';
+            const lagClause = laggingTop.length > 0
+              ? ` to catch up on your 7-day ${laggingTop.join(' & ')} targets`
+              : '';
+            parts.push(`We built this lineup by${queueClause}${stationNames.slice(0, 3).join(', ')}${lagClause}.`);
+          } else if (activeTodayModality.value !== 'lift') {
+            parts.push(activeCardioPrescription.value.paceIntentGuidance);
+          }
+
           if (trainerCap !== null) {
-            const capStr = trainerCap.toFixed(1);
-            focusLine = ` In line with your Pro Trainer's directive, keep effort strictly capped at ${capStr} out of 10 (${sessionEffortGameplan.value.headlineRpe})—smooth 3-second lowering and clean mechanics, zero grinding.`;
+            parts.push(`Because your Pro Trainer set an RPE ${trainerCap.toFixed(1)} recovery ceiling${soreList.length ? ` (and you flagged ${soreList.join(', ')})` : ''}, keep every rep smooth with a 3-second lowering phase and leave ~3 reps in reserve.`);
           } else {
-            focusLine = ` Aim for ${sessionEffortGameplan.value.headlineRpe}—stay controlled, breathe smoothly, and keep quality execution front and center.`;
+            parts.push(`Target ${sessionEffortGameplan.value.headlineRpe} (${sessionEffortGameplan.value.shortRir}) across ${totalRoundsCount.value} rounds with strict 3-second negatives.`);
           }
-          return `${noteContext}${modalityLine}${focusLine}`;
+          return parts.join(' ');
         });
 
         const generateDynamicWhyWorkoutAi = async (force = false) => {
@@ -3905,17 +4016,50 @@ Return ONLY valid JSON:
           try {
             const trainerDir = trainerDirectivesState.value || {};
             const soreList = getActiveSorenessSummaryList();
-            const prompt = `You are a personal trainer talking conversationally to your client before today's workout (${activeTodayModality.value === 'run' ? activeCardioPrescription.value.sessionHeadline : activeTodayModality.value === 'row' ? `${recommendedCardioDurationMins.value}m Row` : `${estimatedCircuitMinutes.value}m Strength Circuit`}).
-Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}".
-Body Readiness: ${coachCtx.value.readinessScore}/100.
-Today's Soreness: ${soreList.length ? soreList.join(', ') : 'None'}.
-Today's Check-In Note: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}".
-Target Effort: ${sessionEffortGameplan.value.headlineRpe}.
-Pro Trainer Assessment: "${trainerDir.coachTakeSummary || 'None'}".
-Explain in 3 short conversational sentences why today's duration and effort fit their current recovery and goals. Do NOT list individual exercise names.`;
+            const model = compiledAthleteModel.value || {};
+            const labelsMap = (window.BasementExercises && window.BasementExercises.MUSCLE_TAXONOMY_LABELS) || {};
+            const laggingSummary = (model.laggingMuscles || []).slice(0, 4).map(m => `${labelsMap[m.muscle] || m.muscle}: ${m.done}/${m.target} sets`);
+
+            const yStrength = workoutLogs.value
+              .filter(l => l.date === yesterdayIso.value)
+              .map(l => `${l.exercise} (${l.weight}lb x ${l.reps} @ RPE ${l.rpe})`);
+            const recent48Cardio = cardioLogs.value
+              .filter(c => c.date >= getLocalIsoDate(-2))
+              .map(c => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`);
+            const recent48Sauna = saunaLogs.value
+              .filter(s => s.date >= getLocalIsoDate(-2))
+              .map(s => `${s.date}: ${s.duration}m sauna (${s.timing})`);
+            const recent21dNotes = trainerNotesLogs.value
+              .filter(n => (n.date || '') >= getLocalIsoDate(-21))
+              .slice(0, 12)
+              .map(n => `${n.date} [${n.phase}]: User="${n.transcript}"${n.aiReply ? ` -> Coach="${n.aiReply}"` : ''}`);
+            const currentLineup = (activeCircuitStations.value || []).map(s =>
+              `${s.name} (${s.equipment === 'Band' ? s.bandLevelLabel : (s.plannedWeight > 0 ? s.plannedWeight + 'lb' : 'BW')} x ${s.plannedReps} — ${s.reason})`
+            );
+
+            const prompt = `You are an elite, accountable personal trainer giving your client (${buildDynamicAthleteDescriptor()}) a concrete, transparent "validation receipt" explaining WHY today's exact workout was built this way.
+Prove you actually read their logs, debriefs, and recovery data by citing specific exercises, numbers, and decisions (DO NOT give generic fluff):
+- Today's Mode: ${activeTodayModality.value === 'lift' ? `${estimatedCircuitMinutes.value}m Strength Circuit (${totalRoundsCount.value} rounds)` : activeCardioPrescription.value.sessionHeadline}
+- Today's Exact Station Lineup: ${JSON.stringify(currentLineup)}
+- Primary Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}" (Phase: ${coachCtx.value.mesocyclePhase?.label || 'Accumulation'})
+- Body Readiness: ${coachCtx.value.readinessScore}/100 | Fatigue Score: ${model.fatigue?.score ?? 25}/100 | ACWR Status: ${model.acwr?.status || 'sweet_spot'} (Strength ${model.acwr?.strengthAcwr ?? 'n/a'}x, Impact ${model.acwr?.impactAcwr ?? 'n/a'}x)
+- Yesterday's Logged Lifts: ${JSON.stringify(yStrength)}
+- Last 48h Cardio & Sauna: ${JSON.stringify([...recent48Cardio, ...recent48Sauna])}
+- Past 21 Days Check-Ins & Post-Workout Debriefs: ${JSON.stringify(recent21dNotes)}
+- Active Trainer Directives / Queued Lifts / Weight Caps: ${JSON.stringify({ autoInjectLifts: trainerDir.autoInjectLifts || [], exerciseWeightCaps: trainerDir.exerciseWeightCaps || {}, targetRpeCap: trainerDir.targetRpeCap ?? null, coachTakeSummary: trainerDir.coachTakeSummary || '' })}
+- 7-Day Lagging Muscle Targets: ${JSON.stringify(laggingSummary)}
+- Today's Soreness Map: ${soreList.length ? soreList.join(', ') : 'None'}
+- Today's Pre-Workout Check-In: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}"
+- Target Effort Today: ${sessionEffortGameplan.value.headlineRpe} (${sessionEffortGameplan.value.shortRir})
+
+Write 3-4 crisp, specific sentences explaining:
+1. How yesterday's session / recent 21-day debrief feedback / soreness directly influenced today's exercise choices (name the specific lifts or swaps).
+2. Which lagging muscle groups or goal priorities today's stations target.
+3. Why the round count (${totalRoundsCount.value}) and effort target (${sessionEffortGameplan.value.headlineRpe}) match their current readiness and recovery.`;
+
             const res = await window.BasementAI.generateText({
               prompt,
-              timeoutMs: 14000
+              timeoutMs: 15000
             });
             if (res.ok && res.text) aiWhyWorkoutText.value = res.text;
           } catch (_e) {}
@@ -4258,6 +4402,7 @@ Return ONLY valid JSON:
           swappingStationIdx.value = -1;
           aiCircuitSourceTag.value = '✏️ SWAPPED';
           persistModifiedTodayCircuit();
+          aiWhyWorkoutText.value = '';
           showToast(`Swapped ${oldName} → ${altObj.name}`);
         };
 
@@ -5680,7 +5825,7 @@ Return ONLY valid JSON:
         });
 
         return {
-          todayIso, currentView, toast, showWhyWorkoutDrawer, whyWorkoutAiLoading, dynamicWhyWorkoutSummary, generateDynamicWhyWorkoutAi, yesterdayMusclesSummary, todayFocusMusclesSummary, day2ActionableNudge, builderCategoryFilter,
+          todayIso, currentView, toast, showWhyWorkoutDrawer, whyWorkoutAiLoading, whyWorkoutAuditReceipts, dynamicWhyWorkoutSummary, generateDynamicWhyWorkoutAi, yesterdayMusclesSummary, todayFocusMusclesSummary, day2ActionableNudge, builderCategoryFilter,
           activeTtsSourceId, autoSpeakExerciseAi, stopCurrentAudioPlayback, speakTextOutLoud,
           trainerNotesLogs, hasProvidedTodayUpdate, showPreWorkoutUpdateBox, dailyUpdateTranscript,
           isListeningDailyUpdate, dailyUpdateProcessing, todayPreWorkoutNoteObj,
