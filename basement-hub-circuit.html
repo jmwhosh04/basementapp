@@ -3118,23 +3118,134 @@
           startSharedVoiceRecognition(postWorkoutDebriefTranscript, isListeningPostDebrief);
         };
 
+        const applyDebriefDirectivesToStorage = async ({ injectLifts = [], weightCaps = {}, avoidLifts = [], commitmentSummary = '' }) => {
+          try {
+            const rawDir = localStorage.getItem('basement_trainer_directives');
+            const curDir = rawDir ? JSON.parse(rawDir) : {};
+            const existingInject = Array.isArray(curDir.autoInjectLifts) ? curDir.autoInjectLifts : [];
+            const mergedInject = [...new Set([
+              ...existingInject,
+              ...injectLifts.map(x => LIFT_NAME_ALIASES[x] || x).filter(Boolean)
+            ])];
+            const existingCaps = (curDir.exerciseWeightCaps && typeof curDir.exerciseWeightCaps === 'object') ? { ...curDir.exerciseWeightCaps } : {};
+            Object.entries(weightCaps || {}).forEach(([k, v]) => {
+              const canon = LIFT_NAME_ALIASES[k] || k;
+              const num = Number(v);
+              if (canon && num > 0 && num <= 50) existingCaps[canon] = num;
+            });
+            const existingAvoid = Array.isArray(curDir.avoidLiftsNextSession) ? curDir.avoidLiftsNextSession : [];
+            const mergedAvoid = [...new Set([
+              ...existingAvoid,
+              ...avoidLifts.map(x => LIFT_NAME_ALIASES[x] || x).filter(Boolean)
+            ])];
+            const existingCommitments = Array.isArray(curDir.debriefCommitments) ? curDir.debriefCommitments : [];
+            const nextCommitments = commitmentSummary
+              ? [{ date: todayIso.value, summary: commitmentSummary, injectLifts: mergedInject }, ...existingCommitments].slice(0, 10)
+              : existingCommitments;
+
+            const updatedDir = {
+              ...curDir,
+              updatedAt: new Date().toISOString(),
+              autoInjectLifts: mergedInject,
+              exerciseWeightCaps: existingCaps,
+              avoidLiftsNextSession: mergedAvoid,
+              debriefCommitments: nextCommitments
+            };
+            localStorage.setItem('basement_trainer_directives', JSON.stringify(updatedDir));
+            trainerDirectivesState.value = window.BasementEngine
+              ? window.BasementEngine.parseTrainerDirectives(updatedDir)
+              : updatedDir;
+            const db = window.BasementDB || (window.parent && window.parent.BasementDB);
+            if (db && typeof db.syncTrainerDirectivesToCloud === 'function') {
+              await db.syncTrainerDirectivesToCloud(updatedDir);
+            }
+          } catch (_e) {}
+        };
+
         const submitPostWorkoutDebriefNote = async () => {
           const text = postWorkoutDebriefTranscript.value.trim();
           if (!text || postDebriefSaving.value) return;
           postDebriefSaving.value = true;
           const lower = text.toLowerCase();
           let fallbackCoach = `Saved to your training log. I'll factor "${text}" into your upcoming workouts and correlation audit.`;
-          if (lower.includes('pop') || lower.includes('shoulder') || lower.includes('overhead') || lower.includes('raise')) {
-            fallbackCoach = `Noted on the shoulder popping during raises—next session I will angle raises 30° into the scapular plane, cap load lighter, or swap in Side-Lying External Rotations.`;
+          const fallbackInject = [];
+          const fallbackCaps = {};
+          const fallbackAvoid = [];
+
+          if (lower.includes('single leg rdl') || lower.includes('single-leg rdl') || lower.includes('balance')) {
+            fallbackCoach = `Smart call dropping to 15 lb on Single-Leg RDLs to protect your balance. Next session I've queued Dumbbell B-Stance Romanian Deadlift so you can overload hamstrings safely, and capped pure Single-Leg RDLs at 15 lb.`;
+            fallbackInject.push('Dumbbell B-Stance Romanian Deadlift');
+            fallbackCaps['Dumbbell Single-Leg Romanian Deadlift'] = 15;
+          } else if (lower.includes('pop') || lower.includes('shoulder') || lower.includes('overhead') || lower.includes('raise')) {
+            fallbackCoach = `Noted on the shoulder popping during raises—next session I've queued Band External Rotation and swapped out heavy overhead raises.`;
+            fallbackInject.push('Band External Rotation (Elbow at Side)');
           } else if (lower.includes('back') || lower.includes('weak') || lower.includes('tight')) {
-            fallbackCoach = `Logged that feedback—I'll monitor your lower-back tolerance baseline and favor spine-sparing movements next session.`;
+            fallbackCoach = `Logged that feedback—I've queued spine-sparing glute bridges and chest-supported rows for your next session.`;
+            fallbackInject.push('Dumbbell Glute Bridge');
           }
 
-          const aiReply = await askSharedAiCoachText(
-            `You are an elite personal trainer. Your client (${buildDynamicAthleteDescriptor()}) just finished today's workout and gave this voice debrief: "${text}". In 2 concise sentences, acknowledge the symptom/feedback and state how you'll adjust their next session.`,
-            text,
-            fallbackCoach
-          );
+          let aiReply = fallbackCoach;
+          let extractedInject = fallbackInject;
+          let extractedCaps = fallbackCaps;
+          let extractedAvoid = fallbackAvoid;
+          let commitmentSummary = '';
+
+          try {
+            if (window.BasementAI && typeof window.BasementAI.generateText === 'function' && window.BasementAI.hasApiKey()) {
+              const cut21 = getLocalIsoDate(-21);
+              const prior21dNotes = trainerNotesLogs.value
+                .filter(n => (n.date || '') >= cut21)
+                .slice(0, 25)
+                .map(n => `[${n.date} ${n.phase}]: User="${n.transcript}" | Coach="${n.aiReply || ''}"`)
+                .join('
+') || 'None';
+              const todayLoggedSummary = todayStrengthLogsList.value
+                .map(l => `${l.exercise}: ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}`)
+                .join(', ') || 'None';
+              const validCatalog = allCatalogLiftNames.value;
+
+              const res = await window.BasementAI.generateText({
+                jsonMode: true,
+                timeoutMs: 15000,
+                prompt: `You are an elite home-gym personal trainer (${buildDynamicAthleteDescriptor()}, 50 lb DB cap).
+Your client just finished today's workout (${todayLoggedSummary}) and gave this voice debrief: "${text}".
+
+PAST 21 DAYS OF CHECK-INS, DEBRIEFS & YOUR PRIOR PROMISES (DO NOT REPEAT YOURSELF — BUILD ON WHAT YOU ALREADY SAID):
+${prior21dNotes}
+
+VALID EXERCISE CATALOG NAMES (use exact names when queuing exercises):
+${JSON.stringify(validCatalog)}
+
+Return ONLY valid JSON:
+{
+  "coachReply": "2 concise, conversational sentences acknowledging their feedback (referencing any prior 21-day history if relevant) and stating the exact concrete adjustment queued for next session.",
+  "nextSessionInjectLifts": ["Exact catalog exercise name(s) to queue into the next circuit, e.g. 'Dumbbell B-Stance Romanian Deadlift'"],
+  "weightCaps": { "Exact Exercise Name": number },
+  "avoidLiftsNextSession": ["Exact exercise name(s) to temporarily hold off on next session if needed"],
+  "commitmentSummary": "1 short sentence summarizing the rule/promise saved to trainer directives"
+}`
+              });
+
+              if (res.ok && res.text) {
+                const parsed = JSON.parse(res.text);
+                if (parsed.coachReply) aiReply = String(parsed.coachReply).trim();
+                if (Array.isArray(parsed.nextSessionInjectLifts)) extractedInject = parsed.nextSessionInjectLifts;
+                if (parsed.weightCaps && typeof parsed.weightCaps === 'object') extractedCaps = parsed.weightCaps;
+                if (Array.isArray(parsed.avoidLiftsNextSession)) extractedAvoid = parsed.avoidLiftsNextSession;
+                if (parsed.commitmentSummary) commitmentSummary = String(parsed.commitmentSummary).trim();
+              }
+            }
+          } catch (_e) {}
+
+          if (extractedInject.length || Object.keys(extractedCaps).length || extractedAvoid.length || commitmentSummary) {
+            await applyDebriefDirectivesToStorage({
+              injectLifts: extractedInject,
+              weightCaps: extractedCaps,
+              avoidLifts: extractedAvoid,
+              commitmentSummary: commitmentSummary || aiReply
+            });
+            clearModifiedTodayCircuit();
+          }
 
           trainerNotesLogs.value.unshift({
             id: 'note-' + Date.now(),
@@ -3142,14 +3253,21 @@
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             phase: 'post_workout',
             transcript: text,
-            aiReply
+            aiReply,
+            queuedDirectives: {
+              injectLifts: extractedInject,
+              weightCaps: extractedCaps,
+              avoidLifts: extractedAvoid
+            }
           });
 
           postWorkoutDebriefTranscript.value = '';
           postDebriefSaving.value = false;
           showPostWorkoutDebriefBox.value = false;
           saveLogsToStorage();
-          showToast('✓ Post-workout note saved to Pro Trainer memory!');
+          showToast(extractedInject.length
+            ? `✓ Saved & queued ${extractedInject[0]} for next circuit!`
+            : '✓ Post-workout note saved to Pro Trainer memory!');
           if (autoSpeakExerciseAi.value) {
             speakTextOutLoud(aiReply, 'post-note');
           }
@@ -3657,6 +3775,13 @@
 
           if (mSoreness === 2 && meta.equipment === 'Dumbbell' && suggestedWeight > 0) {
             suggestedWeight = Math.max(5, Number((suggestedWeight - 5).toFixed(1)));
+          }
+
+          const dirCaps = trainerDirectivesState.value?.exerciseWeightCaps || {};
+          const canonicalLift = LIFT_NAME_ALIASES[liftName] || liftName;
+          const specificCap = dirCaps[canonicalLift] != null ? Number(dirCaps[canonicalLift]) : (dirCaps[liftName] != null ? Number(dirCaps[liftName]) : null);
+          if (specificCap !== null && specificCap > 0 && meta.equipment === 'Dumbbell' && suggestedWeight > specificCap) {
+            suggestedWeight = specificCap;
           }
 
           return { suggestedWeight, suggestedReps, restSeconds };
@@ -4294,6 +4419,14 @@ Return ONLY valid JSON:
             const queuedDirectives = Array.isArray(trainerDirectivesState.value?.autoInjectLifts)
               ? trainerDirectivesState.value.autoInjectLifts.map(x => LIFT_NAME_ALIASES[x] || x)
               : [];
+            const exerciseWeightCaps = trainerDirectivesState.value?.exerciseWeightCaps || {};
+            const avoidNextSession = Array.isArray(trainerDirectivesState.value?.avoidLiftsNextSession)
+              ? trainerDirectivesState.value.avoidLiftsNextSession
+              : [];
+            const recent21dTrainerNotes = trainerNotesLogs.value
+              .filter((n) => (n.date || '') >= getLocalIsoDate(-21))
+              .slice(0, 28)
+              .map((n) => `${n.date} [${n.phase}]: User="${n.transcript}"${n.aiReply ? ` -> Coach Promised="${n.aiReply}"` : ''}`);
             const phaseMeta = normalizeMesocyclePhaseObj(coachCtx.value.mesocyclePhase);
             const bio = getAthleteBiometrics();
 
@@ -4309,7 +4442,10 @@ STRICT CONSTRAINTS:
 - IMPORTANT COLD-START RULE: If an exercise has NO entry in Past 7 Days Strength Logs or Per-Lift Double-Progression Next Targets below, NEVER default to heavy 35–50 lb weights for a lighter or female athlete—calibrate starting dumbbell weight to their exact sex, age, and bodyweight (e.g., 8–20 lb for a 120 lb 43yo female vs. 25–50 lb for a 220 lb 46yo male).
 - Never include banned lifts: ${JSON.stringify([...bannedSet])}.
 - Favorites to favor when appropriate: ${JSON.stringify(favList)}.
-- Pro Trainer Queued Directives (MUST include if safe): ${JSON.stringify(queuedDirectives)}.
+- Pro Trainer Queued Directives (MUST include in today's circuit if safe): ${JSON.stringify(queuedDirectives)}.
+- Per-Exercise Load Caps from Debriefs (NEVER exceed these weights): ${JSON.stringify(exerciseWeightCaps)}.
+- Lifts to Temporarily Avoid Today per Debrief: ${JSON.stringify(avoidNextSession)}.
+- Past 21 Days Check-In & Post-Workout Debrief History (Honor all coach promises & progression notes): ${JSON.stringify(recent21dTrainerNotes)}.
 - Active Primary Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}" (Target RPE: ${sessionEffortGameplan.value.baseRpe}).
 - Latest Pro Trainer Coaching Note: "${trainerDirectivesState.value?.coachTakeSummary || 'None'}".
 - Active Chronic Guardrails: ${JSON.stringify(activeGuards)}.
@@ -4375,8 +4511,11 @@ Return ONLY valid JSON:
                   }
                   const meta = getLiftMeta(cleanName);
                   const maxCap = getMaxAllowedWeightForLift(cleanName);
+                  const dirCaps = trainerDirectivesState.value?.exerciseWeightCaps || {};
+                  const specificCap = dirCaps[cleanName] != null ? Number(dirCaps[cleanName]) : maxCap;
+                  const effectiveCap = Math.min(maxCap, specificCap > 0 ? specificCap : maxCap);
                   const clampedWeight = meta.equipment === 'Dumbbell'
-                    ? Math.max(0, Math.min(maxCap, Math.round((Number(rawSt.plannedWeight) || meta.weight || 25) / 2.5) * 2.5))
+                    ? Math.max(0, Math.min(effectiveCap, Math.round((Number(rawSt.plannedWeight) || meta.weight || 25) / 2.5) * 2.5))
                     : 0;
                   const clampedReps = Math.max(5, Math.min(30, Math.round(Number(rawSt.plannedReps) || meta.reps || 10)));
                   const clampedRest = Math.max(25, Math.min(90, Math.round(Number(rawSt.restSeconds) || 45)));
@@ -4900,6 +5039,25 @@ Return ONLY valid JSON:
             durationSec: validDurationSec,
             secPerRep: derivedSecPerRep
           });
+          // Clear completed lift from autoInjectLifts queue once logged
+          try {
+            const rawDir = localStorage.getItem('basement_trainer_directives');
+            if (rawDir) {
+              const parsedDir = JSON.parse(rawDir);
+              if (Array.isArray(parsedDir.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
+                const loggedCanon = (LIFT_NAME_ALIASES[st.name] || st.name).toLowerCase();
+                const remaining = parsedDir.autoInjectLifts.filter(item => (LIFT_NAME_ALIASES[item] || item).toLowerCase() !== loggedCanon);
+                if (remaining.length !== parsedDir.autoInjectLifts.length) {
+                  parsedDir.autoInjectLifts = remaining;
+                  localStorage.setItem('basement_trainer_directives', JSON.stringify(parsedDir));
+                  trainerDirectivesState.value = window.BasementEngine ? window.BasementEngine.parseTrainerDirectives(parsedDir) : parsedDir;
+                  const db = window.BasementDB || (window.parent && window.parent.BasementDB);
+                  if (db && typeof db.syncTrainerDirectivesToCloud === 'function') db.syncTrainerDirectivesToCloud(parsedDir);
+                }
+              }
+            }
+          } catch (_e) {}
+
           saveLogsToStorage();
           persistActiveCircuitProgress('circuit');
           startRestCountdown();

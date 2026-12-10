@@ -829,7 +829,8 @@
           try {
             const r7 = rollup7d.value;
             const r42 = rollup42d.value;
-            const recentNotes = trainerNotes.value.slice(0, 5).map((n) => `[${n.date} ${n.phase}]: ${n.transcript}`).join(' | ') || 'None';
+            const cut21Iso = (() => { const d = new Date(); d.setDate(d.getDate() - 21); return d.toISOString().slice(0, 10); })();
+            const recentNotes = trainerNotes.value.filter((n) => (n.date || '') >= cut21Iso).slice(0, 28).map((n) => `[${n.date} ${n.phase}]: User="${n.transcript}"${n.aiReply ? ` -> Coach="${n.aiReply}"` : ''}`).join(' | ') || 'None';
             const formatLiftWithAudit = (l) => {
               const src = l.selectionSource && l.selectionSource !== 'legacy' ? ` [${l.selectionSource}]` : '';
               const rx = (l.prescribedWeight != null && (Number(l.prescribedWeight) !== Number(l.weight) || Number(l.prescribedReps || l.reps) !== Number(l.reps)))
@@ -1483,7 +1484,12 @@ Return ONLY valid JSON:
               injuryLeadUpInsights.value.flatMap((x) => x.warningKeywords || [])
             )];
 
+            const prevDir = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, {}) || {};
+            const prevInject = Array.isArray(prevDir.autoInjectLifts) ? prevDir.autoInjectLifts : [];
+            const mergedInjectLifts = [...new Set([...prevInject, ...autoInjectLifts])];
+
             const dirPayload = {
+              ...prevDir,
               updatedAt: new Date().toISOString(),
               date: todayIso.value,
               hasLowerLegArmorFocus: hasLowerLegArmorFocus.value,
@@ -1499,7 +1505,7 @@ Return ONLY valid JSON:
               cardioSwapDirective: effectiveCardioSwap,
               earlyWarningKeywords,
               injuryLeadUpSummary: injuryLeadUpInsights.value[0]?.detail || '',
-              autoInjectLifts
+              autoInjectLifts: mergedInjectLifts
             };
             window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, dirPayload);
             if (typeof window.BasementDB.syncTrainerDirectivesToCloud === 'function') {
@@ -1573,7 +1579,8 @@ Return ONLY valid JSON:
                 return `${l.date}: ${l.exercise}${src} ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}`;
               }).join('; ');
               const recentCardio = cardioLogs.value.slice(0, 6).map((c) => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`).join('; ');
-              const recentNotes = trainerNotes.value.slice(0, 5).map((n) => `${n.date} (${n.phase}): ${n.transcript}`).join('; ');
+              const cut21Iso = (() => { const d = new Date(); d.setDate(d.getDate() - 21); return d.toISOString().slice(0, 10); })();
+              const recentNotes = trainerNotes.value.filter((n) => (n.date || '') >= cut21Iso).slice(0, 28).map((n) => `${n.date} (${n.phase}): User="${n.transcript}"${n.aiReply ? ` | Coach="${n.aiReply}"` : ''}`).join('; ');
               const injuryCtx = JSON.stringify(allHistoricalInjuries.value);
               const athleteBio = (window.BasementDB && typeof window.BasementDB.computeAthleteBiometrics === 'function')
                 ? window.BasementDB.computeAthleteBiometrics(coachCtx.value, todayIso.value)
