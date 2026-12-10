@@ -3225,8 +3225,7 @@
                 .filter(n => (n.date || '') >= cut21)
                 .slice(0, 25)
                 .map(n => `[${n.date} ${n.phase}]: User="${n.transcript}" | Coach="${n.aiReply || ''}"`)
-                .join('
-') || 'None';
+                .join('\n') || 'None';
               const todayLoggedSummary = todayStrengthLogsList.value
                 .map(l => `${l.exercise}: ${l.weight}lb x ${l.reps} @ RPE ${l.rpe}`)
                 .join(', ') || 'None';
