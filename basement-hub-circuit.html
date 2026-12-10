@@ -4001,10 +4001,21 @@ Return ONLY valid JSON:
             parts.push(activeCardioPrescription.value.paceIntentGuidance);
           }
 
-          if (trainerCap !== null) {
-            parts.push(`Because your Pro Trainer set an RPE ${trainerCap.toFixed(1)} recovery ceiling${soreList.length ? ` (and you flagged ${soreList.join(', ')})` : ''}, keep every rep smooth with a 3-second lowering phase and leave ~3 reps in reserve.`);
+          if (activeTodayModality.value === 'lift') {
+            if (trainerCap !== null) {
+              parts.push(`Because your Pro Trainer set an RPE ${trainerCap.toFixed(1)} recovery ceiling${soreList.length ? ` (and you flagged ${soreList.join(', ')})` : ''}, keep every rep smooth with a 3-second lowering phase and leave ~3 reps in reserve.`);
+            } else {
+              parts.push(`Target ${sessionEffortGameplan.value.headlineRpe} (${sessionEffortGameplan.shortRir}) across ${totalRoundsCount.value} rounds with strict 3-second negatives.`);
+            }
           } else {
-            parts.push(`Target ${sessionEffortGameplan.value.headlineRpe} (${sessionEffortGameplan.value.shortRir}) across ${totalRoundsCount.value} rounds with strict 3-second negatives.`);
+            const modLabel = activeTodayModality.value === 'row'
+              ? 'rowing session'
+              : (activeTodayModality.value === 'pilates_yoga' ? 'Pilates or yoga flow' : 'walk or run');
+            if (trainerCap !== null) {
+              parts.push(`Because your Pro Trainer set an RPE ${trainerCap.toFixed(1)} recovery ceiling${soreList.length ? ` (and you flagged ${soreList.join(', ')})` : ''}, keep today's ${modLabel} relaxed and controlled without pushing effort.`);
+            } else {
+              parts.push(`Keep today's ${modLabel} steady and controlled within ${activeCardioPrescription.value.targetRpe}.`);
+            }
           }
           return parts.join(' ');
         });
