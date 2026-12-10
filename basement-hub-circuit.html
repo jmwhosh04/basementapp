@@ -3926,10 +3926,10 @@ Return ONLY valid JSON:
           const capKeys = Object.keys(weightCaps);
           if (queuedLifts.length || capKeys.length || recentDebriefs.length) {
             const memParts = [];
-            if (queuedLifts.length) memParts.push(`Queued: ${queuedLifts.join(', ')}`);
+            if (queuedLifts.length) memParts.push(`Queued next lift: ${queuedLifts.join(', ')}`);
             if (capKeys.length) memParts.push(`Load cap: ${capKeys.map(k => `${k} ≤${weightCaps[k]}lb`).join(', ')}`);
-            if (!memParts.length && recentDebriefs[0]) {
-              memParts.push(`${recentDebriefs[0].date}: "${recentDebriefs[0].transcript.slice(0, 68)}${recentDebriefs[0].transcript.length > 68 ? '...' : ''}"`);
+            if (recentDebriefs[0]) {
+              memParts.push(`Last note (${recentDebriefs[0].date}): "${recentDebriefs[0].transcript.slice(0, 60)}${recentDebriefs[0].transcript.length > 60 ? '...' : ''}"`);
             }
             receipts.push({
               icon: '🗣️',
@@ -3944,8 +3944,10 @@ Return ONLY valid JSON:
             const lagText = lagging.map(m => `${labelsMap[m.muscle] || m.muscle} (${m.done}/${m.target} sets)`).join(', ');
             receipts.push({
               icon: '📊',
-              label: '7d Muscle Priority',
-              detail: `Targeting deficits in ${lagText}`
+              label: activeTodayModality.value === 'lift' ? '7d Muscle Priority' : 'Next Lift Muscle Queue',
+              detail: activeTodayModality.value === 'lift'
+                ? `Targeting deficits in ${lagText}`
+                : `Paused today for recovery; queued for next lift day (${lagText})`
             });
           }
 
@@ -4018,10 +4020,14 @@ Return ONLY valid JSON:
             const model = compiledAthleteModel.value || {};
             const labelsMap = (window.BasementExercises && window.BasementExercises.MUSCLE_TAXONOMY_LABELS) || {};
             const laggingSummary = (model.laggingMuscles || []).slice(0, 4).map(m => `${labelsMap[m.muscle] || m.muscle}: ${m.done}/${m.target} sets`);
+            const isLiftToday = activeTodayModality.value === 'lift';
 
             const yStrength = workoutLogs.value
               .filter(l => l.date === yesterdayIso.value)
               .map(l => `${l.exercise} (${l.weight}lb x ${l.reps} @ RPE ${l.rpe})`);
+            const twoDaysAgoStrength = workoutLogs.value
+              .filter(l => l.date === getLocalIsoDate(-2))
+              .map(l => l.exercise);
             const recent48Cardio = cardioLogs.value
               .filter(c => c.date >= getLocalIsoDate(-2))
               .map(c => `${c.date}: ${c.modality} ${c.duration}m @ RPE ${c.rpe}`);
@@ -4032,35 +4038,52 @@ Return ONLY valid JSON:
               .filter(n => (n.date || '') >= getLocalIsoDate(-21))
               .slice(0, 12)
               .map(n => `${n.date} [${n.phase}]: User="${n.transcript}"${n.aiReply ? ` -> Coach="${n.aiReply}"` : ''}`);
-            const currentLineup = (activeCircuitStations.value || []).map(s =>
-              `${s.name} (${s.equipment === 'Band' ? s.bandLevelLabel : (s.plannedWeight > 0 ? s.plannedWeight + 'lb' : 'BW')} x ${s.plannedReps} — ${s.reason})`
-            );
+            const currentLineup = isLiftToday
+              ? (activeCircuitStations.value || []).map(s =>
+                  `${s.name} (${s.equipment === 'Band' ? s.bandLevelLabel : (s.plannedWeight > 0 ? s.plannedWeight + 'lb' : 'BW')} x ${s.plannedReps} — ${s.reason})`
+                )
+              : [];
 
-            const prompt = `You are an elite, accountable personal trainer giving your client (${buildDynamicAthleteDescriptor()}) a concrete, transparent "validation receipt" explaining WHY today's exact workout was built this way.
-Prove you actually read their logs, debriefs, and recovery data by citing specific exercises, numbers, and decisions (DO NOT give generic fluff):
-- Today's Mode: ${activeTodayModality.value === 'lift' ? `${estimatedCircuitMinutes.value}m Strength Circuit (${totalRoundsCount.value} rounds)` : activeCardioPrescription.value.sessionHeadline}
+            const modeBlock = isLiftToday
+              ? `- Today's Chosen Workout: ${estimatedCircuitMinutes.value}m Strength Circuit (${totalRoundsCount.value} rounds, target ${sessionEffortGameplan.value.headlineRpe})
 - Today's Exact Station Lineup: ${JSON.stringify(currentLineup)}
+- 7-Day Lagging Muscle Targets Addressed Today: ${JSON.stringify(laggingSummary)}`
+              : `- Today's Chosen Workout: ${activeCardioPrescription.value.sessionHeadline.replace(/^★\s*AI PRESCRIPTION:\s*/i, '')} (${activeCardioPrescription.value.durationMins} mins, ${activeCardioPrescription.value.targetRpe}) — NO strength circuit today!
+- Why Not Lifting Today: Consecutive lifting days=${consecutivePriorLiftDays.value} (2 days ago: ${JSON.stringify([...new Set(twoDaysAgoStrength)])}), Strength ACWR=${model.acwr?.strengthAcwr ?? 'n/a'}x (${model.acwr?.status || 'sweet_spot'}), Fatigue=${model.fatigue?.score ?? 25}/100, Pro Trainer RPE Cap=${trainerDir.targetRpeCap ?? 'none'}, Recommended Modality Rationale="${recommendedDailyModality.value.reason}".
+- Cardio Pacing Guidance: ${activeCardioPrescription.value.paceIntentGuidance}
+- Next Lift Day Queue (saved for next strength session, NOT today): ${JSON.stringify({ queuedLifts: trainerDir.autoInjectLifts || [], laggingMuscles: laggingSummary })}`;
+
+            const taskBlock = isLiftToday
+              ? `Write 3-4 crisp, plain-text sentences (NO markdown asterisks ** or #) explaining:
+1. How yesterday's session / recent 21-day debrief feedback / soreness directly shaped today's exact dumbbell/band/bodyweight station choices (name the specific lifts or swaps).
+2. Which lagging muscle groups or goal priorities today's stations target.
+3. Why the round count (${totalRoundsCount.value}) and effort target (${sessionEffortGameplan.value.headlineRpe}) match their current readiness and recovery.`
+              : `Write 3-4 crisp, plain-text sentences (NO markdown asterisks ** or #) explaining:
+1. Why today is strictly a ${activeCardioPrescription.value.durationMins}-minute ${activeTodayModality.value === 'row' ? 'Row' : (activeTodayModality.value === 'pilates_yoga' ? 'Pilates/Yoga' : (activeCardioPrescription.value.intentMode === 'walk' ? 'Recovery Walk' : 'Run/Walk'))} instead of a strength-lifting circuit (citing consecutive lifting days, ACWR/fatigue, or Pro Trainer recovery directive).
+2. How yesterday's session (${yStrength.length ? yStrength.slice(0, 3).join(', ') : 'rest'}) and recent 21-day debrief notes influenced today's duration (${activeCardioPrescription.value.durationMins}m) and effort (${activeCardioPrescription.value.targetRpe}).
+3. Briefly confirm that their queued strength adjustments (e.g. ${ (trainerDir.autoInjectLifts || []).join(', ') || 'lagging muscle targets' }) are saved and ready for their next lifting session. Do NOT claim they are lifting weights today.`;
+
+            const prompt = `You are an elite, accountable personal trainer giving your client (${buildDynamicAthleteDescriptor()}) a concrete, transparent "validation receipt" explaining WHY today's workout was chosen.
+Prove you actually read their logs, debriefs, and recovery data by citing specific numbers and decisions (DO NOT use markdown formatting like **bold**):
+${modeBlock}
 - Primary Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}" (Phase: ${coachCtx.value.mesocyclePhase?.label || 'Accumulation'})
-- Body Readiness: ${coachCtx.value.readinessScore}/100 | Fatigue Score: ${model.fatigue?.score ?? 25}/100 | ACWR Status: ${model.acwr?.status || 'sweet_spot'} (Strength ${model.acwr?.strengthAcwr ?? 'n/a'}x, Impact ${model.acwr?.impactAcwr ?? 'n/a'}x)
+- Body Readiness: ${coachCtx.value.readinessScore}/100 | Fatigue Score: ${model.fatigue?.score ?? 25}/100
 - Yesterday's Logged Lifts: ${JSON.stringify(yStrength)}
 - Last 48h Cardio & Sauna: ${JSON.stringify([...recent48Cardio, ...recent48Sauna])}
 - Past 21 Days Check-Ins & Post-Workout Debriefs: ${JSON.stringify(recent21dNotes)}
-- Active Trainer Directives / Queued Lifts / Weight Caps: ${JSON.stringify({ autoInjectLifts: trainerDir.autoInjectLifts || [], exerciseWeightCaps: trainerDir.exerciseWeightCaps || {}, targetRpeCap: trainerDir.targetRpeCap ?? null, coachTakeSummary: trainerDir.coachTakeSummary || '' })}
-- 7-Day Lagging Muscle Targets: ${JSON.stringify(laggingSummary)}
+- Active Trainer Directives: ${JSON.stringify({ targetRpeCap: trainerDir.targetRpeCap ?? null, cardioSwapDirective: trainerDir.cardioSwapDirective || '', coachTakeSummary: trainerDir.coachTakeSummary || '' })}
 - Today's Soreness Map: ${soreList.length ? soreList.join(', ') : 'None'}
 - Today's Pre-Workout Check-In: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}"
-- Target Effort Today: ${sessionEffortGameplan.value.headlineRpe} (${sessionEffortGameplan.value.shortRir})
 
-Write 3-4 crisp, specific sentences explaining:
-1. How yesterday's session / recent 21-day debrief feedback / soreness directly influenced today's exercise choices (name the specific lifts or swaps).
-2. Which lagging muscle groups or goal priorities today's stations target.
-3. Why the round count (${totalRoundsCount.value}) and effort target (${sessionEffortGameplan.value.headlineRpe}) match their current readiness and recovery.`;
+${taskBlock}`;
 
             const res = await window.BasementAI.generateText({
               prompt,
               timeoutMs: 15000
             });
-            if (res.ok && res.text) aiWhyWorkoutText.value = res.text;
+            if (res.ok && res.text) {
+              aiWhyWorkoutText.value = res.text.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trim();
+            }
           } catch (_e) {}
           finally { whyWorkoutAiLoading.value = false; }
         };
