@@ -306,11 +306,15 @@
           showApiKeyModal.value = true;
         }
 
-        function saveGeminiKey() {
+        async function saveGeminiKey() {
+          const clean = geminiKeyDraft.value.trim();
           if (window.BasementAI) {
-            window.BasementAI.setApiKey(geminiKeyDraft.value);
-          } else {
-            localStorage.setItem('basement_gemini_api_key', geminiKeyDraft.value.trim());
+            window.BasementAI.setApiKey(clean);
+          } else if (clean) {
+            localStorage.setItem('basement_gemini_api_key', clean);
+          }
+          if (clean && window.BasementDB && typeof window.BasementDB.syncSharedGeminiKeyToCloud === 'function') {
+            await window.BasementDB.syncSharedGeminiKeyToCloud(clean);
           }
           refreshApiKeyStatus();
           showApiKeyModal.value = false;

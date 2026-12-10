@@ -32,10 +32,10 @@
 
   function getApiKey() {
     try {
-      const local = (global.localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+      const local = (global.localStorage.getItem(GEMINI_KEY_STORAGE) || global.localStorage.getItem('gemini_api_key') || '').trim();
       if (local) return local;
       if (global.parent && global.parent !== global && global.parent.localStorage) {
-        return (global.parent.localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+        return (global.parent.localStorage.getItem(GEMINI_KEY_STORAGE) || global.parent.localStorage.getItem('gemini_api_key') || '').trim();
       }
     } catch (_e) {}
     return '';

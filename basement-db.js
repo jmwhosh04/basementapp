@@ -728,6 +728,20 @@
       try {
         const tombstones = _readTombstones();
 
+        try {
+          const { data: cfgRow, error: cfgErr } = await client
+            .from('app_config')
+            .select('value')
+            .eq('key', 'gemini_api_key')
+            .maybeSingle();
+          if (!cfgErr && cfgRow && cfgRow.value) {
+            const cleanKey = String(cfgRow.value).trim();
+            if (cleanKey) {
+              global.localStorage.setItem('basement_gemini_api_key', cleanKey);
+            }
+          }
+        } catch (_cfgE) {}
+
         const stateRows = await _fetchRowsByUserId(client, 'user_state', userId);
         const ctxRow = stateRows.find((r) => r.key === 'coach_context');
         if (ctxRow && ctxRow.value && typeof ctxRow.value === 'object') {
@@ -828,6 +842,28 @@
     );
     if (error) {
       console.warn('user_state (coach_context) upsert error:', error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }
+
+  async function syncSharedGeminiKeyToCloud(apiKey) {
+    const user = getCurrentUser();
+    if (!user || !user.id) return { ok: false, reason: 'not_signed_in' };
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, reason: 'no_client' };
+    const cleanKey = String(apiKey || '').trim();
+    if (!cleanKey) return { ok: false, reason: 'empty_key' };
+    const { error } = await client.from('app_config').upsert(
+      {
+        key: 'gemini_api_key',
+        value: cleanKey,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: 'key' }
+    );
+    if (error) {
+      console.warn('app_config (gemini_api_key) upsert error:', error.message);
       return { ok: false, error: error.message };
     }
     return { ok: true };
@@ -1740,6 +1776,7 @@
     markRecordDeleted,
     hydrateUserFromCloud,
     syncCoachContextToCloud,
+    syncSharedGeminiKeyToCloud,
     syncTrainerDirectivesToCloud,
     syncCorrelationCacheToCloud,
     syncLogsToCloud,

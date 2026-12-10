@@ -3807,8 +3807,9 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
           );
         };
 
-        const synthesizeCoachedCircuit = (notify = false) => {
+        const synthesizeCoachedCircuit = (notify = false, forceReset = false) => {
           if (isGuidedCircuitLocked()) return;
+          if (!forceReset && restoreModifiedTodayCircuitIfAny()) return;
           const bannedSet = new Set([
             ...(coachCtx.value.exercisePreferences?.banned || []),
             ...(coachCtx.value.preferences?.banned || [])
@@ -3965,6 +3966,7 @@ Explain in 3 short conversational sentences why today's duration and effort fit 
               : 'Hand-picked in Build Your Own Circuit.';
             return makeStationObj(name, reason, false, 'CUSTOM', 'manual_build');
           });
+          persistModifiedTodayCircuit();
           showToast('Loaded your custom circuit into Guided Player!');
           startGuidedWorkout();
         };
@@ -4075,6 +4077,47 @@ Return ONLY valid JSON:
           requestTrainerSwapAlternatives(idx, st, 'all');
         };
 
+        const ACTIVE_MODIFIED_CIRCUIT_KEY = 'basement_active_modified_circuit_v1';
+
+        const persistModifiedTodayCircuit = () => {
+          if (!Array.isArray(activeCircuitStations.value) || activeCircuitStations.value.length === 0) return;
+          const payload = {
+            date: todayIso.value,
+            hasUserSwaps: true,
+            updatedAt: new Date().toISOString(),
+            stations: activeCircuitStations.value.map(s => ({ ...s })),
+            blindSpots: Array.isArray(discoveryExercises.value) ? discoveryExercises.value.map(d => ({ ...d })) : []
+          };
+          try {
+            localStorage.setItem(ACTIVE_MODIFIED_CIRCUIT_KEY, JSON.stringify(payload));
+            localStorage.setItem(getAiCircuitCacheKey(), JSON.stringify(payload));
+          } catch (_e) {}
+        };
+
+        const restoreModifiedTodayCircuitIfAny = () => {
+          try {
+            const raw = localStorage.getItem(ACTIVE_MODIFIED_CIRCUIT_KEY);
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.date === todayIso.value && parsed.hasUserSwaps && Array.isArray(parsed.stations) && parsed.stations.length > 0) {
+              const capVal = activeTrainerRpeCap.value;
+              activeCircuitStations.value = parsed.stations.map(st => ({
+                ...st,
+                prescribedRpe: capVal !== null ? Math.min(Number(st.prescribedRpe) || capVal, capVal) : st.prescribedRpe
+              }));
+              aiCircuitSourceTag.value = '✏️ CUSTOMIZED';
+              return true;
+            }
+          } catch (_e) {}
+          return false;
+        };
+
+        const clearModifiedTodayCircuit = () => {
+          try {
+            localStorage.removeItem(ACTIVE_MODIFIED_CIRCUIT_KEY);
+          } catch (_e) {}
+        };
+
         const applyStationSwapChoice = (idx, oldName, altObj) => {
           const oldSt = activeCircuitStations.value[idx];
           const newSt = makeStationObj(
@@ -4084,15 +4127,23 @@ Return ONLY valid JSON:
             oldSt?.goalBadge || '',
             'ai_swap'
           );
-          activeCircuitStations.value[idx] = newSt;
+          const nextStations = [...activeCircuitStations.value];
+          nextStations[idx] = newSt;
+          activeCircuitStations.value = nextStations;
           swappingStationIdx.value = -1;
+          aiCircuitSourceTag.value = '✏️ SWAPPED';
+          persistModifiedTodayCircuit();
           showToast(`Swapped ${oldName} → ${altObj.name}`);
         };
 
         const swapStationWithSafeAlternative = (idx, oldName) => {
           const safeName = getSafeAlternativeFor(oldName);
           if (!safeName) return;
-          activeCircuitStations.value[idx] = makeStationObj(safeName, `Auto-Fixed from ${oldName} to protect active guardrails.`, true, 'SAFE SWAP', 'ai_swap');
+          const nextStations = [...activeCircuitStations.value];
+          nextStations[idx] = makeStationObj(safeName, `Auto-Fixed from ${oldName} to protect active guardrails.`, true, 'SAFE SWAP', 'ai_swap');
+          activeCircuitStations.value = nextStations;
+          aiCircuitSourceTag.value = '✏️ SWAPPED';
+          persistModifiedTodayCircuit();
           showToast(`Swapped ${oldName} → ${safeName}`);
         };
 
@@ -4147,7 +4198,12 @@ Return ONLY valid JSON:
 
         const adoptDiscoveryExercise = (item) => {
           if (!activeCircuitStations.value.some(s => s.name === item.name)) {
-            activeCircuitStations.value.push(makeStationObj(item.name, `AI Discovery (${item.gapBadge}): ${item.gapReason}`, true, item.gapBadge, 'user_discovery_add'));
+            activeCircuitStations.value = [
+              ...activeCircuitStations.value,
+              makeStationObj(item.name, `AI Discovery (${item.gapBadge}): ${item.gapReason}`, true, item.gapBadge, 'user_discovery_add')
+            ];
+            aiCircuitSourceTag.value = '✏️ CUSTOMIZED';
+            persistModifiedTodayCircuit();
           }
           showToast(`Added "${item.name}" to Today's Circuit!`);
         };
@@ -4172,8 +4228,13 @@ Return ONLY valid JSON:
 
         const generateAiCircuitAndBlindSpots = async (forceRefresh = false) => {
           if (isGuidedCircuitLocked()) return;
+          if (forceRefresh) {
+            clearModifiedTodayCircuit();
+          } else if (restoreModifiedTodayCircuitIfAny()) {
+            return;
+          }
           // Always build deterministic baseline first so UI is immediately valid and safe
-          synthesizeCoachedCircuit(false);
+          synthesizeCoachedCircuit(false, forceRefresh);
 
           const cacheKey = getAiCircuitCacheKey();
           if (!forceRefresh) {
@@ -4731,7 +4792,9 @@ Return ONLY valid JSON:
             window.BasementAI.unlockAudio();
           }
           if (!Array.isArray(activeCircuitStations.value) || activeCircuitStations.value.length === 0) {
-            synthesizeCoachedCircuit(false);
+            if (!restoreModifiedTodayCircuitIfAny()) {
+              synthesizeCoachedCircuit(false, false);
+            }
           }
           isCardioWarmupMode.value = false;
           currentView.value = 'guided';
@@ -5388,8 +5451,8 @@ Return ONLY valid JSON:
             }
           } catch (e) {}
           coachCtx.value.readinessScore = computeDynamicReadinessScore(coachCtx.value);
-          if (!isGuidedCircuitLocked()) {
-            synthesizeCoachedCircuit(false);
+          if (!isGuidedCircuitLocked() && !restoreModifiedTodayCircuitIfAny()) {
+            synthesizeCoachedCircuit(false, false);
           }
           if (notify) showToast('Synced latest profile & catalog!');
         };
