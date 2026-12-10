@@ -1,4 +1,4 @@
--- Basement Lab · Supabase Row Level Security (RLS) Policies (7 Live Tables)
+-- Basement Lab · Supabase Row Level Security (RLS) Policies (8 Live Tables)
 
 -- 1. strength_logs
 create table if not exists public.strength_logs (
@@ -113,3 +113,22 @@ create table if not exists public.activity_logs (
 alter table public.activity_logs enable row level security;
 drop policy if exists "activity_logs_owner_all" on public.activity_logs;
 create policy "activity_logs_owner_all" on public.activity_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 8. app_config (household shared configuration, e.g., gemini_api_key)
+create table if not exists public.app_config (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.app_config enable row level security;
+drop policy if exists "Authenticated users can read app_config" on public.app_config;
+create policy "Authenticated users can read app_config"
+  on public.app_config for select
+  to authenticated
+  using (true);
+drop policy if exists "Authenticated users can write app_config" on public.app_config;
+create policy "Authenticated users can write app_config"
+  on public.app_config for all
+  to authenticated
+  using (true)
+  with check (true);
