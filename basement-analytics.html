@@ -1660,15 +1660,17 @@ Trainer Notes: ${recentNotes}`,
           if (!coachCtx.value || !coachCtx.value.primaryGoal) return;
           const g = coachCtx.value.primaryGoal;
 
-          if (g.startDate) {
-            const startMs = new Date(g.startDate).getTime();
-            if (!Number.isNaN(startMs)) {
-              const elapsedWeeks = Math.floor((Date.now() - startMs) / (7 * 86400000)) + 1;
-              const maxW = Number(g.durationWeeks) || 6;
-              g.currentWeek = Math.max(1, Math.min(maxW, elapsedWeeks));
-            }
-          } else {
-            g.startDate = todayIso.value;
+          let weekOrStartChanged = false;
+          if (window.BasementDB && typeof window.BasementDB.syncGoalBlockWeek === 'function') {
+            const syncRes = window.BasementDB.syncGoalBlockWeek(
+              coachCtx.value,
+              strengthLogs.value,
+              cardioLogs.value,
+              saunaLogs.value,
+              null,
+              todayIso.value
+            );
+            weekOrStartChanged = Boolean(syncRes && syncRes.changed);
           }
 
           const curW = Number(g.currentWeek) || 1;
@@ -1697,7 +1699,7 @@ Trainer Notes: ${recentNotes}`,
           if (phaseObj && phaseObj.targetRpe && nextPhase === 'Deload') {
             mesocycleReason.value = `${reason} (${phaseObj.rounds} rounds • RPE ${phaseObj.targetRpe})`;
           }
-          const changed = coachCtx.value.mesocyclePhase !== nextPhase;
+          const changed = weekOrStartChanged || coachCtx.value.mesocyclePhase !== nextPhase;
           coachCtx.value.mesocyclePhase = nextPhase;
 
           if (changed && persist && window.BasementDB) {
@@ -1714,7 +1716,8 @@ Trainer Notes: ${recentNotes}`,
           coachCtx.value.primaryGoal.currentWeek = nextW;
           const d = new Date();
           d.setDate(d.getDate() - (nextW - 1) * 7);
-          coachCtx.value.primaryGoal.startDate = d.toISOString().slice(0, 10);
+          coachCtx.value.primaryGoal.startDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          coachCtx.value.primaryGoal.explicitStart = true;
           autoUpdateMesocycle(false);
           window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, coachCtx.value);
           window.BasementDB.syncCoachContextToCloud(coachCtx.value);
@@ -1738,6 +1741,7 @@ Trainer Notes: ${recentNotes}`,
             title: chosenTitle,
             currentWeek: 1,
             startDate: todayIso.value,
+            explicitStart: true,
             focusArea: 'dynamic_strength',
             primaryLifts: [],
             secondaryLifts: []

@@ -175,7 +175,11 @@
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-black text-white">Block Phase &amp; Deload Control</span>
-          <span class="text-[10px] font-mono text-amber-300">Wk {{ context.primaryGoal.currentWeek || 1 }} of {{ context.primaryGoal.durationWeeks || 6 }}</span>
+          <div class="flex items-center gap-1 font-mono text-[10px]">
+            <button type="button" @click="stepGoalBlockWeek(-1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">-</button>
+            <span class="px-1 text-amber-300 font-bold">Wk {{ context.primaryGoal.currentWeek || 1 }} of {{ context.primaryGoal.durationWeeks || 6 }}</span>
+            <button type="button" @click="stepGoalBlockWeek(1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">+</button>
+          </div>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <button
@@ -1082,7 +1086,10 @@
           { id: 'C', label: 'Scenario C: 2 Lift Days' }
         ];
 
-        const todayIso = computed(() => new Date().toISOString().slice(0, 10));
+        const todayIso = computed(() => {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        });
         const athleteAge = computed(() => {
           if (!context.value.birthDate) return null;
           const dob = new Date(context.value.birthDate);
@@ -1584,7 +1591,24 @@ Return ONLY valid JSON:
           cardioLogs.value = Array.isArray(rawCardio) ? rawCardio : [];
           const rawNotes = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_NOTES, []);
           trainerNotes.value = Array.isArray(rawNotes) ? rawNotes : [];
+          const rawSauna = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.SAUNA_LOGS, []);
+          const rawAct = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.ACTIVITY_LOGS, []);
+          let weekSynced = false;
+          if (typeof window.BasementDB.syncGoalBlockWeek === 'function') {
+            const syncRes = window.BasementDB.syncGoalBlockWeek(
+              context.value,
+              logs.value,
+              cardioLogs.value,
+              Array.isArray(rawSauna) ? rawSauna : [],
+              Array.isArray(rawAct) ? rawAct : [],
+              todayIso.value
+            );
+            weekSynced = Boolean(syncRes && syncRes.changed);
+          }
           recalculateTissueToleranceBaselines();
+          if (weekSynced) {
+            saveContext(false);
+          }
         }
 
         function buildDynamicStepZeroPrimers(ctx) {
@@ -1707,6 +1731,9 @@ Return ONLY valid JSON:
           context.value.primaryGoal = {
             ...context.value.primaryGoal,
             title: preset.title,
+            currentWeek: 1,
+            startDate: todayIso.value,
+            explicitStart: true,
             weeklyTargetSets: scaledSets,
             durationWeeks: preset.durationWeeks,
             targetMuscleGroups: preset.targetMuscleGroups || ['Lower', 'Upper Push', 'Upper Pull', 'Shoulders', 'Core'],
@@ -1715,6 +1742,18 @@ Return ONLY valid JSON:
             secondaryLifts: []
           };
           showGoalEditor.value = false;
+          saveContext(true);
+        }
+
+        function stepGoalBlockWeek(delta) {
+          if (!context.value.primaryGoal) return;
+          const maxW = Math.max(1, Number(context.value.primaryGoal.durationWeeks) || 6);
+          const nextW = Math.max(1, Math.min(maxW, (Number(context.value.primaryGoal.currentWeek) || 1) + delta));
+          context.value.primaryGoal.currentWeek = nextW;
+          const d = new Date();
+          d.setDate(d.getDate() - (nextW - 1) * 7);
+          context.value.primaryGoal.startDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          context.value.primaryGoal.explicitStart = true;
           saveContext(true);
         }
 
@@ -1749,6 +1788,9 @@ Return ONLY valid JSON:
           context.value.primaryGoal = {
             ...context.value.primaryGoal,
             title,
+            currentWeek: 1,
+            startDate: todayIso.value,
+            explicitStart: true,
             weeklyTargetSets: finalSets,
             durationWeeks: finalWeeks,
             targetMuscleGroups: finalGroups,
@@ -2105,7 +2147,7 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
           activeSubTab, subTabs, showGoalEditor, editingBiometrics, showJsonModal,
           context, todayIso, completedSetsThisWeek, goalProgressPct,
           goalPresets, secondaryPresets, phaseOptions, capModes,
-          customGoalPrompt, selectGoalPreset, buildCustomGoalWithAi,
+          customGoalPrompt, selectGoalPreset, stepGoalBlockWeek, buildCustomGoalWithAi,
           showNewSecondaryForm, customSecondaryTitle, createCustomSecondaryGoal,
           quickPreferenceLifts, favCount, banCount, isPrefFav, isPrefBan, togglePrefFavorite, togglePrefBanned,
           newInjuryName, newInjuryRegion, newInjuryDays, newInjuryAttribution, newInjuryContext, attributionOptions,

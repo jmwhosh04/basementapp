@@ -41,6 +41,7 @@
       focusArea: 'dynamic_strength',
       durationWeeks: 6,
       currentWeek: 1,
+      startDate: null,
       weeklyTargetSets: 45,
       targetMuscleGroups: ['Lower', 'Upper Push', 'Upper Pull', 'Shoulders', 'Core'],
       primaryLifts: [],
@@ -86,6 +87,53 @@
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+
+  function syncGoalBlockWeek(ctxObj, strengthLogsArr, cardioLogsArr, saunaLogsArr, activityLogsArr, todayIsoOverride) {
+    const ctx = ctxObj || readJson(STORAGE_KEYS.COACH_CONTEXT, DEFAULT_COACH_CONTEXT);
+    if (!ctx || !ctx.primaryGoal || typeof ctx.primaryGoal !== 'object') {
+      return { changed: false, ctx };
+    }
+    const todayIso = todayIsoOverride || _localTodayIso(0);
+    const g = ctx.primaryGoal;
+    const maxW = Math.max(1, Number(g.durationWeeks) || 6);
+    let changed = false;
+
+    const wLogs = Array.isArray(strengthLogsArr) ? strengthLogsArr : readJson(STORAGE_KEYS.LOGS, []);
+    const cLogs = Array.isArray(cardioLogsArr) ? cardioLogsArr : readJson(STORAGE_KEYS.CARDIO_LOGS, []);
+    const sLogs = Array.isArray(saunaLogsArr) ? saunaLogsArr : readJson(STORAGE_KEYS.SAUNA_LOGS, []);
+    const aLogs = Array.isArray(activityLogsArr) ? activityLogsArr : readJson(STORAGE_KEYS.ACTIVITY_LOGS, []);
+
+    const allDates = [...wLogs, ...cLogs, ...sLogs, ...aLogs]
+      .map((item) => (item && typeof item.date === 'string' ? item.date.slice(0, 10) : ''))
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayIso)
+      .sort();
+    const earliestLogIso = allDates.length > 0 ? allDates[0] : null;
+
+    const hasValidStart = typeof g.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.startDate) && !Number.isNaN(new Date(g.startDate + 'T12:00:00').getTime());
+    const wasAutoStampedToday = hasValidStart && g.startDate === todayIso && !g.explicitStart && Number(g.currentWeek || 1) === 1 && earliestLogIso && earliestLogIso < todayIso;
+
+    if (!hasValidStart || wasAutoStampedToday) {
+      const resolvedStart = earliestLogIso || todayIso;
+      if (g.startDate !== resolvedStart) {
+        g.startDate = resolvedStart;
+        changed = true;
+      }
+    }
+
+    const startMs = new Date(g.startDate + 'T12:00:00').getTime();
+    const refMs = new Date(todayIso + 'T12:00:00').getTime();
+    if (!Number.isNaN(startMs) && !Number.isNaN(refMs)) {
+      const elapsedWeeks = Math.max(1, Math.floor((refMs - startMs) / (7 * 86400000)) + 1);
+      const nextWeek = Math.max(1, Math.min(maxW, elapsedWeeks));
+      if (Number(g.currentWeek) !== nextWeek) {
+        g.currentWeek = nextWeek;
+        changed = true;
+      }
+    }
+
+    return { changed, ctx };
   }
 
   function computeAthleteBiometrics(ctxObj, todayIsoOverride) {
@@ -811,6 +859,15 @@
             writeJson(STORAGE_KEYS.CUSTOM_CATALOG, mergedArr);
           }
         } catch (_e) {}
+
+        const hydratedCtx = readJson(STORAGE_KEYS.COACH_CONTEXT, null);
+        if (hydratedCtx && hydratedCtx.primaryGoal) {
+          const weekSync = syncGoalBlockWeek(hydratedCtx);
+          if (weekSync.changed) {
+            writeJson(STORAGE_KEYS.COACH_CONTEXT, hydratedCtx);
+            syncCoachContextToCloud(hydratedCtx).catch(() => {});
+          }
+        }
 
         saveUserCacheSnapshot(userId);
         _hydratedUserId = userId;
@@ -1758,6 +1815,7 @@
     normalizeProfileSignalItem,
     inferProfileSignalLocally,
     extractLifeLoadTexts,
+    syncGoalBlockWeek,
     computeAthleteBiometrics,
     computeReadinessScore,
     compileAthleteAnalytics,

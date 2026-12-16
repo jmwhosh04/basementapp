@@ -5786,6 +5786,16 @@ Return ONLY valid JSON:
               coachCtx.value = { ...base, mesocyclePhase: normalizeMesocyclePhaseObj(base.mesocyclePhase) };
             }
           } catch (e) {}
+          if (window.BasementDB && typeof window.BasementDB.syncGoalBlockWeek === 'function') {
+            window.BasementDB.syncGoalBlockWeek(
+              coachCtx.value,
+              workoutLogs.value,
+              cardioLogs.value,
+              saunaLogs.value,
+              activityLogs.value,
+              todayIso.value
+            );
+          }
           coachCtx.value.readinessScore = computeDynamicReadinessScore(coachCtx.value);
           if (!isGuidedCircuitLocked() && !restoreModifiedTodayCircuitIfAny()) {
             synthesizeCoachedCircuit(false, false);
