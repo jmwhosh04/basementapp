@@ -1546,14 +1546,15 @@
     });
     laggingMuscles.sort((a, b) => a.pct - b.pct || b.remaining - a.remaining);
 
-    // 2. Acute:Chronic Workload Ratio (ACWR = 7d / (42d / 6)) with insufficient_history guard
+    // 2. Acute:Chronic Workload Ratio (ACWR = 7d / chronic weekly avg scaled by actual active weeks [2..6])
     const acuteTonnage = logs7d.reduce((s, l) => s + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0);
     const chronicTonnage = logs42d.reduce((s, l) => s + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0);
-    const chronicWeeklyTonnage = chronicTonnage / 6;
     const strengthDatesSorted = [...new Set(logs42d.map((l) => l.date).filter(Boolean))].sort();
     const strengthSpanDays = strengthDatesSorted.length >= 2
       ? Math.round((new Date(strengthDatesSorted[strengthDatesSorted.length - 1]) - new Date(strengthDatesSorted[0])) / 86400000)
       : 0;
+    const strengthActiveWeeks = Math.max(2, Math.min(6, Math.ceil((strengthSpanDays + 1) / 7)));
+    const chronicWeeklyTonnage = chronicTonnage / strengthActiveWeeks;
     const hasStrengthHistory = strengthSpanDays >= 10 && chronicWeeklyTonnage >= 500;
     const strengthAcwr = hasStrengthHistory
       ? Number((acuteTonnage / chronicWeeklyTonnage).toFixed(2))
@@ -1562,11 +1563,12 @@
     const runCardio42d = cardio42d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase()));
     const acuteRunMiles = cardio7d.filter((c) => /run|walk/.test((c.modality || '').toLowerCase())).reduce((s, c) => s + (Number(c.distance) || 0), 0);
     const chronicRunMiles = runCardio42d.reduce((s, c) => s + (Number(c.distance) || 0), 0);
-    const chronicWeeklyRunMiles = chronicRunMiles / 6;
     const runDatesSorted = [...new Set(runCardio42d.map((c) => c.date).filter(Boolean))].sort();
     const runSpanDays = runDatesSorted.length >= 2
       ? Math.round((new Date(runDatesSorted[runDatesSorted.length - 1]) - new Date(runDatesSorted[0])) / 86400000)
       : 0;
+    const runActiveWeeks = Math.max(2, Math.min(6, Math.ceil((runSpanDays + 1) / 7)));
+    const chronicWeeklyRunMiles = chronicRunMiles / runActiveWeeks;
     const hasImpactHistory = runSpanDays >= 10 && chronicWeeklyRunMiles >= 1.5;
     const impactAcwr = hasImpactHistory
       ? Number((acuteRunMiles / chronicWeeklyRunMiles).toFixed(2))
@@ -1756,7 +1758,12 @@
       }
     });
 
-    const chronicWeeklySportImpact = sportImpactScore42d / 6;
+    const sportDatesSorted = [...new Set(act42d.map((a) => a.date).filter(Boolean))].sort();
+    const sportSpanDays = sportDatesSorted.length >= 2
+      ? Math.round((new Date(sportDatesSorted[sportDatesSorted.length - 1]) - new Date(sportDatesSorted[0])) / 86400000)
+      : 0;
+    const sportActiveWeeks = Math.max(2, Math.min(6, Math.ceil((sportSpanDays + 1) / 7)));
+    const chronicWeeklySportImpact = sportImpactScore42d / sportActiveWeeks;
     const combinedImpact7d = acuteRunMiles + sportImpactScore7d;
     const combinedImpact42dChronicWeekly = chronicWeeklyRunMiles + chronicWeeklySportImpact;
     const sportAwareImpactAcwr = (hasImpactHistory || combinedImpact42dChronicWeekly >= 1.5)
