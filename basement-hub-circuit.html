@@ -2536,6 +2536,7 @@
             trainerDirectivesState.value = window.BasementEngine
               ? window.BasementEngine.parseTrainerDirectives(parsed)
               : parsed;
+            aiWhyWorkoutText.value = '';
           } catch (_e) {
             trainerDirectivesState.value = {};
           }

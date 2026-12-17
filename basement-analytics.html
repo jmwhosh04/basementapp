@@ -662,6 +662,7 @@
         const aiRecommendedMaxRpe = ref(null);
         const aiCardioSwapDirective = ref('');
         const aiRecoveryFocus = ref('');
+        let _lastRefreshedCapAt = 0;
 
         function extractCardioDirectiveFromProse(proseText) {
           if (!proseText || typeof proseText !== 'string') return '';
@@ -903,9 +904,10 @@ Return ONLY valid JSON with these exact keys:
               const prose = (parsed && parsed.coachTake) ? String(parsed.coachTake).trim() : res.text;
               aiCoachingTake.value = prose;
               const jsonCap = (parsed && typeof parsed.recommendedMaxRpe === 'number' && !Number.isNaN(parsed.recommendedMaxRpe))
-                ? Math.max(5.5, Math.min(9.0, parsed.recommendedMaxRpe))
+                ? Math.max(5.5, Math.min(9.0, Number(parsed.recommendedMaxRpe.toFixed(1))))
                 : null;
               aiRecommendedMaxRpe.value = jsonCap;
+              _lastRefreshedCapAt = Date.now();
               aiRecoveryFocus.value = (parsed && parsed.recoveryFocus) ? String(parsed.recoveryFocus).trim() : '';
               aiCardioSwapDirective.value = (parsed && parsed.cardioSwapDirective)
                 ? String(parsed.cardioSwapDirective).trim()
@@ -1534,15 +1536,16 @@ Return ONLY valid JSON:
           const existingDir = (window.BasementEngine && typeof window.BasementEngine.parseTrainerDirectives === 'function')
             ? window.BasementEngine.parseTrainerDirectives(rawExistingDir)
             : rawExistingDir;
+          const hasRecentLocalCoachRefresh = Boolean(aiCoachingTake.value) && (Date.now() - _lastRefreshedCapAt < 180000);
           if (existingDir && typeof existingDir === 'object') {
             if (existingDir.coachTakeSummary && !aiCoachingTake.value) {
               aiCoachingTake.value = existingDir.coachTakeSummary;
             }
-            if (existingDir.targetRpeCap !== null && existingDir.targetRpeCap !== undefined) {
-              aiRecommendedMaxRpe.value = existingDir.targetRpeCap;
+            if (!hasRecentLocalCoachRefresh && existingDir.targetRpeCap !== null && existingDir.targetRpeCap !== undefined) {
+              aiRecommendedMaxRpe.value = Number(existingDir.targetRpeCap);
             }
-            if (existingDir.recoveryFocus) aiRecoveryFocus.value = existingDir.recoveryFocus;
-            if (existingDir.cardioSwapDirective) aiCardioSwapDirective.value = existingDir.cardioSwapDirective;
+            if (!hasRecentLocalCoachRefresh && existingDir.recoveryFocus) aiRecoveryFocus.value = existingDir.recoveryFocus;
+            if (!hasRecentLocalCoachRefresh && existingDir.cardioSwapDirective) aiCardioSwapDirective.value = existingDir.cardioSwapDirective;
           }
           if (availableE1rmExercises.value.length && !availableE1rmExercises.value.includes(selectedE1rmExercise.value)) {
             selectedE1rmExercise.value = availableE1rmExercises.value[0];
@@ -1793,6 +1796,10 @@ Trainer Notes: ${recentNotes}`,
           }
           refreshData(false);
           window.addEventListener('storage', () => refreshData(false, true));
+          window.addEventListener('focus', () => refreshData(false, true));
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') refreshData(false, true);
+          });
         });
 
         return {
