@@ -672,6 +672,16 @@
           return '';
         }
 
+        function extractRpeCapFromProse(proseText) {
+          if (!proseText || typeof proseText !== 'string') return null;
+          const m = proseText.match(/(?:capping|cap|ceiling|limit(?:ing)?)[^.]{0,35}?\bRPE\s*(\d(?:\.\d)?)/i);
+          if (m) {
+            const v = Number(m[1]);
+            if (!Number.isNaN(v) && v >= 5.5 && v <= 9.0) return Number(v.toFixed(1));
+          }
+          return null;
+        }
+
         const baseComputedTargetRpe = computed(() => {
           if (!strengthLogs.value.length) return 8.0;
           const recent = strengthLogs.value.slice(-15);
@@ -903,9 +913,10 @@ Return ONLY valid JSON with these exact keys:
               try { parsed = JSON.parse(res.text); } catch (_e) {}
               const prose = (parsed && parsed.coachTake) ? String(parsed.coachTake).trim() : res.text;
               aiCoachingTake.value = prose;
-              const jsonCap = (parsed && typeof parsed.recommendedMaxRpe === 'number' && !Number.isNaN(parsed.recommendedMaxRpe))
+              const parsedNum = (parsed && typeof parsed.recommendedMaxRpe === 'number' && !Number.isNaN(parsed.recommendedMaxRpe))
                 ? Math.max(5.5, Math.min(9.0, Number(parsed.recommendedMaxRpe.toFixed(1))))
                 : null;
+              const jsonCap = parsedNum !== null ? parsedNum : extractRpeCapFromProse(prose);
               aiRecommendedMaxRpe.value = jsonCap;
               _lastRefreshedCapAt = Date.now();
               aiRecoveryFocus.value = (parsed && parsed.recoveryFocus) ? String(parsed.recoveryFocus).trim() : '';
@@ -1533,19 +1544,26 @@ Return ONLY valid JSON:
             correlationCacheState.value = cachedCorr;
           }
           const rawExistingDir = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, null);
-          const existingDir = (window.BasementEngine && typeof window.BasementEngine.parseTrainerDirectives === 'function')
-            ? window.BasementEngine.parseTrainerDirectives(rawExistingDir)
-            : rawExistingDir;
+          const existingDir = (rawExistingDir && typeof rawExistingDir === 'object') ? rawExistingDir : null;
           const hasRecentLocalCoachRefresh = Boolean(aiCoachingTake.value) && (Date.now() - _lastRefreshedCapAt < 180000);
-          if (existingDir && typeof existingDir === 'object') {
+          if (existingDir) {
             if (existingDir.coachTakeSummary && !aiCoachingTake.value) {
               aiCoachingTake.value = existingDir.coachTakeSummary;
             }
-            if (!hasRecentLocalCoachRefresh && existingDir.targetRpeCap !== null && existingDir.targetRpeCap !== undefined) {
-              aiRecommendedMaxRpe.value = Number(existingDir.targetRpeCap);
+            if (!hasRecentLocalCoachRefresh) {
+              const rawCap = (existingDir.targetRpeCap !== null && existingDir.targetRpeCap !== undefined)
+                ? Number(existingDir.targetRpeCap)
+                : ((existingDir.targetRpe !== null && existingDir.targetRpe !== undefined) ? Number(existingDir.targetRpe) : null);
+              const proseCap = extractRpeCapFromProse(existingDir.coachTakeSummary || aiCoachingTake.value);
+              const resolvedCap = (rawCap !== null && !Number.isNaN(rawCap))
+                ? (proseCap !== null && Math.abs(proseCap - rawCap) > 0.01 ? proseCap : Number(rawCap.toFixed(1)))
+                : proseCap;
+              if (resolvedCap !== null && !Number.isNaN(resolvedCap)) {
+                aiRecommendedMaxRpe.value = Number(resolvedCap.toFixed(1));
+              }
+              if (existingDir.recoveryFocus) aiRecoveryFocus.value = existingDir.recoveryFocus;
+              if (existingDir.cardioSwapDirective) aiCardioSwapDirective.value = existingDir.cardioSwapDirective;
             }
-            if (!hasRecentLocalCoachRefresh && existingDir.recoveryFocus) aiRecoveryFocus.value = existingDir.recoveryFocus;
-            if (!hasRecentLocalCoachRefresh && existingDir.cardioSwapDirective) aiCardioSwapDirective.value = existingDir.cardioSwapDirective;
           }
           if (availableE1rmExercises.value.length && !availableE1rmExercises.value.includes(selectedE1rmExercise.value)) {
             selectedE1rmExercise.value = availableE1rmExercises.value[0];
