@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Basement Lab · Focus Workout Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
+  <script>
+    window.BASEMENT_SUPABASE_CONFIG = window.BASEMENT_SUPABASE_CONFIG || {
+      url: 'https://flroxptovfxuzwpoyisf.supabase.co',
+      anonKey: 'sb_publishable_tsAgCyDK0xMchdMW4lH8BA_rys4KouJ'
+    };
+  </script>
+  <script src="basement-db.js"></script>
+  <script src="basement-engine.js"></script>
+  <script src="basement-ai.js"></script>
+  <script src="basement-exercises.js"></script>
+  <script src="module-auth-guard.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    html, body, #app {
+      height: 100dvh;
+      margin: 0;
+      background-color: #020617;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow: hidden;
+    }
+    [v-cloak] { display: none; }
+    .safe-top { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+    .safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="selection:bg-emerald-500 selection:text-slate-950">
+  <div id="app" v-cloak class="h-[100dvh] w-full max-w-md mx-auto flex flex-col bg-slate-950 border-x border-slate-900 relative overflow-hidden">
+
+    <!-- TOAST -->
+    <div v-if="toast" class="fixed top-12 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm px-3 py-2 rounded-xl bg-slate-900/95 border border-emerald-500/60 shadow-2xl text-xs font-bold text-slate-100 text-center">
+      {{ toast }}
+    </div>
+
+    <!-- MINIMAL TOP BAR -->
+    <header class="safe-top px-3 pb-2 border-b border-slate-800/90 bg-slate-950 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          @click="pauseAndReturnToHub"
+          class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 hover:text-white shrink-0"
+        >
+          ← Hub
+        </button>
+        <div v-if="stage === 'circuit' && currentStation" class="min-w-0 flex items-center gap-1.5 flex-wrap">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[11px] font-mono font-black text-emerald-300">
+            SET {{ currentOverallSetNumber }}/{{ totalCircuitSetsCount }}
+          </span>
+          <span class="text-[11px] font-mono font-bold text-slate-300">
+            Rd {{ currentRound }}/{{ totalRoundsCount }} • St {{ currentStationIndex + 1 }}/{{ stations.length }}
+          </span>
+        </div>
+        <div v-else-if="stage === 'step0'" class="min-w-0">
+          <span class="px-2 py-0.5 rounded bg-teal-500/20 border border-teal-400/50 text-[11px] font-mono font-black text-teal-300">
+            WARM-UP {{ currentPrimerIndex + 1 }}/{{ warmupDrills.length }}
+          </span>
+        </div>
+        <div v-else class="text-xs font-black text-emerald-400 font-mono uppercase">
+          Workout Complete
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          v-if="activeTts"
+          type="button"
+          @click="stopSpeech"
+          class="px-2 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[10px] font-mono font-black animate-pulse"
+        >
+          ⏹
+        </button>
+        <button
+          v-if="stage !== 'complete'"
+          type="button"
+          @click="toggleVoice"
+          class="px-2 py-1.5 rounded-lg border text-[10px] font-mono font-black transition"
+          :class="voiceEnabled ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'"
+        >
+          {{ voiceEnabled ? '🔊' : '🔇' }}
+        </button>
+        <button
+          v-if="stage !== 'complete'"
+          type="button"
+          @click="quitWorkout"
+          class="px-2 py-1.5 rounded-lg bg-rose-950/70 border border-rose-500/50 text-[10px] font-black text-rose-300 hover:bg-rose-500 hover:text-white"
+        >
+          ✕ Quit
+        </button>
+      </div>
+    </header>
+
+    <!-- STAGE A: STEP 0 WARM-UP DRILL -->
+    <main v-if="stage === 'step0' && currentPrimer" class="flex-1 flex flex-col justify-between p-3 overflow-y-auto">
+      <div class="space-y-2.5">
+        <div>
+          <span class="px-1.5 py-0.5 rounded bg-teal-500/20 border border-teal-400/40 text-[9px] font-mono font-black text-teal-300">
+            {{ currentPrimer.triggerBadge || 'WARM-UP PREP' }}
+          </span>
+          <h1 class="text-xl font-black text-white leading-tight mt-1">{{ currentPrimer.title }}</h1>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2" @click="openFormModal(currentPrimer.catalogName)">
+          <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
+            <div class="px-2 py-0.5 text-[9px] font-mono font-bold text-emerald-400 uppercase bg-slate-950">1. Setup</div>
+            <img :src="getPhoto(currentPrimer.catalogName, 'top')" class="w-full h-32 object-cover" />
+          </div>
+          <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
+            <div class="px-2 py-0.5 text-[9px] font-mono font-bold text-sky-400 uppercase bg-slate-950">2. Peak</div>
+            <img :src="getPhoto(currentPrimer.catalogName, 'bottom')" class="w-full h-32 object-cover" />
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-teal-950/30 border border-teal-500/40">
+          <span class="text-[10px] font-black uppercase tracking-wider text-teal-300 block mb-1">⚡ Warm-Up Cue</span>
+          <p class="text-sm font-bold text-teal-100 leading-snug">{{ getQuickCue(currentPrimer.catalogName) }}</p>
+        </div>
+      </div>
+
+      <div class="safe-bottom pt-3 space-y-2 shrink-0">
+        <button
+          v-if="!isWorking"
+          type="button"
+          @click="startTimer"
+          class="w-full py-4 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-lg shadow-xl transition"
+        >
+          ▶ START DRILL ({{ formatSeconds(elapsedSeconds) }})
+        </button>
+        <button
+          v-else
+          type="button"
+          @click="nextPrimer"
+          class="w-full py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-lg shadow-xl animate-pulse transition"
+        >
+          ⏹ FINISH DRILL ({{ formatSeconds(elapsedSeconds) }}) → NEXT
+        </button>
+        <div class="flex items-center justify-between px-1 text-xs">
+          <button type="button" @click="skipToMainCircuit" class="font-bold text-teal-300 underline">
+            Skip Warm-Up → Round 1
+          </button>
+          <button type="button" @click="nextPrimer" class="font-bold text-slate-300 underline">
+            {{ currentPrimerIndex + 1 < warmupDrills.length ? 'Next Drill →' : 'Start Circuit →' }}
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- STAGE B1: ACTIVE SET / REST-READY SCREEN -->
+    <main v-else-if="stage === 'circuit' && viewMode !== 'log' && currentStation" class="flex-1 flex flex-col justify-between p-3 overflow-y-auto">
+      <div class="space-y-2.5">
+        <div>
+          <h1 class="text-xl font-black text-white leading-tight">{{ currentStation.name }}</h1>
+          <div class="flex items-center gap-2 mt-0.5 text-[11px] font-mono text-slate-400">
+            <span>{{ currentStation.category }}</span>
+            <span>•</span>
+            <span class="text-amber-300 font-bold">{{ currentStationEffort.shortTempo }}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2" @click="openFormModal(currentStation.name)">
+          <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800 cursor-pointer">
+            <div class="px-2 py-0.5 bg-slate-950 text-[9px] font-mono font-bold text-emerald-400 uppercase flex justify-between">
+              <span>1. Setup</span>
+              <span class="text-slate-500">Tap 🔍</span>
+            </div>
+            <img :src="getPhoto(currentStation.name, 'top')" class="w-full h-28 object-cover" />
+          </div>
+          <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800 cursor-pointer">
+            <div class="px-2 py-0.5 bg-slate-950 text-[9px] font-mono font-bold text-sky-400 uppercase flex justify-between">
+              <span>2. Peak</span>
+              <span class="text-slate-500">Tap 🔍</span>
+            </div>
+            <img :src="getPhoto(currentStation.name, 'bottom')" class="w-full h-28 object-cover" />
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/45 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">⚡ Reminder</span>
+            <button
+              type="button"
+              @click="openFormModal(currentStation.name)"
+              class="text-[10px] font-mono font-bold text-slate-300 underline"
+            >
+              Full Form &amp; Traps
+            </button>
+          </div>
+          <p class="text-[13px] font-bold text-emerald-100 leading-snug">
+            {{ getLiveReminder(currentStation) }}
+          </p>
+        </div>
+
+        <div v-if="currentStation.equipment === 'Band'" class="p-3 rounded-2xl bg-slate-900 border-2 border-teal-500/50 space-y-2">
+          <div class="flex items-baseline justify-center gap-2 font-mono">
+            <span class="text-2xl font-black text-teal-300">{{ selectedBand.shortLabel.toUpperCase() }} BAND</span>
+            <span class="text-lg font-bold text-slate-400">×</span>
+            <span class="text-3xl font-black text-white">{{ currentStation.plannedReps }} <span class="text-sm font-bold text-slate-300">REPS</span></span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button
+              v-for="b in bandLevels"
+              :key="b.id"
+              type="button"
+              @click="selectedBand = b; currentStation.bandLevelLabel = b.label"
+              class="py-1.5 rounded-lg text-[10px] font-mono font-bold border transition"
+              :class="selectedBand.id === b.id ? 'bg-teal-500 text-slate-950 border-teal-300 font-black' : 'bg-slate-950 text-slate-300 border-slate-800'"
+            >
+              {{ b.shortLabel }}
+            </button>
+          </div>
+        </div>
+
+        <div v-else class="p-3 rounded-2xl bg-slate-900 border-2 border-emerald-500/45 space-y-2">
+          <div class="flex items-baseline justify-center gap-2 font-mono">
+            <span class="text-3xl font-black text-emerald-400">
+              {{ currentStation.plannedWeight > 0 ? currentStation.plannedWeight + ' LB' : 'BODYWEIGHT' }}
+            </span>
+            <span class="text-lg font-bold text-slate-400">×</span>
+            <span class="text-3xl font-black text-white">
+              {{ currentStation.plannedReps }} <span class="text-sm font-bold text-slate-300">REPS</span>
+            </span>
+          </div>
+          <div v-if="currentStation.equipment === 'Dumbbell'" class="grid grid-cols-4 gap-1.5">
+            <button type="button" @click="adjustWeight(-5)" class="py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono font-bold hover:border-slate-600">-5</button>
+            <button type="button" @click="adjustWeight(-2.5)" class="py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono font-bold hover:border-slate-600">-2.5</button>
+            <button type="button" @click="adjustWeight(2.5)" :disabled="currentStation.plannedWeight >= 50" class="py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono font-bold disabled:opacity-30">+2.5</button>
+            <button type="button" @click="adjustWeight(5)" :disabled="currentStation.plannedWeight >= 50" class="py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono font-bold disabled:opacity-30">+5</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="safe-bottom pt-2 space-y-2 shrink-0">
+        <button
+          v-if="restRemainingSeconds > 0 && !isWorking"
+          type="button"
+          @click="skipRestAndStart"
+          class="w-full py-4 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 shadow-xl shadow-sky-500/20 transition flex flex-col items-center justify-center"
+        >
+          <span class="font-black text-xl tracking-tight font-mono">
+            REST {{ formatSeconds(restRemainingSeconds) }} • START NOW
+          </span>
+          <span class="text-[11px] font-mono font-bold opacity-85 mt-0.5">
+            Tap anytime to skip rest &amp; begin Set {{ currentOverallSetNumber }}
+          </span>
+        </button>
+
+        <button
+          v-else-if="!isWorking"
+          type="button"
+          @click="startTimer"
+          class="w-full py-4 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 shadow-xl shadow-emerald-500/25 transition flex flex-col items-center justify-center"
+        >
+          <span class="font-black text-xl tracking-tight">
+            ▶ START SET • TARGET RPE {{ targetRpe }}
+          </span>
+          <span class="text-[11px] font-mono font-bold opacity-90 mt-0.5">
+            {{ targetRirLabel }} • {{ currentStationEffort.shortTempo }}
+          </span>
+        </button>
+
+        <button
+          v-else
+          type="button"
+          @click="stopSetAndOpenLog"
+          class="w-full py-4 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-950 shadow-xl shadow-amber-500/30 transition flex flex-col items-center justify-center animate-pulse"
+        >
+          <span class="font-black text-xl tracking-tight">
+            ⏹ STOP SET ({{ formatSeconds(elapsedSeconds) }})
+          </span>
+          <span class="text-[11px] font-mono font-bold opacity-90 mt-0.5">
+            Target: {{ currentStation.plannedWeight > 0 ? currentStation.plannedWeight + ' lb' : currentStation.equipment }} × {{ currentStation.plannedReps }} reps • RPE {{ targetRpe }}
+          </span>
+        </button>
+
+        <div class="flex items-center justify-between px-1">
+          <button
+            type="button"
+            @click="skipCurrentSet"
+            class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-rose-300"
+          >
+            ⏭ Skip Set {{ currentOverallSetNumber }}/{{ totalCircuitSetsCount }}
+          </button>
+          <button
+            type="button"
+            @click="stopSetAndOpenLog"
+            class="text-xs font-bold text-slate-300 hover:text-emerald-400 underline"
+          >
+            Finish Set →
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- STAGE B2: LOG SET SCREEN -->
+    <main v-else-if="stage === 'circuit' && viewMode === 'log' && currentStation" class="flex-1 flex flex-col justify-between p-4 overflow-y-auto">
+      <div class="space-y-4">
+        <div class="text-center space-y-1 pt-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/50 text-[10px] font-mono font-black text-indigo-300 uppercase">
+            Log Set {{ currentOverallSetNumber }}/{{ totalCircuitSetsCount }}
+          </span>
+          <h1 class="text-xl font-black text-white leading-tight">{{ currentStation.name }}</h1>
+          <p v-if="lastDurationSec > 0" class="text-[11px] font-mono text-emerald-400">
+            ⏱ {{ lastDurationSec }}s TUT<span v-if="lastSecPerRep"> • {{ lastSecPerRep }}s/rep</span>
+          </p>
+        </div>
+
+        <div v-if="currentStation.equipment === 'Dumbbell'" class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold uppercase text-slate-400 text-[10px]">Weight Used (lb)</span>
+            <span class="font-mono text-2xl font-black text-emerald-400">{{ logWeight }} lb</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" @click="adjustLogWeight(-5)" class="py-2 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs font-bold">-5</button>
+            <button type="button" @click="adjustLogWeight(-2.5)" class="py-2 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs font-bold">-2.5</button>
+            <button type="button" @click="adjustLogWeight(2.5)" :disabled="logWeight >= 50" class="py-2 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs font-bold disabled:opacity-30">+2.5</button>
+            <button type="button" @click="adjustLogWeight(5)" :disabled="logWeight >= 50" class="py-2 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs font-bold disabled:opacity-30">+5</button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold uppercase text-slate-400 text-[10px] block">Completed Reps</span>
+            <span class="text-[11px] font-mono text-slate-500">Target: {{ currentStation.plannedReps }}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="button" @click="logReps = Math.max(1, logReps - 1)" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xl font-black">-</button>
+            <span class="font-mono font-black text-3xl text-white w-12 text-center">{{ logReps }}</span>
+            <button type="button" @click="logReps = logReps + 1" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xl font-black">+</button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold uppercase text-slate-400 text-[10px]">Actual RPE (Effort)</span>
+            <span class="font-mono font-black text-lg text-indigo-300">RPE {{ logRpe }}</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5">
+            <button
+              v-for="rpeOpt in [6.5, 7.0, 7.5, 8.0, 8.5, 9.5]"
+              :key="rpeOpt"
+              type="button"
+              @click="logRpe = rpeOpt"
+              class="py-3 rounded-xl font-mono text-sm font-black border transition"
+              :class="logRpe === rpeOpt ? 'bg-indigo-500 text-white border-indigo-300 shadow' : 'bg-slate-950 text-slate-400 border-slate-800'"
+            >
+              {{ rpeOpt }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="safe-bottom pt-3 shrink-0">
+        <button
+          type="button"
+          @click="saveLogAndAdvance"
+          class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-lg shadow-xl shadow-emerald-500/25 transition"
+        >
+          {{ hasNextSet ? '✓ Save & Next Exercise →' : '✓ Save & Finish Workout' }}
+        </button>
+      </div>
+    </main>
+
+    <!-- STAGE C: WORKOUT COMPLETE -->
+    <main v-else-if="stage === 'complete'" class="flex-1 flex flex-col justify-center p-4 space-y-4 overflow-y-auto">
+      <div class="text-center space-y-1">
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-mono font-black text-emerald-300 uppercase">
+          Circuit Complete • {{ totalRoundsCount }} Rounds Logged
+        </span>
+        <h1 class="text-2xl font-black text-white">Awesome Basement Session!</h1>
+        <p class="text-xs text-slate-300">All sets saved to your Calendar for <strong>{{ todayIso }}</strong>.</p>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-orange-950/50 via-slate-900 to-slate-950 border border-orange-500/50 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-orange-400 block">Optional Recovery</span>
+            <h2 class="text-sm font-black text-white">🔥 Traditional Sauna</h2>
+          </div>
+          <span v-if="saunaLogged" class="px-2 py-0.5 rounded bg-emerald-500/20 text-[10px] font-mono font-black text-emerald-300">
+            ✓ Saved {{ saunaDuration }}m
+          </span>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button
+            v-for="mins in [10, 15, 20, 25, 30]"
+            :key="mins"
+            type="button"
+            @click="saunaDuration = mins; saunaLogged = false"
+            class="py-2 rounded-xl font-mono text-xs font-black border"
+            :class="saunaDuration === mins ? 'bg-orange-500 text-slate-950 border-orange-300' : 'bg-slate-950 text-slate-300 border-slate-800'"
+          >
+            {{ mins }}m
+          </button>
+        </div>
+        <button
+          type="button"
+          @click="logSauna"
+          class="w-full py-3 rounded-xl font-black text-xs"
+          :class="saunaLogged ? 'bg-emerald-500 text-slate-950' : 'bg-orange-500 hover:bg-orange-400 text-slate-950'"
+        >
+          {{ saunaLogged ? `✓ Logged ${saunaDuration}m Sauna` : `🔥 Log ${saunaDuration}m Sauna` }}
+        </button>
+      </div>
+
+      <button
+        type="button"
+        @click="returnToHub"
+        class="w-full py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-sm shadow-lg"
+      >
+        ← Back to Daily Hub
+      </button>
+    </main>
+
+    <!-- FORM DETAILS MODAL -->
+    <div v-if="formModalLift" @click.self="formModalLift = null" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-3">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[85dvh] overflow-y-auto p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="text-base font-black text-white">{{ formModalLift.name }}</h3>
+          <button type="button" @click="formModalLift = null" class="w-7 h-7 rounded-full bg-slate-800 text-slate-300 font-bold">&times;</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+            <img :src="getPhoto(formModalLift.name, 'top')" class="w-full h-32 object-cover" />
+            <div class="p-2 text-[10px] text-slate-300">{{ formModalLift.topCue }}</div>
+          </div>
+          <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+            <img :src="getPhoto(formModalLift.name, 'bottom')" class="w-full h-32 object-cover" />
+            <div class="p-2 text-[10px] text-slate-300">{{ formModalLift.bottomCue }}</div>
+          </div>
+        </div>
+        <div class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">
+          <strong class="text-emerald-400 block mb-0.5">How to Perform</strong>{{ formModalLift.cue }}
+        </div>
+        <div class="text-xs text-amber-200 whitespace-pre-line leading-relaxed">
+          <strong class="text-amber-400 block mb-0.5">What to Watch Out For</strong>{{ formModalLift.trap }}
+        </div>
+        <button type="button" @click="formModalLift = null" class="w-full py-2.5 rounded-xl bg-slate-800 text-white font-bold text-xs">
+          Close
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+    const PHOTO_CDN = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
+    const CIRCUIT_PROGRESS_KEY = 'basement_active_circuit_progress';
+
+    const getLocalIsoDate = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const LIFT_DB = window.BasementExercises ? window.BasementExercises.mergeIntoLiftDb({}) : {};
+
+    createApp({
+      setup() {
+        const todayIso = ref(getLocalIsoDate());
+        const toast = ref(null);
+        const coachCtx = ref({});
+        const workoutLogs = ref([]);
+        const saunaLogs = ref([]);
+        const trainerDirectives = ref({});
+
+        const stage = ref('circuit');
+        const viewMode = ref('active');
+        const stations = ref([]);
+        const warmupDrills = ref([]);
+        const currentPrimerIndex = ref(0);
+        const currentRound = ref(1);
+        const currentStationIndex = ref(0);
+        const totalRoundsCount = ref(3);
+
+        const isWorking = ref(false);
+        const elapsedSeconds = ref(0);
+        const restRemainingSeconds = ref(0);
+        const lastDurationSec = ref(0);
+        const lastSecPerRep = ref(null);
+
+        const logWeight = ref(25);
+        const logReps = ref(10);
+        const logRpe = ref(8.0);
+
+        const bandLevels = [
+          { id: 'yellow', shortLabel: 'Yellow', label: 'Yellow Band (Light)' },
+          { id: 'green', shortLabel: 'Green', label: 'Green Band (Medium)' },
+          { id: 'blue', shortLabel: 'Blue', label: 'Blue Band (Heavy)' },
+          { id: 'black', shortLabel: 'Black', label: 'Black Band (X-Heavy)' }
+        ];
+        const selectedBand = ref(bandLevels[1]);
+
+        const voiceEnabled = ref(true);
+        const activeTts = ref(false);
+        const formModalLift = ref(null);
+        const saunaDuration = ref(20);
+        const saunaLogged = ref(false);
+
+        let workTimer = null;
+        let restTimer = null;
+
+        const showToast = (msg) => {
+          toast.value = msg;
+          setTimeout(() => { if (toast.value === msg) toast.value = null; }, 2400);
+        };
+
+        const getMeta = (name) => {
+          const alias = window.BasementEngine?.LIFT_NAME_ALIASES?.[name] || name;
+          return LIFT_DB[alias] || LIFT_DB[name] || {
+            name, category: 'Lower', equipment: 'Dumbbell', slug: 'Goblet_Squat',
+            quickCue: 'Control tempo and keep core braced.', topCue: 'Set posture.', bottomCue: 'Control peak.',
+            cue: 'Move smoothly with strict form.', trap: 'Avoid rushing reps.'
+          };
+        };
+
+        const getPhoto = (name, stageKey = 'top') => {
+          const meta = getMeta(name);
+          if (stageKey === 'bottom' && meta.customPhotoBottom) return meta.customPhotoBottom;
+          if (stageKey === 'top' && meta.customPhotoTop) return meta.customPhotoTop;
+          return `${PHOTO_CDN}/${meta.slug}/${stageKey === 'bottom' ? '1.jpg' : '0.jpg'}`;
+        };
+
+        const getQuickCue = (name) => {
+          const m = getMeta(name);
+          return m.quickCue || m.topCue || '';
+        };
+
+        const getLiveReminder = (st) => {
+          if (!st) return '';
+          const raw = getQuickCue(st.name);
+          if (/carry|walk/i.test(st.name) && st.plannedWeight > 0) {
+            return `Walk slow and tall as if balancing a glass of water on your head — do NOT let the ${st.plannedWeight} lb dumbbell pull your shoulders sideways.`;
+          }
+          return raw;
+        };
+
+        const currentPrimer = computed(() => warmupDrills.value[currentPrimerIndex.value] || null);
+        const currentStation = computed(() => stations.value[currentStationIndex.value] || null);
+        const totalCircuitSetsCount = computed(() => Math.max(1, totalRoundsCount.value * Math.max(1, stations.value.length)));
+        const currentOverallSetNumber = computed(() => {
+          return Math.min(totalCircuitSetsCount.value, (currentRound.value - 1) * Math.max(1, stations.value.length) + currentStationIndex.value + 1);
+        });
+        const hasNextSet = computed(() => {
+          return currentStationIndex.value + 1 < stations.value.length || currentRound.value < totalRoundsCount.value;
+        });
+
+        const baseTargetRpe = computed(() => {
+          const cap = trainerDirectives.value?.targetRpeCap;
+          if (typeof cap === 'number' && cap < 8.0) return cap.toFixed(1);
+          const phase = window.BasementEngine?.normalizeMesocyclePhase(coachCtx.value.mesocyclePhase);
+          if (phase?.id === 'deload') return '7.0';
+          if (phase?.id === 'intensification') return '8.5';
+          return '8.0';
+        });
+
+        const currentStationEffort = computed(() => {
+          if (window.BasementEngine?.getStationEffortProfile) {
+            return window.BasementEngine.getStationEffortProfile(currentStation.value, baseTargetRpe.value);
+          }
+          return { targetRpe: baseTargetRpe.value, rirText: '2 RIR', shortTempo: '3s Lower + 2s Pause' };
+        });
+
+        const targetRpe = computed(() => currentStationEffort.value.targetRpe);
+        const targetRirLabel = computed(() => {
+          const r = Number(targetRpe.value);
+          if (r <= 7.0) return 'Leave ~3 Reps in Tank';
+          if (r <= 7.5) return 'Leave ~2–3 Reps in Tank';
+          if (r >= 8.5) return 'Leave ~1–2 Reps in Tank';
+          return 'Leave ~2 Reps in Tank';
+        });
+
+        const formatSeconds = (sec) => {
+          const s = Math.max(0, Math.floor(sec || 0));
+          return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        };
+
+        const stopWorkTimer = () => { if (workTimer) { clearInterval(workTimer); workTimer = null; } };
+        const stopRestTimer = () => { if (restTimer) { clearInterval(restTimer); restTimer = null; } };
+
+        const startRestTimerBackground = (seconds) => {
+          stopRestTimer();
+          restRemainingSeconds.value = Math.max(15, Math.min(120, Number(seconds) || 45));
+          restTimer = setInterval(() => {
+            if (restRemainingSeconds.value > 0) restRemainingSeconds.value--;
+            else stopRestTimer();
+          }, 1000);
+        };
+
+        const stopSpeech = () => {
+          if (window.BasementAI?.stopSpeech) window.BasementAI.stopSpeech();
+          activeTts.value = false;
+        };
+
+        const speakCurrentStep = () => {
+          if (!voiceEnabled.value || !window.BasementAI?.speakText) return;
+          stopSpeech();
+          let script = '';
+          if (stage.value === 'step0' && currentPrimer.value) {
+            script = `Warm-up drill ${currentPrimerIndex.value + 1}: ${currentPrimer.value.title}. ${getQuickCue(currentPrimer.value.catalogName)}`;
+          } else if (stage.value === 'circuit' && viewMode.value === 'active' && currentStation.value) {
+            const st = currentStation.value;
+            const load = st.equipment === 'Band' ? `${selectedBand.value.shortLabel} band` : (st.plannedWeight > 0 ? `${st.plannedWeight} pounds` : 'bodyweight');
+            script = `Round ${currentRound.value}, station ${currentStationIndex.value + 1}: ${st.name}. ${load} for ${st.plannedReps} reps, target RPE ${targetRpe.value}. ${getLiveReminder(st)}`;
+          }
+          if (!script) return;
+          activeTts.value = true;
+          window.BasementAI.speakText(script, { onEnd: () => { activeTts.value = false; } });
+        };
+
+        const toggleVoice = () => {
+          voiceEnabled.value = !voiceEnabled.value;
+          if (!voiceEnabled.value) stopSpeech();
+          else {
+            window.BasementAI?.unlockAudio?.();
+            speakCurrentStep();
+          }
+        };
+
+        const persistProgress = () => {
+          if (!stations.value.length) return;
+          try {
+            localStorage.setItem(CIRCUIT_PROGRESS_KEY, JSON.stringify({
+              date: todayIso.value,
+              stage: stage.value,
+              round: currentRound.value,
+              totalRounds: totalRoundsCount.value,
+              stationIndex: currentStationIndex.value,
+              primerIndex: currentPrimerIndex.value,
+              stations: stations.value,
+              warmupDrills: warmupDrills.value
+            }));
+          } catch (_e) {}
+        };
+
+        const notifyParentDock = (hidden) => {
+          try {
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: 'BASEMENT_PLAYER_MODE', active: hidden }, '*');
+            }
+          } catch (_e) {}
+        };
+
+        const returnToHub = () => {
+          stopWorkTimer();
+          stopRestTimer();
+          stopSpeech();
+          notifyParentDock(false);
+          window.location.href = './basement-hub-circuit.html';
+        };
+
+        const pauseAndReturnToHub = () => {
+          persistProgress();
+          returnToHub();
+        };
+
+        const quitWorkout = () => {
+          stopWorkTimer();
+          stopRestTimer();
+          stopSpeech();
+          try { localStorage.removeItem(CIRCUIT_PROGRESS_KEY); } catch (_e) {}
+          notifyParentDock(false);
+          window.location.href = './basement-hub-circuit.html';
+        };
+
+        const startTimer = () => {
+          stopRestTimer();
+          restRemainingSeconds.value = 0;
+          stopWorkTimer();
+          isWorking.value = true;
+          elapsedSeconds.value = 0;
+          workTimer = setInterval(() => { elapsedSeconds.value++; }, 1000);
+        };
+
+        const skipRestAndStart = () => {
+          startTimer();
+        };
+
+        const nextPrimer = () => {
+          stopWorkTimer();
+          stopSpeech();
+          isWorking.value = false;
+          if (currentPrimerIndex.value + 1 < warmupDrills.value.length) {
+            currentPrimerIndex.value++;
+            elapsedSeconds.value = 0;
+            persistProgress();
+            speakCurrentStep();
+          } else {
+            skipToMainCircuit();
+          }
+        };
+
+        const skipToMainCircuit = () => {
+          stopWorkTimer();
+          stopSpeech();
+          isWorking.value = false;
+          stage.value = 'circuit';
+          viewMode.value = 'active';
+          currentRound.value = 1;
+          currentStationIndex.value = 0;
+          elapsedSeconds.value = 0;
+          persistProgress();
+          speakCurrentStep();
+        };
+
+        const adjustWeight = (delta) => {
+          if (!currentStation.value) return;
+          const next = Math.max(0, Math.min(50, Number(currentStation.value.plannedWeight || 0) + delta));
+          currentStation.value.plannedWeight = next;
+          currentStation.value.weight = next;
+          persistProgress();
+        };
+
+        const adjustLogWeight = (delta) => {
+          logWeight.value = Math.max(0, Math.min(50, Number(logWeight.value || 0) + delta));
+        };
+
+        const stopSetAndOpenLog = () => {
+          stopSpeech();
+          stopWorkTimer();
+          isWorking.value = false;
+          const st = currentStation.value;
+          if (!st) return;
+
+          const sec = elapsedSeconds.value > 0 && elapsedSeconds.value <= 120 ? elapsedSeconds.value : 0;
+          lastDurationSec.value = sec;
+          logWeight.value = st.equipment === 'Dumbbell' ? Number(st.plannedWeight || 0) : 0;
+          logReps.value = Number(st.plannedReps || 10);
+          logRpe.value = Number(targetRpe.value) || 8.0;
+          lastSecPerRep.value = sec && logReps.value > 0 ? Number((sec / logReps.value).toFixed(1)) : null;
+
+          startRestTimerBackground(st.restSeconds || 45);
+          viewMode.value = 'log';
+        };
+
+        const saveLogAndAdvance = () => {
+          const st = currentStation.value;
+          if (!st) return;
+
+          const entry = {
+            id: 'log-' + Date.now(),
+            date: todayIso.value,
+            exercise: st.name,
+            selectionSource: st.selectionSource || 'ai_circuit',
+            prescribedWeight: st.equipment === 'Band' ? 0 : Number(st.prescribedWeight ?? st.plannedWeight ?? 0),
+            prescribedReps: Number(st.prescribedReps ?? st.plannedReps ?? 10),
+            prescribedRpe: Number(st.prescribedRpe ?? targetRpe.value ?? 8.0),
+            prescribedRestSec: Number(st.prescribedRestSec ?? st.restSeconds ?? 45),
+            weight: st.equipment === 'Band' ? 0 : Number(logWeight.value || 0),
+            bandLevel: st.equipment === 'Band' ? selectedBand.value.label : null,
+            reps: Number(logReps.value || 10),
+            rpe: Number(logRpe.value || 8.0),
+            durationSec: lastDurationSec.value || null,
+            secPerRep: lastSecPerRep.value
+          };
+
+          workoutLogs.value.unshift(entry);
+          if (window.BasementDB) {
+            window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.LOGS, workoutLogs.value);
+            window.BasementDB.syncLogsToCloud(workoutLogs.value, null, null, null, null);
+            window.BasementDB.notifyFrames('storage');
+          }
+          showToast(`Saved ${st.name}: ${entry.weight > 0 ? entry.weight + ' lb × ' : ''}${entry.reps} @ RPE ${entry.rpe}`);
+
+          advanceToNext();
+        };
+
+        const skipCurrentSet = () => {
+          stopSpeech();
+          stopWorkTimer();
+          isWorking.value = false;
+          startRestTimerBackground(currentStation.value?.restSeconds || 45);
+          advanceToNext();
+        };
+
+        const advanceToNext = () => {
+          elapsedSeconds.value = 0;
+          viewMode.value = 'active';
+          if (currentStationIndex.value + 1 < stations.value.length) {
+            currentStationIndex.value++;
+            persistProgress();
+            speakCurrentStep();
+          } else if (currentRound.value < totalRoundsCount.value) {
+            currentRound.value++;
+            currentStationIndex.value = 0;
+            persistProgress();
+            speakCurrentStep();
+          } else {
+            stopRestTimer();
+            restRemainingSeconds.value = 0;
+            try { localStorage.removeItem(CIRCUIT_PROGRESS_KEY); } catch (_e) {}
+            stage.value = 'complete';
+          }
+        };
+
+        const logSauna = async () => {
+          const mins = Number(saunaDuration.value) || 20;
+          saunaLogs.value = saunaLogs.value.filter(s => !(s.date === todayIso.value && s.timing === 'Post-Lift'));
+          saunaLogs.value.unshift({
+            id: 's-' + Date.now(),
+            date: todayIso.value,
+            duration: mins,
+            type: 'Traditional Dry Sauna',
+            timing: 'Post-Lift'
+          });
+          saunaLogged.value = true;
+          if (window.BasementDB) {
+            window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.SAUNA_LOGS, saunaLogs.value);
+            await window.BasementDB.syncLogsToCloud(null, null, saunaLogs.value, null, null);
+          }
+          showToast(`🔥 Logged ${mins}m Sauna`);
+        };
+
+        const openFormModal = (name) => {
+          formModalLift.value = { name, ...getMeta(name) };
+        };
+
+        onMounted(async () => {
+          notifyParentDock(true);
+          if (window.BasementAuthGuard) {
+            await window.BasementAuthGuard.requireAuthenticatedModule();
+          }
+          if (window.BasementDB) {
+            coachCtx.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, {});
+            workoutLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.LOGS, []);
+            saunaLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.SAUNA_LOGS, []);
+            trainerDirectives.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, {}) || {};
+          }
+          try {
+            const raw = localStorage.getItem(CIRCUIT_PROGRESS_KEY);
+            if (raw) {
+              const prog = JSON.parse(raw);
+              if (prog && Array.isArray(prog.stations) && prog.stations.length > 0) {
+                stations.value = prog.stations;
+                warmupDrills.value = Array.isArray(prog.warmupDrills) ? prog.warmupDrills : [];
+                totalRoundsCount.value = Math.max(1, Number(prog.totalRounds) || 3);
+                currentRound.value = Math.max(1, Math.min(totalRoundsCount.value, Number(prog.round) || 1));
+                currentStationIndex.value = Math.max(0, Math.min(stations.value.length - 1, Number(prog.stationIndex) || 0));
+                currentPrimerIndex.value = Math.max(0, Number(prog.primerIndex) || 0);
+                stage.value = (prog.stage === 'step0' && warmupDrills.value.length > 0) ? 'step0' : 'circuit';
+                speakCurrentStep();
+                return;
+              }
+            }
+          } catch (_e) {}
+          returnToHub();
+        });
+
+        onUnmounted(() => {
+          stopWorkTimer();
+          stopRestTimer();
+          stopSpeech();
+          notifyParentDock(false);
+        });
+
+        return {
+          todayIso, toast, stage, viewMode, stations, warmupDrills,
+          currentPrimerIndex, currentPrimer, currentRound, currentStationIndex, currentStation,
+          totalRoundsCount, totalCircuitSetsCount, currentOverallSetNumber, hasNextSet,
+          isWorking, elapsedSeconds, restRemainingSeconds, lastDurationSec, lastSecPerRep,
+          logWeight, logReps, logRpe, bandLevels, selectedBand,
+          voiceEnabled, activeTts, formModalLift, saunaDuration, saunaLogged,
+          currentStationEffort, targetRpe, targetRirLabel,
+          getPhoto, getQuickCue, getLiveReminder, formatSeconds,
+          startTimer, skipRestAndStart, nextPrimer, skipToMainCircuit,
+          adjustWeight, adjustLogWeight, stopSetAndOpenLog, saveLogAndAdvance, skipCurrentSet,
+          toggleVoice, stopSpeech, pauseAndReturnToHub, quitWorkout, returnToHub, logSauna, openFormModal
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

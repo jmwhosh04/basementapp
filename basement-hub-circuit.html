@@ -4923,9 +4923,11 @@ Return ONLY valid JSON:
             date: todayIso.value,
             stage: stageOverride || guidedStage.value,
             round: currentRound.value,
+            totalRounds: totalRoundsCount.value,
             stationIndex: currentStationIndex.value,
             primerIndex: currentPrimerIndex.value,
-            stations: activeCircuitStations.value.map(s => ({ ...s }))
+            stations: activeCircuitStations.value.map(s => ({ ...s })),
+            warmupDrills: stepZeroPrimerList.value.map(d => ({ ...d }))
           };
           savedTodayCircuitProgress.value = payload;
           try { localStorage.setItem(CIRCUIT_PROGRESS_KEY, JSON.stringify(payload)); } catch (e) {}
@@ -4966,17 +4968,7 @@ Return ONLY valid JSON:
           const prog = savedTodayCircuitProgress.value;
           if (!prog || prog.date !== todayIso.value) return;
           stopTimer();
-          isCardioWarmupMode.value = false;
-          activeCircuitStations.value = prog.stations.map(s => ({ ...s }));
-          currentRound.value = prog.round || 1;
-          currentStationIndex.value = Math.min(prog.stationIndex || 0, Math.max(0, activeCircuitStations.value.length - 1));
-          currentPrimerIndex.value = prog.primerIndex || 0;
-          guidedStage.value = prog.stage === 'step0' ? 'step0' : 'circuit';
-          guidedState.value = 'ready';
-          showGuidedFormDetails.value = false;
-          setDurationSeconds.value = 0;
-          currentView.value = 'guided';
-          speakGuidedBriefingForCurrentStep();
+          window.location.href = './basement-player.html';
         };
 
         const guidedVoiceTrainerEnabled = ref(true);
@@ -5115,17 +5107,12 @@ Return ONLY valid JSON:
             }
           }
           isCardioWarmupMode.value = false;
-          currentView.value = 'guided';
-          guidedStage.value = (Array.isArray(activeWarmupDrillsList.value) && activeWarmupDrillsList.value.length > 0) ? 'step0' : 'circuit';
-          persistActiveCircuitProgress(guidedStage.value);
-          postWorkoutSaunaLogged.value = false;
           currentPrimerIndex.value = 0;
           currentRound.value = 1;
           currentStationIndex.value = 0;
-          guidedState.value = 'ready';
-          showGuidedFormDetails.value = false;
-          setDurationSeconds.value = 0;
-          speakGuidedBriefingForCurrentStep();
+          const startStage = (Array.isArray(stepZeroPrimerList.value) && stepZeroPrimerList.value.length > 0) ? 'step0' : 'circuit';
+          persistActiveCircuitProgress(startStage);
+          window.location.href = './basement-player.html';
         };
 
         const startGuidedCardioWarmup = () => {

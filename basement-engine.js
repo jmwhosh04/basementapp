@@ -230,14 +230,17 @@
 
   function getStationEffortProfile(station, baseRpeStr) {
     const base = baseRpeStr || '8.0';
+    const isCarry = /carry|walk/i.test(station?.name || '');
     const isIsoOrBand = station?.equipment === 'Band' || station?.category === 'Core';
     return {
       targetRpe: base,
       rirText: base === '7.0' ? '3 RIR' : (base === '8.5' ? '1–2 RIR' : '2 RIR'),
-      shortTempo: isIsoOrBand ? '2s Peak Squeeze' : '3s Lower + 2s Pause',
-      effortDirective: isIsoOrBand
-        ? `Shoot for RPE ${base}: Hold every peak contraction for a full 2 seconds without momentum.`
-        : `Shoot for RPE ${base}: Control the lowering phase for 3 seconds and pause 2 seconds in the stretch.`
+      shortTempo: isCarry ? 'Steady Controlled Walk' : (isIsoOrBand ? '2s Peak Squeeze' : '3s Lower + 2s Pause'),
+      effortDirective: isCarry
+        ? `Shoot for RPE ${base}: Walk slow and tall with level shoulders and a braced core.`
+        : (isIsoOrBand
+          ? `Shoot for RPE ${base}: Hold every peak contraction for a full 2 seconds without momentum.`
+          : `Shoot for RPE ${base}: Control the lowering phase for 3 seconds and pause 2 seconds in the stretch.`)
     };
   }
 
