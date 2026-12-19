@@ -100,7 +100,7 @@
     </header>
 
     <!-- STAGE A: STEP 0 WARM-UP DRILL -->
-    <main v-if="stage === 'step0' && currentPrimer" class="flex-1 flex flex-col justify-between p-3 overflow-y-auto">
+    <main v-if="stage === 'step0' && currentPrimer" class="flex-1 flex flex-col space-y-3 p-3 overflow-y-auto">
       <div class="space-y-2.5">
         <div>
           <span class="px-1.5 py-0.5 rounded bg-teal-500/20 border border-teal-400/40 text-[9px] font-mono font-black text-teal-300">
@@ -112,11 +112,11 @@
         <div class="grid grid-cols-2 gap-2" @click="openFormModal(currentPrimer.catalogName)">
           <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
             <div class="px-2 py-0.5 text-[9px] font-mono font-bold text-emerald-400 uppercase bg-slate-950">1. Setup</div>
-            <img :src="getPhoto(currentPrimer.catalogName, 'top')" class="w-full h-32 object-cover" />
+            <img :src="getPhoto(currentPrimer.catalogName, 'top')" class="w-full h-36 object-cover" />
           </div>
           <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
             <div class="px-2 py-0.5 text-[9px] font-mono font-bold text-sky-400 uppercase bg-slate-950">2. Peak</div>
-            <img :src="getPhoto(currentPrimer.catalogName, 'bottom')" class="w-full h-32 object-cover" />
+            <img :src="getPhoto(currentPrimer.catalogName, 'bottom')" class="w-full h-36 object-cover" />
           </div>
         </div>
 
@@ -155,7 +155,7 @@
     </main>
 
     <!-- STAGE B1: ACTIVE SET / REST-READY SCREEN -->
-    <main v-else-if="stage === 'circuit' && viewMode !== 'log' && currentStation" class="flex-1 flex flex-col justify-between p-3 overflow-y-auto">
+    <main v-else-if="stage === 'circuit' && viewMode !== 'log' && currentStation" class="flex-1 flex flex-col space-y-3 p-3 overflow-y-auto">
       <div class="space-y-2.5">
         <div>
           <h1 class="text-xl font-black text-white leading-tight">{{ currentStation.name }}</h1>
@@ -172,14 +172,14 @@
               <span>1. Setup</span>
               <span class="text-slate-500">Tap 🔍</span>
             </div>
-            <img :src="getPhoto(currentStation.name, 'top')" class="w-full h-28 object-cover" />
+            <img :src="getPhoto(currentStation.name, 'top')" class="w-full h-36 object-cover" />
           </div>
           <div class="rounded-xl overflow-hidden bg-slate-900 border border-slate-800 cursor-pointer">
             <div class="px-2 py-0.5 bg-slate-950 text-[9px] font-mono font-bold text-sky-400 uppercase flex justify-between">
               <span>2. Peak</span>
               <span class="text-slate-500">Tap 🔍</span>
             </div>
-            <img :src="getPhoto(currentStation.name, 'bottom')" class="w-full h-28 object-cover" />
+            <img :src="getPhoto(currentStation.name, 'bottom')" class="w-full h-36 object-cover" />
           </div>
         </div>
 
@@ -301,7 +301,7 @@
     </main>
 
     <!-- STAGE B2: LOG SET SCREEN -->
-    <main v-else-if="stage === 'circuit' && viewMode === 'log' && currentStation" class="flex-1 flex flex-col justify-between p-4 overflow-y-auto">
+    <main v-else-if="stage === 'circuit' && viewMode === 'log' && currentStation" class="flex-1 flex flex-col space-y-4 p-4 overflow-y-auto">
       <div class="space-y-4">
         <div class="text-center space-y-1 pt-2">
           <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/50 text-[10px] font-mono font-black text-indigo-300 uppercase">
