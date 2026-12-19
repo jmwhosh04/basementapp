@@ -741,7 +741,7 @@
           viewMode.value = 'log';
         };
 
-        const saveLogAndAdvance = () => {
+        const saveLogAndAdvance = async () => {
           const st = currentStation.value;
           if (!st) return;
 
@@ -763,12 +763,51 @@
           };
 
           workoutLogs.value.unshift(entry);
+          let syncRes = { ok: false, errors: [] };
+
           if (window.BasementDB) {
             window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.LOGS, workoutLogs.value);
-            window.BasementDB.syncLogsToCloud(workoutLogs.value, null, null, null, null);
+            try {
+              syncRes = await window.BasementDB.syncLogsToCloud(workoutLogs.value, null, null, null, null);
+            } catch (err) {
+              syncRes = { ok: false, errors: [err && err.message ? err.message : 'Network error'] };
+            }
             window.BasementDB.notifyFrames('storage');
           }
-          showToast(`Saved ${st.name}: ${entry.weight > 0 ? entry.weight + ' lb × ' : ''}${entry.reps} @ RPE ${entry.rpe}`);
+
+          // Clear completed lift from autoInjectLifts queue once logged (matches Module 1)
+          try {
+            const rawDir = localStorage.getItem('basement_trainer_directives');
+            if (rawDir) {
+              const parsedDir = JSON.parse(rawDir);
+              if (Array.isArray(parsedDir.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
+                const aliasMap = window.BasementEngine?.LIFT_NAME_ALIASES || {};
+                const loggedCanon = (aliasMap[st.name] || st.name).toLowerCase();
+                const remaining = parsedDir.autoInjectLifts.filter(
+                  (item) => (aliasMap[item] || item).toLowerCase() !== loggedCanon
+                );
+                if (remaining.length !== parsedDir.autoInjectLifts.length) {
+                  parsedDir.autoInjectLifts = remaining;
+                  localStorage.setItem('basement_trainer_directives', JSON.stringify(parsedDir));
+                  trainerDirectives.value = window.BasementEngine?.parseTrainerDirectives
+                    ? window.BasementEngine.parseTrainerDirectives(parsedDir)
+                    : parsedDir;
+                  if (window.BasementDB && typeof window.BasementDB.syncTrainerDirectivesToCloud === 'function') {
+                    await window.BasementDB.syncTrainerDirectivesToCloud(parsedDir);
+                  }
+                }
+              }
+            }
+          } catch (_e) {}
+
+          const loadLabel = entry.weight > 0 ? entry.weight + ' lb × ' : '';
+          if (syncRes && syncRes.ok) {
+            showToast(`Saved ${st.name}: ${loadLabel}${entry.reps} @ RPE ${entry.rpe} • Synced ✓`);
+          } else {
+            const reason = syncRes?.errors?.[0] || syncRes?.reason || 'offline';
+            console.warn('strength_logs cloud sync failed:', syncRes);
+            showToast(`Saved locally (${reason}) — cloud sync pending`);
+          }
 
           advanceToNext();
         };
