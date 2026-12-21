@@ -119,135 +119,11 @@
             </div>
           </div>
 
-          <!-- Row 1: Top Bar -->
-          <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+          <!-- PRIMARY 1: MODALITY SELECTOR (TOP OF CARD) -->
+          <div class="flex items-center justify-between gap-2 w-full">
             <span class="text-[10px] font-black uppercase tracking-wider text-indigo-300">
               Today's Gameplan &bull; {{ userWindowMin }}–{{ userWindowMax }} Min Window
             </span>
-
-            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-              <button
-                @click="showWhyWorkoutDrawer = !showWhyWorkoutDrawer"
-                class="px-2.5 py-1.5 rounded-xl border text-[10px] font-black transition"
-                :class="showWhyWorkoutDrawer ? 'bg-indigo-500 text-white border-indigo-400' : 'bg-slate-900/90 text-indigo-200 border-indigo-500/40 hover:border-indigo-400'"
-              >
-                🧠 Why This Workout?
-              </button>
-              <button
-                @click="openManualBuildPage"
-                class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[10px] font-black text-amber-300 transition"
-              >
-                🛠️ Manual Build
-              </button>
-              <button
-                type="button"
-                @click="openVoiceAddActivityDrawer"
-                class="px-2.5 py-1.5 rounded-xl border text-[10px] font-black transition"
-                :class="showVoiceAddActivityDrawer ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-300' : 'bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border-fuchsia-400/50 text-fuchsia-300'"
-              >
-                🏈 + Add Activity
-              </button>
-            </div>
-          </div>
-
-          <!-- Dedicated Voice & Text "Add Activity" Drawer (Same 3s Silence Dictation Flow as Pre-Workout Check-In) -->
-          <div v-if="showVoiceAddActivityDrawer" class="p-3 rounded-xl bg-slate-950 border-2 border-fuchsia-500/50 space-y-2.5 text-xs shadow-xl">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300 block">Dedicated Sport / Life Activity Logger</span>
-                <h3 class="text-xs font-black text-white">🎤 Speak or Type an Activity to Log</h3>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  @click="toggleVoiceAddActivityMic"
-                  class="px-2.5 py-1 rounded-xl font-mono font-black text-[10px] border transition"
-                  :class="isListeningVoiceActivity ? 'bg-rose-500 text-white border-rose-300 animate-pulse' : 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/50 hover:bg-fuchsia-500/30'"
-                >
-                  {{ isListeningVoiceActivity ? '⏹ Stop Mic' : '🎤 Tap Mic' }}
-                </button>
-                <button type="button" @click="showVoiceAddActivityDrawer = false" class="text-slate-400 hover:text-white font-bold text-sm px-1">&times;</button>
-              </div>
-            </div>
-
-            <textarea
-              v-model="voiceActivityTranscript"
-              rows="2"
-              placeholder="e.g., 'Played flag football for 45 minutes' or 'Went snow sledding for an hour' or 'Did a 50 minute hike'..."
-              class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-fuchsia-400 focus:outline-none"
-            ></textarea>
-
-            <button
-              type="button"
-              @click="submitVoiceAddActivity"
-              :disabled="!voiceActivityTranscript.trim() || voiceActivitySaving"
-              class="w-full py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black text-xs disabled:opacity-40 shadow"
-            >
-              {{ voiceActivitySaving ? 'Saving Activity...' : '✓ Log Activity to Calendar & Sport/Life Lane' }}
-            </button>
-          </div>
-
-          <!-- Collapsible "Why This Workout?" Pro Trainer Validation Receipt Drawer -->
-          <div v-if="showWhyWorkoutDrawer" class="p-3.5 rounded-xl bg-slate-950 border border-indigo-500/50 space-y-2.5 text-xs shadow-lg">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <span class="text-[10px] font-black uppercase tracking-wider text-indigo-400 block">🏋️‍♂️ Pro Trainer Validation Receipt</span>
-                <span class="text-[9px] font-mono text-slate-400">Audit of your logs, debriefs, guardrails &amp; today's lineup</span>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button type="button" @click="speakTextOutLoud(dynamicWhyWorkoutSummary, 'why-workout')" class="text-[10px] text-sky-300 hover:text-white font-bold underline">
-                  🔊 Listen
-                </button>
-                <button type="button" @click="generateDynamicWhyWorkoutAi(true)" :disabled="whyWorkoutAiLoading" class="text-[10px] text-emerald-300 hover:text-white font-bold underline">
-                  {{ whyWorkoutAiLoading ? 'Auditing...' : '✨ Refresh' }}
-                </button>
-                <button @click="showWhyWorkoutDrawer = false" class="text-[10px] text-slate-400 hover:text-white font-bold">Hide ▲</button>
-              </div>
-            </div>
-
-            <div v-if="whyWorkoutAiLoading" class="p-2 rounded-lg bg-slate-900 border border-indigo-500/30 text-[10px] font-mono text-indigo-300 animate-pulse">
-              🔍 Auditing yesterday's logs, 21-day debriefs, muscle deficits &amp; guardrails...
-            </div>
-
-            <p class="text-[11px] text-slate-100 leading-relaxed whitespace-pre-line">
-              {{ dynamicWhyWorkoutSummary }}
-            </p>
-
-            <!-- Scannable Signals & Telemetry Receipt -->
-            <div class="pt-2 border-t border-slate-800/90 space-y-1.5">
-              <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block">
-                ✓ Data &amp; Directives Audited for Today's Plan:
-              </span>
-              <div class="grid grid-cols-1 gap-1 text-[10px] font-mono">
-                <div
-                  v-for="(sig, sIdx) in whyWorkoutAuditReceipts"
-                  :key="sIdx"
-                  class="px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-800 flex items-start gap-1.5 text-slate-200"
-                >
-                  <span class="text-emerald-400 shrink-0">{{ sig.icon }}</span>
-                  <span class="leading-snug"><strong class="text-white">{{ sig.label }}:</strong> {{ sig.detail }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- CONDITIONAL HIGH-VISIBILITY REDLINE / INJURY-TRAJECTORY WARNING BANNER (ONLY SHOWS WHEN TRIGGERED) -->
-          <div
-            v-if="redlineInjuryRiskAlert.shouldWarn"
-            class="p-3 rounded-xl border-2 space-y-1 text-xs shadow-lg"
-            :class="redlineInjuryRiskAlert.severity === 'high' ? 'bg-rose-950/70 border-rose-500/80 text-rose-100' : 'bg-amber-950/65 border-amber-400/80 text-amber-100'"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-black uppercase tracking-wider" :class="redlineInjuryRiskAlert.severity === 'high' ? 'text-rose-300' : 'text-amber-300'">
-                {{ redlineInjuryRiskAlert.headline }}
-              </span>
-              <span class="px-1.5 py-0.5 rounded bg-slate-950/80 font-mono text-[9px] font-bold uppercase" :class="redlineInjuryRiskAlert.severity === 'high' ? 'text-rose-300' : 'text-amber-300'">
-                PRO TRAINER GUARD
-              </span>
-            </div>
-            <p class="text-[11px] leading-snug">
-              {{ redlineInjuryRiskAlert.detail }}
-            </p>
           </div>
 
           <!-- Row 1B: Dynamic Daily Modality Switcher Pills (Driven by User Profile Modality Preferences) -->
@@ -390,49 +266,13 @@
           <!-- =============================================================== -->
           <template v-else-if="!hasProvidedTodayUpdate">
             <div class="p-4 rounded-2xl bg-slate-950 border-2 border-emerald-500/60 space-y-3.5 shadow-xl">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[9px] font-mono font-black text-emerald-300 uppercase">
-                    Step 1 &bull; Daily Pro Trainer Check-In
-                  </span>
-                  <h2 class="text-base sm:text-lg font-black text-white mt-1 leading-snug">
-                    🗣️ What Does Your Pro Trainer Need to Know About Today?
-                  </h2>
-                </div>
-              </div>
-
-              <p class="text-xs text-slate-300 leading-relaxed">
-                Before I generate today's workout, let me know if anything is tight/sore, how your energy feels, or if anything changed today.
-              </p>
-
-              <!-- 6-Zone Local Muscle Soreness (DOMS) Selector -->
-              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                    🩺 Local Muscle Soreness (Tap Before Generating)
-                  </span>
-                  <button
-                    v-if="hasAnySorenessToday"
-                    type="button"
-                    @click="resetTodaySorenessMap"
-                    class="text-[10px] font-mono text-slate-400 hover:text-white underline"
-                  >
-                    Reset Fresh
-                  </button>
-                </div>
-                <div class="grid grid-cols-2 gap-1.5">
-                  <button
-                    v-for="z in hubDomsZones"
-                    :key="z.key"
-                    type="button"
-                    @click="cycleHubSorenessZone(z.key)"
-                    class="px-2.5 py-2 rounded-xl border text-left flex items-center justify-between text-[11px] font-bold transition"
-                    :class="getHubSorenessBadge(z.key).cls"
-                  >
-                    <span class="truncate">{{ z.label }}</span>
-                    <span class="text-[10px] font-mono shrink-0 ml-1">{{ getHubSorenessBadge(z.key).text }}</span>
-                  </button>
-                </div>
+              <div>
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[9px] font-mono font-black text-emerald-300 uppercase">
+                  Step 1 &bull; Daily Pro Trainer Check-In
+                </span>
+                <h2 class="text-base sm:text-lg font-black text-white mt-1 leading-snug">
+                  🗣️ What Does Your Pro Trainer Need to Know About Today?
+                </h2>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
@@ -442,7 +282,7 @@
                   :class="showPreWorkoutUpdateBox ? 'bg-indigo-600 text-white border-indigo-300' : 'bg-indigo-500 hover:bg-indigo-400 text-white border-indigo-400/50'"
                 >
                   <span class="text-sm">🎤 Today's Update</span>
-                  <span class="text-[9px] font-mono opacity-90">Speak or Type Soreness / Life Info</span>
+                  <span class="text-[9px] font-mono opacity-90">Speak, Type &amp; Tap Soreness</span>
                 </button>
 
                 <button
@@ -454,7 +294,7 @@
                 </button>
               </div>
 
-              <div v-if="showPreWorkoutUpdateBox" class="p-3.5 rounded-2xl bg-slate-900 border border-indigo-500/50 space-y-2.5">
+              <div v-if="showPreWorkoutUpdateBox" class="p-3.5 rounded-2xl bg-slate-900 border border-indigo-500/50 space-y-3">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-black uppercase tracking-wider text-indigo-300">
                     {{ isListeningDailyUpdate ? '🔴 Listening... Speak Naturally' : 'Speak or Type Your Update:' }}
@@ -475,9 +315,39 @@
                   class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none"
                 ></textarea>
 
+                <!-- 6-Zone Local Muscle Soreness (DOMS) Selector (Opened Together With Dictation) -->
+                <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      🩺 Soreness Toggles (Optional)
+                    </span>
+                    <button
+                      v-if="hasAnySorenessToday"
+                      type="button"
+                      @click="resetTodaySorenessMap"
+                      class="text-[10px] font-mono text-slate-400 hover:text-white underline"
+                    >
+                      Reset Fresh
+                    </button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button
+                      v-for="z in hubDomsZones"
+                      :key="z.key"
+                      type="button"
+                      @click="cycleHubSorenessZone(z.key)"
+                      class="px-2.5 py-2 rounded-xl border text-left flex items-center justify-between text-[11px] font-bold transition"
+                      :class="getHubSorenessBadge(z.key).cls"
+                    >
+                      <span class="truncate">{{ z.label }}</span>
+                      <span class="text-[10px] font-mono shrink-0 ml-1">{{ getHubSorenessBadge(z.key).text }}</span>
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   @click="submitDailyUpdateAndGenerateWorkout"
-                  :disabled="!dailyUpdateTranscript.trim() || dailyUpdateProcessing"
+                  :disabled="(!dailyUpdateTranscript.trim() && !hasAnySorenessToday) || dailyUpdateProcessing"
                   class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg disabled:opacity-40"
                 >
                   {{ dailyUpdateProcessing ? '⚡ Adapting Circuit & Warm-Up...' : '⚡ Apply Today\'s Update & Generate Workout →' }}
@@ -821,6 +691,133 @@
               </span>
             </button>
           </template>
+        
+          <!-- SECONDARY TOOLS & FATIGUE GUARD (BELOW PRIMARY FLOW) -->
+          <div class="pt-2 border-t border-slate-800/80 space-y-2.5">
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              <button
+                @click="showWhyWorkoutDrawer = !showWhyWorkoutDrawer"
+                class="px-2.5 py-1.5 rounded-xl border text-[10px] font-black transition"
+                :class="showWhyWorkoutDrawer ? 'bg-indigo-500 text-white border-indigo-400' : 'bg-slate-900/90 text-indigo-200 border-indigo-500/40 hover:border-indigo-400'"
+              >
+                🧠 Why This Workout?
+              </button>
+              <button
+                @click="openManualBuildPage"
+                class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[10px] font-black text-amber-300 transition"
+              >
+                🛠️ Manual Build
+              </button>
+              <button
+                type="button"
+                @click="openVoiceAddActivityDrawer"
+                class="px-2.5 py-1.5 rounded-xl border text-[10px] font-black transition"
+                :class="showVoiceAddActivityDrawer ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-300' : 'bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border-fuchsia-400/50 text-fuchsia-300'"
+              >
+                🏈 + Add Activity
+              </button>
+            </div>
+
+            <!-- Dedicated Voice & Text "Add Activity" Drawer (Same 3s Silence Dictation Flow as Pre-Workout Check-In) -->
+          <div v-if="showVoiceAddActivityDrawer" class="p-3 rounded-xl bg-slate-950 border-2 border-fuchsia-500/50 space-y-2.5 text-xs shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-fuchsia-300 block">Dedicated Sport / Life Activity Logger</span>
+                <h3 class="text-xs font-black text-white">🎤 Speak or Type an Activity to Log</h3>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  @click="toggleVoiceAddActivityMic"
+                  class="px-2.5 py-1 rounded-xl font-mono font-black text-[10px] border transition"
+                  :class="isListeningVoiceActivity ? 'bg-rose-500 text-white border-rose-300 animate-pulse' : 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/50 hover:bg-fuchsia-500/30'"
+                >
+                  {{ isListeningVoiceActivity ? '⏹ Stop Mic' : '🎤 Tap Mic' }}
+                </button>
+                <button type="button" @click="showVoiceAddActivityDrawer = false" class="text-slate-400 hover:text-white font-bold text-sm px-1">&times;</button>
+              </div>
+            </div>
+
+            <textarea
+              v-model="voiceActivityTranscript"
+              rows="2"
+              placeholder="e.g., 'Played flag football for 45 minutes' or 'Went snow sledding for an hour' or 'Did a 50 minute hike'..."
+              class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-fuchsia-400 focus:outline-none"
+            ></textarea>
+
+            <button
+              type="button"
+              @click="submitVoiceAddActivity"
+              :disabled="!voiceActivityTranscript.trim() || voiceActivitySaving"
+              class="w-full py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black text-xs disabled:opacity-40 shadow"
+            >
+              {{ voiceActivitySaving ? 'Saving Activity...' : '✓ Log Activity to Calendar & Sport/Life Lane' }}
+            </button>
+          </div>
+
+          <!-- Collapsible "Why This Workout?" Pro Trainer Validation Receipt Drawer -->
+          <div v-if="showWhyWorkoutDrawer" class="p-3.5 rounded-xl bg-slate-950 border border-indigo-500/50 space-y-2.5 text-xs shadow-lg">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-indigo-400 block">🏋️‍♂️ Pro Trainer Validation Receipt</span>
+                <span class="text-[9px] font-mono text-slate-400">Audit of your logs, debriefs, guardrails &amp; today's lineup</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" @click="speakTextOutLoud(dynamicWhyWorkoutSummary, 'why-workout')" class="text-[10px] text-sky-300 hover:text-white font-bold underline">
+                  🔊 Listen
+                </button>
+                <button type="button" @click="generateDynamicWhyWorkoutAi(true)" :disabled="whyWorkoutAiLoading" class="text-[10px] text-emerald-300 hover:text-white font-bold underline">
+                  {{ whyWorkoutAiLoading ? 'Auditing...' : '✨ Refresh' }}
+                </button>
+                <button @click="showWhyWorkoutDrawer = false" class="text-[10px] text-slate-400 hover:text-white font-bold">Hide ▲</button>
+              </div>
+            </div>
+
+            <div v-if="whyWorkoutAiLoading" class="p-2 rounded-lg bg-slate-900 border border-indigo-500/30 text-[10px] font-mono text-indigo-300 animate-pulse">
+              🔍 Auditing yesterday's logs, 21-day debriefs, muscle deficits &amp; guardrails...
+            </div>
+
+            <p class="text-[11px] text-slate-100 leading-relaxed whitespace-pre-line">
+              {{ dynamicWhyWorkoutSummary }}
+            </p>
+
+            <!-- Scannable Signals & Telemetry Receipt -->
+            <div class="pt-2 border-t border-slate-800/90 space-y-1.5">
+              <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block">
+                ✓ Data &amp; Directives Audited for Today's Plan:
+              </span>
+              <div class="grid grid-cols-1 gap-1 text-[10px] font-mono">
+                <div
+                  v-for="(sig, sIdx) in whyWorkoutAuditReceipts"
+                  :key="sIdx"
+                  class="px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-800 flex items-start gap-1.5 text-slate-200"
+                >
+                  <span class="text-emerald-400 shrink-0">{{ sig.icon }}</span>
+                  <span class="leading-snug"><strong class="text-white">{{ sig.label }}:</strong> {{ sig.detail }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CONDITIONAL HIGH-VISIBILITY REDLINE / INJURY-TRAJECTORY WARNING BANNER (ONLY SHOWS WHEN TRIGGERED) -->
+          <div
+            v-if="redlineInjuryRiskAlert.shouldWarn"
+            class="p-3 rounded-xl border-2 space-y-1 text-xs shadow-lg"
+            :class="redlineInjuryRiskAlert.severity === 'high' ? 'bg-rose-950/70 border-rose-500/80 text-rose-100' : 'bg-amber-950/65 border-amber-400/80 text-amber-100'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-black uppercase tracking-wider" :class="redlineInjuryRiskAlert.severity === 'high' ? 'text-rose-300' : 'text-amber-300'">
+                {{ redlineInjuryRiskAlert.headline }}
+              </span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-950/80 font-mono text-[9px] font-bold uppercase" :class="redlineInjuryRiskAlert.severity === 'high' ? 'text-rose-300' : 'text-amber-300'">
+                PRO TRAINER GUARD
+              </span>
+            </div>
+            <p class="text-[11px] leading-snug">
+              {{ redlineInjuryRiskAlert.detail }}
+            </p>
+          </div>
+          </div>
         </section>
 
         <!-- 2. TODAY'S SUGGESTED CIRCUIT -->
@@ -3019,11 +3016,12 @@
         };
 
         const submitDailyUpdateAndGenerateWorkout = async () => {
-          const text = dailyUpdateTranscript.value.trim();
-          if (!text) {
+          const rawText = dailyUpdateTranscript.value.trim();
+          if (!rawText && !hasAnySorenessToday.value) {
             confirmNothingToUpdateAndBuild();
             return;
           }
+          const text = rawText || `Soreness check-in: ${getActiveSorenessSummaryList().join(', ')}`;
           dailyUpdateProcessing.value = true;
           const lower = text.toLowerCase();
           const adaptations = [];
