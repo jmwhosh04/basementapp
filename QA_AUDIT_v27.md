@@ -16,6 +16,8 @@ Some photos show a close relative of the lift, because the library has no exact 
 
 **Fifth update, same day: Trainer views rebuilt.** The three time ranges showed one shared text, although 14.70 had been marked as passing. They are now `This Week`, `Big Picture` and `Progress`. Also fixed: cloud loading stopped at 1,000 rows, target effort used the oldest sets, the 30-day audit counted sets as workouts, and out-of-date coach notes reached the circuit AI. Tests 14.165–14.167 were added. Later the same day, an account-switch leak was fixed: activities could be copied to a second user who signed in without the first signing out (14.168).
 
+**Test list cleanup, same day.** 14.108 and 14.127 were retired because they contradicted the current design. Twelve duplicates were retired: 14.61, 14.71, 14.73, 14.74, 14.84, 14.88, 14.89, 14.98, 14.99, 14.100, 14.101 and 14.107. Outdated wording was corrected in 14.14, 14.21, 14.47, 14.78, 14.109, 14.110, 14.111, 14.115, 14.116 and 14.132. No test was retired for failing: 14.73 and 14.101 fail for problems still covered by 14.49 and 14.19. The Trainer label `Auto-Fed to Next Circuit` was removed from the app because it was not true.
+
 The rest of this report describes v27 before those fixes.
 
 ## How it was tested

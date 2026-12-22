@@ -8,6 +8,7 @@
   <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
   <script src="basement-db.js"></script>
+  <script src="basement-engine.js"></script>
   <script src="basement-ai.js"></script>
   <script src="basement-exercises.js"></script>
   <script src="module-auth-guard.js"></script>
@@ -233,8 +234,9 @@
           setTimeout(() => { if (toast.value === msg) toast.value = null; }, 3200);
         };
 
-        const isFavorite = (n) => favoriteLifts.value.includes(n);
-        const isBanned = (n) => bannedLifts.value.includes(n);
+        const sameLift = (a, b) => window.BasementEngine.liftIdentity(a) === window.BasementEngine.liftIdentity(b);
+        const isFavorite = (n) => favoriteLifts.value.some((x) => sameLift(x, n));
+        const isBanned = (n) => bannedLifts.value.some((x) => sameLift(x, n));
 
         const PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="100%" height="100%" fill="#0f172a"/><text x="50%" y="50%" fill="#64748b" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle">Tap to add image</text></svg>');
         const onImgError = (e) => { if (e && e.target && e.target.src !== PLACEHOLDER_IMG) e.target.src = PLACEHOLDER_IMG; };
@@ -527,29 +529,14 @@
           }
         };
 
-        const toggleFavorite = (name) => {
-          bannedLifts.value = bannedLifts.value.filter(x => x !== name);
-          if (isFavorite(name)) favoriteLifts.value = favoriteLifts.value.filter(x => x !== name);
-          else favoriteLifts.value.push(name);
-          savePrefs();
-        };
-
-        const toggleBanned = (name) => {
-          favoriteLifts.value = favoriteLifts.value.filter(x => x !== name);
-          if (isBanned(name)) bannedLifts.value = bannedLifts.value.filter(x => x !== name);
-          else bannedLifts.value.push(name);
-          savePrefs();
-        };
-
-        const savePrefs = () => {
+        const setPreference = (name, kind) => {
           if (!window.BasementDB) return;
-          const ctx = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, window.BasementDB.DEFAULT_COACH_CONTEXT);
-          ctx.preferences = { favorites: favoriteLifts.value, banned: bannedLifts.value };
-          ctx.exercisePreferences = ctx.preferences;
-          window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, ctx);
-          window.BasementDB.syncCoachContextToCloud(ctx);
-          window.BasementDB.notifyFrames('storage');
+          const prefs = window.BasementDB.setLiftPreference(name, kind);
+          favoriteLifts.value = prefs.favorites;
+          bannedLifts.value = prefs.banned;
         };
+        const toggleFavorite = (name) => setPreference(name, isFavorite(name) ? null : 'favorites');
+        const toggleBanned = (name) => setPreference(name, isBanned(name) ? null : 'banned');
 
         const createCustomExercise = async () => {
           const clean = newExName.value.trim();
@@ -572,9 +559,9 @@
             allExercises.value = window.BasementExercises.getAllExercises();
           }
           if (window.BasementDB) {
-            const ctx = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, {});
-            favoriteLifts.value = ctx.exercisePreferences?.favorites || [];
-            bannedLifts.value = ctx.exercisePreferences?.banned || [];
+            const prefs = window.BasementDB.getLiftPreferences();
+            favoriteLifts.value = prefs.favorites;
+            bannedLifts.value = prefs.banned;
           }
         };
 

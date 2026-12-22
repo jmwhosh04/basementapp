@@ -842,6 +842,11 @@
             </div>
           </div>
 
+          <div v-if="lastBan" class="p-2.5 rounded-xl bg-slate-950 border border-rose-500/40 flex items-center justify-between gap-2 text-[11px] text-slate-200">
+            <span class="leading-snug">You won't get <strong>{{ lastBan.name }}</strong> again.<template v-if="lastBan.warning"> {{ lastBan.warning }}</template></span>
+            <button type="button" @click="undoBan" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-black shrink-0">Undo</button>
+          </div>
+
           <div class="space-y-2.5">
             <div
               v-for="(st, idx) in activeCircuitStations"
@@ -951,6 +956,14 @@
                     </button>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  @click="banAndSwapStation(idx, st)"
+                  class="w-full py-2.5 rounded-xl bg-slate-950 border border-rose-500/50 text-rose-200 text-xs font-black"
+                >
+                  ⊘ Don't give me this again
+                </button>
               </div>
 
               <!-- Live Conflict Warning -->
@@ -3781,9 +3794,9 @@ Return ONLY valid JSON:
             warnings.push(`Marked Very Sore today in ${mGroup.replace('_', ' & ')} — trainer recommends unloading or rotating.`);
           }
 
-          const banned = coachCtx.value.exercisePreferences?.banned || [];
-          if (banned.includes(liftName)) {
-            warnings.push(`Marked as Banned (⊘) in your preferences.`);
+          const liftId = window.BasementEngine.liftIdentity;
+          if (circuitSafetyRules.value.banned.some((b) => liftId(b) === liftId(liftName))) {
+            warnings.push('On your "Don\'t give me these" list.');
           }
 
           const activeInjuries = (coachCtx.value.activeTemporaryInjuries || []).filter(i => i && (!i.expiresAt || i.expiresAt >= todayIso.value));
@@ -4594,6 +4607,34 @@ Return ONLY valid JSON:
           persistModifiedTodayCircuit();
           aiWhyWorkoutText.value = '';
           showToast(`Swapped ${oldName} → ${altObj.name}`);
+        };
+
+        // Bans the lift for this user only, and swaps in the best alternative for today.
+        const lastBan = ref(null);
+        const banAndSwapStation = (idx, st) => {
+          const alt = activeSwapAlternatives.value.find((a) => a.name !== st.name) || buildLocalSameMuscleAlternatives(st)[0];
+          if (!alt) return;
+          const wasFavorite = window.BasementDB.getLiftPreferences().favorites
+            .some((n) => window.BasementEngine.liftIdentity(n) === window.BasementEngine.liftIdentity(st.name));
+          applyStationSwapChoice(idx, st.name, alt);
+          window.BasementDB.setLiftPreference(st.name, 'banned');
+          lastBan.value = {
+            name: st.name, idx, station: { ...st }, replacement: alt.name, wasFavorite,
+            warning: window.BasementDB.getThinMuscles(st.name).map((m) => `Lifts left that mainly train your ${m.muscle}: ${m.left}.`).join(' ')
+          };
+        };
+        const undoBan = () => {
+          const ban = lastBan.value;
+          if (!ban) return;
+          lastBan.value = null;
+          if (activeCircuitStations.value[ban.idx]?.name === ban.replacement) {
+            const next = [...activeCircuitStations.value];
+            next[ban.idx] = ban.station;
+            activeCircuitStations.value = next;
+            persistModifiedTodayCircuit();
+          }
+          window.BasementDB.setLiftPreference(ban.name, ban.wasFavorite ? 'favorites' : null);
+          showToast(`${ban.name} is allowed again`);
         };
 
         const swapStationWithSafeAlternative = (idx, oldName) => {
@@ -6059,7 +6100,7 @@ Return ONLY valid JSON:
           activeCircuitStations, synthesizeCoachedCircuit, generateAiCircuitAndBlindSpots, aiCircuitGenerating, aiCircuitSourceTag,
           customCircuitList, openManualBuildPage, toggleCustomBuilderExercise, addSafeAlternativeToCustom, moveCustomStation, launchCustomBuiltCircuit,
           allCatalogLiftNames, filteredBuilderLifts,
-          evaluateExerciseConflicts, getSafeAlternativeFor, swapStationWithSafeAlternative, swappingStationIdx, swapReasonMode, swapAlternativesLoading, activeSwapAlternatives, openStationSwapDrawer, requestTrainerSwapAlternatives, applyStationSwapChoice,
+          evaluateExerciseConflicts, getSafeAlternativeFor, swapStationWithSafeAlternative, lastBan, banAndSwapStation, undoBan, swappingStationIdx, swapReasonMode, swapAlternativesLoading, activeSwapAlternatives, openStationSwapDrawer, requestTrainerSwapAlternatives, applyStationSwapChoice,
           muscleGapCategories, selectedGapFilter, filteredDiscoveryExercises, adoptDiscoveryExercise, isInCatalog,
           aiDiscoveryLoading, generateAiDiscoverySuggestion,
           activeFormModalLift, openFormCardByName, getLiftMeta, getMaxAllowedWeightForLift, getExercisePhoto, getQuickHitReminder,

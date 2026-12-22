@@ -916,6 +916,41 @@
     await _hydratePromise;
   }
 
+  // Bans and stars live in the signed-in user's own coach_context, never in the shared catalog.
+  const _sameLift = (a, b) => {
+    const id = global.BasementEngine?.liftIdentity || ((n) => String(n || '').trim().toLowerCase());
+    return id(a) === id(b);
+  };
+
+  function getLiftPreferences() {
+    const ctx = readJson(STORAGE_KEYS.COACH_CONTEXT, {}) || {};
+    const list = (kind) => [...new Set([...(ctx.preferences?.[kind] || []), ...(ctx.exercisePreferences?.[kind] || [])])];
+    return { favorites: list('favorites'), banned: list('banned') };
+  }
+
+  // kind: 'banned', 'favorites', or null to clear. Reads the saved context each time,
+  // so a page left open cannot write one user's list into another user's account.
+  function setLiftPreference(name, kind) {
+    const prefs = getLiftPreferences();
+    prefs.favorites = prefs.favorites.filter((n) => !_sameLift(n, name));
+    prefs.banned = prefs.banned.filter((n) => !_sameLift(n, name));
+    if (kind) prefs[kind].push(name);
+    const ctx = { ...DEFAULT_COACH_CONTEXT, ...readJson(STORAGE_KEYS.COACH_CONTEXT, {}), preferences: prefs, exercisePreferences: prefs };
+    writeJson(STORAGE_KEYS.COACH_CONTEXT, ctx);
+    syncCoachContextToCloud(ctx);
+    notifyFrames('storage');
+    return prefs;
+  }
+
+  // Muscles this lift mainly trains that have fewer than 3 allowed lifts left.
+  function getThinMuscles(name) {
+    const { banned } = getLiftPreferences();
+    const allowed = (global.BasementExercises?.getAllExercises?.() || []).filter((e) => !banned.some((b) => _sameLift(b, e.name)));
+    return _getExerciseMovers(name).primaryMovers
+      .map((muscle) => ({ muscle: muscle.replace(/_/g, ' '), left: allowed.filter((e) => _getExerciseMovers(e.name).primaryMovers.includes(muscle)).length }))
+      .filter((m) => m.left < 3);
+  }
+
   async function syncCoachContextToCloud(contextObj) {
     const user = getCurrentUser();
     if (!user || !user.id) return { ok: false, reason: 'not_signed_in' };
@@ -1921,6 +1956,9 @@
     markRecordDeleted,
     hydrateUserFromCloud,
     syncCoachContextToCloud,
+    getLiftPreferences,
+    setLiftPreference,
+    getThinMuscles,
     syncSharedGeminiKeyToCloud,
     syncTrainerDirectivesToCloud,
     syncCorrelationCacheToCloud,

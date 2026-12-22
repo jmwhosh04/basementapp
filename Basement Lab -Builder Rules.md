@@ -76,7 +76,7 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
    - **Centered `28rem` (`max-w-md`) Layout Across Mobile & Desktop:** `index.html` `.shell-frame` must stay capped at `max-width: 28rem` on both mobile and desktop (`@media (min-width: 640px)`) so the header, bottom dock, scrollbar, and all four `max-w-md` module iframes stay centered and flush with zero dead side margin.
    - **Single-Source AI & Expressive Voice Routing (`BasementAI`):** All Gemini text/JSON/image/TTS calls across every module must route through `window.BasementAI` (`generateText`, `generateImage`, `speakText`, `startDictation`) so model fallbacks (live `/v1beta/models` auto-discovery with 24h cache and `404`/`400` self-healing refresh across Text, TTS, and Image families with `speechMetadata.style` verbatim transcript and `22000ms` timeout), gesture-unlocked Web Audio `AudioContext` (`unlockAudio()`) playback for `audio/wav` and 24 kHz PCM, `_speechToken` immediate interruption, gym shorthand normalization (`RPE` -> `R.P.E.`, `DB` -> `dumbbell`, `lbs` -> `pounds`), and clause-by-clause prosody-paced fallback are enforced everywhere—never hardcode direct `generativelanguage.googleapis.com` `fetch()` URLs or duplicate OS `speechSynthesis` blocks inside module HTML files.
    - **Shared Household Gemini Key Hydration (`app_config`):** `BasementDB.hydrateUserFromCloud()` automatically fetches `gemini_api_key` from Supabase `public.app_config` (protected by `authenticated` RLS) into `localStorage['basement_gemini_api_key']` on sign-in, and `index.html` (`saveGeminiKey`) upserts updates via `BasementDB.syncSharedGeminiKeyToCloud()` so household devices share the key without committing secrets to GitHub.
-   - **QA Companion Alignment:** All verification tests live in `QA_TEST_SUITE.md` (`Tests 14.01 – 14.168`). A behavior change must update this file, `AI_COACHING_BLUEPRINT.md` and the QA suite in the same build.
+   - **QA Companion Alignment:** All verification tests live in `QA_TEST_SUITE.md` (`Tests 14.01 – 14.169`). A behavior change must update this file, `AI_COACHING_BLUEPRINT.md` and the QA suite in the same build.
 
 ---
 
@@ -124,6 +124,9 @@ Start new work from the v27 files. Patches written against v26 or earlier replac
 | Use the last rows of `basement_logs` as the newest | Logs are newest first; target effort came from the oldest sets |
 | Pass the coach note to the circuit AI without checking `coachTakeKey` | Old advice kept shaping new circuits |
 | Switch accounts without clearing every per-user key first | One person's activity log was copied into the other's account |
+| Label something as synced, saved or fed to the circuit when no code does it | Trainer answers claimed `Auto-Fed to Next Circuit`, but were never saved |
+| Save bans or stars any way except `BasementDB.setLiftPreference()` | An open page could write one person's list into another's account. Bans belong in `coach_context`, never in `custom_catalog` |
+| Show a fixed list of lifts as the user's preferences | Profile showed 12 hardcoded lifts and hid the real ban |
 | Write `basement_trainer_directives` without `updatedAt`, or skip the snapshot refresh | A reload restored older instructions over a new debrief |
 
 **Planned, not built:** decision tags in `strength_logs.extra` (`decisionBasis`, `basisDetail`, `loadBasis`, `appVersion`), set by code and not by the AI, with no new table. `syncLogsToCloud` uploads only listed `extra` fields, so add them there too. To be added only after v27 has been used for real workouts.

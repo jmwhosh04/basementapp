@@ -271,37 +271,31 @@
         </div>
       </div>
 
-      <!-- Personal Exercise Preferences (★ & ⊘) -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2">
+      <!-- Don't Give Me These (per-user banned lifts) -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-black text-white">Personal Exercise Preferences (★ Boost / ⊘ Ban)</span>
-          <span class="text-[10px] font-mono text-slate-400">{{ favCount }} ★ • {{ banCount }} ⊘</span>
+          <span class="text-xs font-black text-white">Don't Give Me These</span>
+          <span class="text-[10px] font-mono text-slate-400">{{ bannedLifts.length }}</span>
         </div>
-        <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-          <div
-            v-for="lift in quickPreferenceLifts"
-            :key="lift"
-            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px]"
-          >
-            <span class="text-slate-200 truncate max-w-[140px]">{{ lift }}</span>
-            <button
-              type="button"
-              @click="togglePrefFavorite(lift)"
-              class="px-1 rounded font-black"
-              :class="isPrefFav(lift) ? 'bg-amber-500 text-slate-950' : 'text-slate-500'"
-            >
-              ★
-            </button>
-            <button
-              type="button"
-              @click="togglePrefBanned(lift)"
-              class="px-1 rounded font-black"
-              :class="isPrefBan(lift) ? 'bg-rose-500 text-white' : 'text-slate-500'"
-            >
-              ⊘
-            </button>
+        <p class="text-[11px] text-slate-400">The trainer never puts these lifts in your circuits. This list is only for your account.</p>
+
+        <div v-if="bannedLifts.length" class="space-y-1.5">
+          <div v-for="lift in bannedLifts" :key="lift" class="flex items-center justify-between gap-2 pl-3 pr-1.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800">
+            <span class="text-xs text-slate-200 leading-snug">{{ lift }}</span>
+            <button type="button" @click="setLiftBan(lift, false)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 shrink-0">Allow again</button>
           </div>
         </div>
+        <p v-else class="text-xs text-slate-500">Nothing here yet.</p>
+
+        <input v-model="banSearch" type="text" placeholder="Search for a lift to add..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        <div v-if="banSearch.trim()" class="space-y-1">
+          <button v-for="lift in banSearchResults" :key="lift" type="button" @click="setLiftBan(lift, true)" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-left">
+            <span class="text-xs text-slate-200 leading-snug">{{ lift }}</span>
+            <span class="text-[11px] font-bold text-rose-300 shrink-0">⊘ Add</span>
+          </button>
+          <p v-if="banSearchResults.length === 0" class="text-xs text-slate-500">No other lifts match.</p>
+        </div>
+        <p v-if="banWarning" class="p-2 rounded-xl bg-amber-950/40 border border-amber-500/40 text-[11px] text-amber-200">{{ banWarning }}</p>
       </div>
     </section>
 
@@ -991,12 +985,8 @@
         }
 
         const domsZones = ['Quads', 'Hamstrings & Glutes', 'Calves & Shins', 'Chest & Front Delts', 'Lats & Upper Back', 'Side Delts & Arms'];
-        const quickPreferenceLifts = [
-          'Goblet Squat', 'Dumbbell Bulgarian Split Squat', 'Dumbbell Romanian Deadlift',
-          'Flat Dumbbell Bench Press', 'Incline Dumbbell Bench Press', 'Single-Arm Dumbbell Row',
-          'Chest-Supported Incline Row', 'Dumbbell Pullover', 'Dumbbell Lateral Raise',
-          'Seated Calf Raise', 'Banded Clamshell', 'Wall Tibialis Raise'
-        ];
+        const banSearch = ref('');
+        const banWarning = ref('');
 
         const todayIso = computed(() => {
           const d = new Date();
@@ -1122,42 +1112,25 @@
           return 95;
         });
 
-        const favCount = computed(() => (context.value.preferences?.favorites || context.value.exercisePreferences?.favorites || []).length);
-        const banCount = computed(() => (context.value.preferences?.banned || context.value.exercisePreferences?.banned || []).length);
-
-        const isPrefFav = (name) => {
-          const favs = context.value.preferences?.favorites || context.value.exercisePreferences?.favorites || [];
-          return favs.includes(name);
-        };
-        const isPrefBan = (name) => {
-          const bans = context.value.preferences?.banned || context.value.exercisePreferences?.banned || [];
-          return bans.includes(name);
-        };
-
-        function togglePrefFavorite(name) {
-          const prefs = context.value.preferences || { favorites: [], banned: [] };
-          prefs.banned = (prefs.banned || []).filter((n) => n !== name);
-          if ((prefs.favorites || []).includes(name)) {
-            prefs.favorites = prefs.favorites.filter((n) => n !== name);
-          } else {
-            prefs.favorites = [...(prefs.favorites || []), name];
-          }
-          context.value.preferences = prefs;
-          context.value.exercisePreferences = prefs;
-          saveContext();
-        }
-
-        function togglePrefBanned(name) {
-          const prefs = context.value.preferences || { favorites: [], banned: [] };
-          prefs.favorites = (prefs.favorites || []).filter((n) => n !== name);
-          if ((prefs.banned || []).includes(name)) {
-            prefs.banned = prefs.banned.filter((n) => n !== name);
-          } else {
-            prefs.banned = [...(prefs.banned || []), name];
-          }
-          context.value.preferences = prefs;
-          context.value.exercisePreferences = prefs;
-          saveContext();
+        const bannedLifts = computed(() => [...new Set([
+          ...(context.value.preferences?.banned || []),
+          ...(context.value.exercisePreferences?.banned || [])
+        ])]);
+        const banSearchResults = computed(() => {
+          const words = banSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
+          const id = window.BasementEngine.liftIdentity;
+          const taken = new Set(bannedLifts.value.map(id));
+          return (window.BasementExercises?.getAllExercises() || [])
+            .map((e) => e.name)
+            .filter((n) => !taken.has(id(n)) && words.every((w) => n.toLowerCase().includes(w)))
+            .slice(0, 6);
+        });
+        function setLiftBan(name, banned) {
+          window.BasementDB.setLiftPreference(name, banned ? 'banned' : null);
+          loadState();
+          banSearch.value = '';
+          const thin = banned ? window.BasementDB.getThinMuscles(name) : [];
+          banWarning.value = thin.map((m) => `Lifts left that mainly train your ${m.muscle}: ${m.left}.`).join(' ');
         }
 
         const lifeLoadAdding = ref(false);
@@ -1999,7 +1972,7 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
           goalPresets, secondaryPresets, phaseOptions, capModes,
           customGoalPrompt, selectGoalPreset, stepGoalBlockWeek, buildCustomGoalWithAi,
           showNewSecondaryForm, customSecondaryTitle, createCustomSecondaryGoal,
-          quickPreferenceLifts, favCount, banCount, isPrefFav, isPrefBan, togglePrefFavorite, togglePrefBanned,
+          bannedLifts, banSearch, banSearchResults, banWarning, setLiftBan,
           newInjuryName, newInjuryRegion, newInjuryDays, newInjuryAttribution, newInjuryContext, attributionOptions,
           normalizedInjuries, activeInjuryCount, activeToleranceBaselinesList, addInjury, removeInjury,
           domsZones,
