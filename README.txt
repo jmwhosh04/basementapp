@@ -12,7 +12,8 @@ Files included:
 - basement-coach-profile.html (Module 2: Coach Context, Goals, Injury Attribution & Adaptive Tissue Tolerance)
 - basement-catalog.html (Module 3: Smart Catalog & Visual Form Coach)
 - basement-analytics.html (Module 4: AI Pro Trainer, Injury Lead-Up Audit & Cached Monthly Deep Correlation Scanner)
-- rls_policies.sql
+- rls_policies.sql (Supabase Tables & Access Rules)
+- SUPABASE_SCHEMA.md (Database & Sync Reference)
 - AI_COACHING_BLUEPRINT.md
 - Basement Lab -Builder Rules.md
 - QA_TEST_SUITE.md

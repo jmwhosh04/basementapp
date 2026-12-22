@@ -25,6 +25,8 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
 
 ## Shared Storage Contract (`localStorage` Keys & Supabase Tables)
 
+**Database reference:** Read `SUPABASE_SCHEMA.md` before changing a table, access policy or sync rule, and update it with `rls_policies.sql` in the same build. `rls_policies.sql` in the project root is the only SQL file; do not add a second copy.
+
 - **`basement_coach_context`** (synced to Supabase `user_state` `key: 'coach_context'`): Athlete profile (`sex`, `birthDate`, `heightFeet`, `heightInches`, `weightLbs`), `sleepHours`, Primary Goal (`primaryGoal` with `startDate`, `currentWeek`, `durationWeeks`, `explicitStart`), optional Secondary Goal (`secondaryGoal`), `mesocyclePhase` (`'Accumulation'` | `'Intensification'` | `'Deload'`), `dumbbellCapMode`, Exercise Preferences (`preferences` & `exercisePreferences`), `readinessScore`, `sorenessMap`, `externalLifeLoads`, `activeTemporaryInjuries` (`attribution`, `contributingContext`, `prior7dStrainSnapshot`), `tissueToleranceBaselines`, `chronicGuardrails`, `trainingPreferences`, session window (`targetDurationMin`, `targetDurationMax`), and `coachVoicePreference` (`{ mode: 'rotate_daily' | 'fixed', voices: ['Zephyr', 'Charon', 'Laomedeia', 'Sadachbia'], fixedVoice }`).
 - **`basement_logs`** (synced to Supabase `strength_logs` with `user_id, id` PK): Strength logs (`id`, `date`, `exercise`, `weight`, `bandLevel`, `reps`, `rpe`, `durationSec`, `secPerRep`, `extra`). `extra.selectionSource` records who chose the lift: `ai_circuit`, `rules_circuit`, `trainer_queue`, `ai_swap`, `user_discovery_add`, `calendar_manual`, or `legacy` when unknown. Never default an unknown source to `ai_circuit`. Sets logged before v27 say `ai_circuit` even when the rules engine built the workout.
 - **`basement_cardio_logs`** (synced to Supabase `cardio_logs` with `user_id, id` PK): Cardio logs (`id`, `date`, `modality`, `duration`, `distance`, `incline`, `resistance`, `meters`, `rpe`, `extra`).
@@ -93,4 +95,4 @@ Start new work from the v27 files. Patches written against v26 or earlier replac
 | Only warn about a lift that safety rules block | Generated circuits still included it |
 | Write `basement_trainer_directives` without `updatedAt`, or skip the snapshot refresh | A reload restored older instructions over a new debrief |
 
-**Planned, not built:** decision tags in `strength_logs.extra` (`decisionBasis`, `basisDetail`, `loadBasis`, `appVersion`), set by code and not by the AI, with no new table. To be added only after v27 has been used for real workouts.
+**Planned, not built:** decision tags in `strength_logs.extra` (`decisionBasis`, `basisDetail`, `loadBasis`, `appVersion`), set by code and not by the AI, with no new table. `syncLogsToCloud` uploads only listed `extra` fields, so add them there too. To be added only after v27 has been used for real workouts.
