@@ -58,7 +58,25 @@
     'Dumbbell_Tibialis_Raise': 'Ankle_Circles',
     'Suitcase_Carry': 'Dumbbell_Side_Bend',
     'Dumbbell_Suitcase_Carry': 'Dumbbell_Side_Bend',
-    'Copenhagen_Side_Plank': 'Side_Bridge'
+    'Copenhagen_Side_Plank': 'Side_Bridge',
+    // Names the photo library does not have; older saved lifts may still carry them
+    'Romanian_Deadlift_With_Dumbbells': 'Stiff-Legged_Dumbbell_Deadlift',
+    'Single-Leg_Deadlift': 'Kettlebell_One-Legged_Deadlift',
+    'Dumbbell_Lying_Triceps_Extension': 'Lying_Dumbbell_Tricep_Extension',
+    'Seated_Dumbbell_Calf_Raise': 'Dumbbell_Seated_One-Leg_Calf_Raise',
+    'Weighted_Crunch': 'Weighted_Crunches',
+    'Weighted_Sit-Up': 'Press_Sit-Up',
+    'Close-Grip_Push-Up': 'Push-Ups_-_Close_Triceps_Position',
+    'Pike_Push-Up': 'Handstand_Push-Ups',
+    'Split_Squat_With_Dumbbells': 'Split_Squat_with_Dumbbells',
+    'Wall_Squat': 'Sit_Squats',
+    'Step_Ups': 'Step-up_with_Knee_Raise',
+    'Bird_Dog': 'Superman',
+    'Hollow_Hold': 'Dead_Bug',
+    'One-Arm_Lat_Pulldown': 'One_Arm_Lat_Pulldown',
+    'External_Rotation_With_Band': 'External_Rotation_with_Band',
+    'Knee_Tucks': 'Hip_Flexion_with_Band',
+    'Cable_Woodchoppers': 'Standing_Cable_Wood_Chop'
   };
 
   const BASE_EXERCISES = [
@@ -116,7 +134,7 @@
     "name": "Dumbbell Romanian Deadlift",
     "category": "Lower",
     "equipment": "Dumbbell",
-    "slug": "Romanian_Deadlift_With_Dumbbells",
+    "slug": "Stiff-Legged_Dumbbell_Deadlift",
     "primaryMovers": [
       "hamstrings",
       "glutes"
@@ -288,7 +306,7 @@
     "name": "Dumbbell Single-Leg Romanian Deadlift",
     "category": "Lower",
     "equipment": "Dumbbell",
-    "slug": "Single-Leg_Deadlift",
+    "slug": "Kettlebell_One-Legged_Deadlift",
     "primaryMovers": [
       "hamstrings",
       "glutes"
@@ -338,7 +356,7 @@
     "name": "Dumbbell B-Stance Romanian Deadlift",
     "category": "Lower",
     "equipment": "Dumbbell",
-    "slug": "Romanian_Deadlift_With_Dumbbells",
+    "slug": "Stiff-Legged_Dumbbell_Deadlift",
     "primaryMovers": [
       "hamstrings",
       "glutes"
@@ -715,7 +733,7 @@
     "name": "Dumbbell Skull Crusher",
     "category": "Upper Push",
     "equipment": "Dumbbell",
-    "slug": "Dumbbell_Lying_Triceps_Extension",
+    "slug": "Lying_Dumbbell_Tricep_Extension",
     "primaryMovers": [
       "triceps"
     ],
@@ -1338,7 +1356,7 @@
     "name": "Dumbbell Seated Calf Raise",
     "category": "Calves & Hips",
     "equipment": "Dumbbell",
-    "slug": "Seated_Dumbbell_Calf_Raise",
+    "slug": "Dumbbell_Seated_One-Leg_Calf_Raise",
     "primaryMovers": [
       "calves"
     ],
@@ -1615,7 +1633,7 @@
     "name": "Dumbbell Weighted Crunch (Vertical Reach)",
     "category": "Core",
     "equipment": "Dumbbell",
-    "slug": "Weighted_Crunch",
+    "slug": "Weighted_Crunches",
     "primaryMovers": [
       "core"
     ],
@@ -1681,7 +1699,7 @@
     "name": "Dumbbell Sit-Up to Overhead Press",
     "category": "Core",
     "equipment": "Dumbbell",
-    "slug": "Weighted_Sit-Up",
+    "slug": "Press_Sit-Up",
     "primaryMovers": [
       "core",
       "front_delts"
@@ -1774,7 +1792,7 @@
     "name": "Bodyweight Diamond Push-Up",
     "category": "Upper Push",
     "equipment": "Bodyweight",
-    "slug": "Close-Grip_Push-Up",
+    "slug": "Push-Ups_-_Close_Triceps_Position",
     "primaryMovers": [
       "chest",
       "front_delts"
@@ -1797,7 +1815,7 @@
     "name": "Bodyweight Pike Push-Up",
     "category": "Shoulders",
     "equipment": "Bodyweight",
-    "slug": "Pike_Push-Up",
+    "slug": "Handstand_Push-Ups",
     "primaryMovers": [
       "front_delts",
       "side_delts"
@@ -1963,7 +1981,7 @@
     "name": "Bodyweight Bulgarian Split Squat",
     "category": "Lower",
     "equipment": "Bodyweight",
-    "slug": "Split_Squat_With_Dumbbells",
+    "slug": "Split_Squat_with_Dumbbells",
     "primaryMovers": [
       "quads",
       "glutes"
@@ -2059,7 +2077,7 @@
     "name": "Bodyweight Wall Sit (90-Degree Isometric)",
     "category": "Lower",
     "equipment": "Bodyweight",
-    "slug": "Wall_Squat",
+    "slug": "Sit_Squats",
     "primaryMovers": [
       "quads"
     ],
@@ -2082,7 +2100,7 @@
     "name": "Bodyweight Step-Up (High Bench)",
     "category": "Lower",
     "equipment": "Bodyweight",
-    "slug": "Step_Ups",
+    "slug": "Step-up_with_Knee_Raise",
     "primaryMovers": [
       "quads",
       "glutes"
@@ -2262,7 +2280,7 @@
     "name": "Bodyweight Bird-Dog (3-Second Hold)",
     "category": "Core",
     "equipment": "Bodyweight",
-    "slug": "Bird_Dog",
+    "slug": "Superman",
     "primaryMovers": [
       "core",
       "glutes"
@@ -2285,7 +2303,7 @@
     "name": "Bodyweight Hollow-Body Hold",
     "category": "Core",
     "equipment": "Bodyweight",
-    "slug": "Hollow_Hold",
+    "slug": "Dead_Bug",
     "primaryMovers": [
       "core"
     ],
@@ -2490,7 +2508,7 @@
     "name": "Band Single-Arm Lat Pulldown",
     "category": "Upper Pull",
     "equipment": "Band",
-    "slug": "One-Arm_Lat_Pulldown",
+    "slug": "One_Arm_Lat_Pulldown",
     "primaryMovers": [
       "lats",
       "upper_back"
@@ -2741,7 +2759,7 @@
     "name": "Band External Rotation (Elbow at Side)",
     "category": "Shoulders",
     "equipment": "Band",
-    "slug": "External_Rotation_With_Band",
+    "slug": "External_Rotation_with_Band",
     "primaryMovers": [
       "rear_delts",
       "upper_back"
@@ -2995,7 +3013,7 @@
     "name": "Band Standing Hip Flexor March",
     "category": "Calves & Hips",
     "equipment": "Band",
-    "slug": "Knee_Tucks",
+    "slug": "Hip_Flexion_with_Band",
     "primaryMovers": [
       "core",
       "quads"
@@ -3042,7 +3060,7 @@
     "name": "Band Half-Kneeling Woodchop (High-to-Low)",
     "category": "Core",
     "equipment": "Band",
-    "slug": "Cable_Woodchoppers",
+    "slug": "Standing_Cable_Wood_Chop",
     "primaryMovers": [
       "core"
     ],
@@ -3395,7 +3413,7 @@
       primaryMovers: pMovers,
       secondaryMovers: sMovers,
       muscles: meta.muscles || pMovers.map((m) => MUSCLE_TAXONOMY_LABELS[m] || m).join(', '),
-      weight: meta.equipment === 'Dumbbell' ? 25 : 0,
+      weight: meta.weight != null ? Number(meta.weight) : (meta.equipment === 'Dumbbell' ? 25 : 0),
       reps: 12,
       quickCue: meta.quickCue || 'Control the 3-second lowering phase and hold crisp alignment at peak tension.',
       topCue: (bestMatch && bestMatch.instructions && bestMatch.instructions[0]) || meta.topCue || 'Set stable posture and brace core.',
@@ -3419,6 +3437,15 @@
     } catch (_e) {}
 
     return resolved;
+  }
+
+  // Any lift photo that fails to load shows a placeholder, in every module
+  const PHOTO_PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="100%" height="100%" fill="#0f172a"/><text x="50%" y="50%" fill="#64748b" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle">No photo</text></svg>');
+  if (global.document && global.document.addEventListener) {
+    global.document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (img && img.tagName === 'IMG' && !String(img.src).startsWith('data:')) img.src = PHOTO_PLACEHOLDER;
+    }, true);
   }
 
   global.BasementExercises = {

@@ -31,13 +31,6 @@
       <div class="flex items-center gap-1.5">
         <button
           type="button"
-          @click="seedDemoLogs"
-          class="text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-indigo-300 font-bold"
-        >
-          + Load 8w Demo Logs
-        </button>
-        <button
-          type="button"
           @click="refreshData(true)"
           class="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-black"
         >
@@ -79,23 +72,85 @@
         </button>
       </div>
 
+      <!-- Progress: then versus now, straight from the logs (no AI) -->
+      <div v-if="activeHorizon === 'progress'" class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-black text-white">Your Progress</h2>
+          <span class="text-[11px] text-slate-400">Calculated from your logs, with no AI</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button
+            v-for="r in progressRanges"
+            :key="r.days"
+            type="button"
+            @click="progressDays = r.days"
+            class="py-2 rounded-lg text-[11px] font-bold border transition"
+            :class="progressDays === r.days ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'"
+          >
+            {{ r.label }}
+          </button>
+        </div>
+
+        <p v-if="!progress.from" class="text-xs text-slate-300">Log your first workout and your progress starts counting from there.</p>
+        <template v-else>
+          <div v-if="!progress.ready" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed">
+            You have {{ progress.daysLogged }} days of history. A fair comparison needs 8 weeks, so your first one will be ready on
+            <strong class="text-white">{{ prettyDate(progress.readyOn) }}</strong> if you keep logging. Here is what you have done so far.
+          </div>
+          <template v-else>
+            <p class="text-base font-black text-white leading-snug">{{ progressHeadline }}</p>
+            <p class="text-[11px] text-slate-400">
+              Your best sets from {{ prettyDate(progress.from) }} to {{ prettyDate(progress.thenTo) }}, against {{ prettyDate(progress.nowFrom) }} to today.
+              <template v-if="progressShortfall"> You have {{ Math.round(progress.daysLogged / 7) }} weeks of history, so this starts at your first log.</template>
+            </p>
+            <div v-if="progress.lifts.length" class="rounded-xl bg-slate-950 border border-slate-800 divide-y divide-slate-800">
+              <div v-for="x in shownProgressLifts" :key="x.name + x.then" class="px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white">{{ x.name }}</div>
+                  <div class="text-[11px] text-slate-400">{{ x.then }} → <span class="text-slate-100">{{ x.now }}</span></div>
+                </div>
+                <div v-if="x.lighterPlan" class="text-[11px] text-slate-400 shrink-0">Lighter plan</div>
+                <div v-else class="text-xs font-bold text-slate-100 shrink-0">{{ x.pct > 0 ? '▲ +' : (x.pct < 0 ? '▼ ' : '') }}{{ x.pct === 0 ? 'Same' : x.pct + '%' }}</div>
+              </div>
+            </div>
+            <button v-if="progress.lifts.length > 6" type="button" @click="showAllProgressLifts = !showAllProgressLifts" class="w-full py-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-300">
+              {{ showAllProgressLifts ? 'Show fewer' : `Show all ${progress.lifts.length} lifts` }}
+            </button>
+            <p v-if="progress.lifts.length" class="text-[11px] text-slate-400">Percentages are estimated strength for weighted lifts, and reps for bodyweight and band lifts. A lift appears only if you did it in both periods. "Lighter plan" means the app gave you less weight or fewer reps and you completed it, so it says nothing about your strength.</p>
+            <div class="rounded-xl bg-slate-950 border border-slate-800 divide-y divide-slate-800 text-xs">
+              <div class="px-3 py-2 flex justify-between gap-2"><span class="text-slate-300">Lifting days a week</span><span class="font-bold text-white">{{ progress.liftDaysPerWeek.then }} → {{ progress.liftDaysPerWeek.now }}</span></div>
+              <div v-if="progress.runPace" class="px-3 py-2 flex justify-between gap-2"><span class="text-slate-300">Average run pace (min/mile)</span><span class="font-bold text-white">{{ progress.runPace.then }} → {{ progress.runPace.now }}</span></div>
+              <div v-if="progress.rowSpeed" class="px-3 py-2 flex justify-between gap-2"><span class="text-slate-300">Average row speed (meters/min)</span><span class="font-bold text-white">{{ progress.rowSpeed.then }} → {{ progress.rowSpeed.now }}</span></div>
+            </div>
+          </template>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div v-for="x in progressTotals" :key="x.label" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div class="text-[11px] text-slate-400">{{ x.label }}</div>
+              <div class="text-base font-black text-white">{{ x.value }}</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">Totals since {{ prettyDate(progress.from) }}.</p>
+        </template>
+      </div>
+
       <!-- Pro Trainer Clipboard -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+      <div v-else class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-black text-white">Pro Trainer Coaching Assessment</h2>
-            <span class="text-[10px] font-mono text-emerald-400">🔗 Live Analysis • Auto-Synced to Hub</span>
+            <span class="text-[11px] text-slate-400">{{ reviewStatus }}</span>
           </div>
           <div class="flex items-center gap-1.5">
             <button
               type="button"
-              @click="generateProTrainerCoaching(true)"
-              :disabled="trainerAiLoading"
+              @click="activeHorizon === 'week' ? generateProTrainerCoaching(true) : generateBigPicture(true)"
+              :disabled="reviewLoading || (activeHorizon === 'big' && !bigPicture.ready)"
               class="text-[10px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold border border-slate-700 disabled:opacity-40"
             >
-              {{ trainerAiLoading ? 'Analyzing...' : '✨ Refresh Coach' }}
+              {{ reviewLoading ? 'Analyzing...' : '✨ Refresh Coach' }}
             </button>
             <span
+              v-if="activeHorizon === 'week'"
               class="text-xs px-2.5 py-1 rounded-lg border font-mono font-bold"
               :class="aiRecommendedMaxRpe !== null && Number(aiRecommendedMaxRpe) < 8.0 ? 'bg-amber-500/20 border-amber-400/50 text-amber-200' : 'bg-indigo-500/20 border-indigo-500/40 text-indigo-200'"
             >
@@ -106,16 +161,26 @@
 
         <div class="p-3 rounded-xl bg-slate-950/90 border border-indigo-500/30 space-y-2 text-xs">
           <div class="flex items-center justify-between text-[10px] font-mono text-indigo-300">
-            <span>🏋️‍♂️ COACH'S TAKE ({{ activeHorizon.toUpperCase() }})</span>
-            <button v-if="aiCoachingTake" type="button" @click="speakCoachTake(aiCoachingTake)" class="text-emerald-300 underline font-bold">🔊 Listen</button>
+            <span>🏋️‍♂️ COACH'S TAKE ({{ activeHorizon === 'week' ? 'THIS WEEK' : 'BIG PICTURE' }})</span>
+            <button v-if="shownTake" type="button" @click="speakCoachTake(shownTake)" class="text-emerald-300 underline font-bold">🔊 Listen</button>
           </div>
           <p class="text-slate-100 leading-relaxed whitespace-pre-line">
-            {{ aiCoachingTake || trainerSummary }}
+            {{ shownTake }}
           </p>
         </div>
 
+        <!-- Big Picture numbers: calculated by the app; the coach only explains them -->
+        <template v-if="activeHorizon === 'big'">
+          <div v-if="bigPicture.ready" class="grid grid-cols-3 gap-1.5 text-center">
+            <div v-for="x in bigPictureTiles" :key="x.label" class="p-2 rounded-xl bg-slate-950 border border-slate-800">
+              <div class="text-[10px] text-slate-400">{{ x.label }}</div>
+              <div class="text-sm font-black text-white">{{ x.value }}</div>
+            </div>
+          </div>
+        </template>
+
         <!-- Conditional Balance Pill Bar -->
-        <div v-if="hasLowerLegArmorFocus" class="grid grid-cols-3 gap-1.5 text-center font-mono">
+        <div v-else-if="hasLowerLegArmorFocus" class="grid grid-cols-3 gap-1.5 text-center font-mono">
           <div class="p-2 rounded-xl bg-slate-950 border border-slate-800">
             <div class="text-[10px] text-slate-400">Calf Sets</div>
             <div class="text-sm font-black text-white">{{ balanceStats.calfSets }}</div>
@@ -629,14 +694,21 @@
   </div>
 
   <script>
-    const { createApp, ref, computed, onMounted } = Vue;
+    const { createApp, ref, computed, watch, onMounted } = Vue;
     createApp({
       setup() {
+        // Local calendar date; toISOString() would already be tomorrow in the evening
+        function localIso(offsetDays = 0) {
+          const d = new Date();
+          d.setDate(d.getDate() + offsetDays);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
         const activeSubTab = ref('trainer');
-        const activeHorizon = ref('7d');
+        const activeHorizon = ref('week');
         const strengthLogs = ref([]);
         const cardioLogs = ref([]);
         const saunaLogs = ref([]);
+        const activityLogs = ref([]);
         const coachCtx = ref({});
         const followUpQuestion = ref('');
         const followUpAnswer = ref('');
@@ -652,12 +724,12 @@
         ];
 
         const horizons = [
-          { id: '7d', label: 'Past 7 Days (RPE)' },
-          { id: '6w', label: '6–8 Week Trends' },
-          { id: '12w', label: '3-Month Macro' }
+          { id: 'week', label: 'This Week' },
+          { id: 'big', label: 'Big Picture' },
+          { id: 'progress', label: 'Progress' }
         ];
 
-        const todayIso = computed(() => new Date().toISOString().slice(0, 10));
+        const todayIso = ref(localIso());
 
         const aiRecommendedMaxRpe = ref(null);
         const aiCardioSwapDirective = ref('');
@@ -684,7 +756,7 @@
 
         const baseComputedTargetRpe = computed(() => {
           if (!strengthLogs.value.length) return 8.0;
-          const recent = strengthLogs.value.slice(-15);
+          const recent = strengthLogs.value.slice(0, 15); // newest first
           const avg = recent.reduce((acc, item) => acc + (Number(item.rpe) || 8), 0) / recent.length;
           if (avg < 7.4) return 8.5;
           if (avg >= 8.9) return 7.5;
@@ -825,10 +897,189 @@
           return `You're right in the productive sweet spot—averaging RPE ${avgR} across ${r7.sets} sets this week with ${r7.saunaMins} minutes of sauna recovery. Your split is balanced (${upperSets} upper / ${lowerSets} lower / ${coreSets} core), though ${weakestGroup} volume is slightly lighter, so I'll give that extra priority in your upcoming circuit.${injuryAccountabilityNote}${latestNote}`;
         });
 
+        // =====================================================================
+        // SAVED REVIEWS: each view keeps its own text, date and reason to refresh
+        // =====================================================================
+        const reviews = ref({});
+        const bigAiLoading = ref(false);
+        const BIG_PICTURE_DAYS = 28;
+        const triedAi = {}; // one automatic attempt per view and event, so an outage cannot loop
+
+        const eventKey = computed(() => window.BasementEngine.trainingEventKey({
+          ctx: coachCtx.value, logs: strengthLogs.value, cardio: cardioLogs.value, activities: activityLogs.value
+        }));
+        const goalKey = computed(() => coachCtx.value.primaryGoal?.title || '');
+
+        function saveReview(view, text, key, source) {
+          reviews.value = { ...reviews.value, [view]: { text, key, source, at: new Date().toISOString(), date: localIso() } };
+          window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.TRAINER_REVIEWS, reviews.value);
+          window.BasementDB.syncTrainerReviewsToCloud(reviews.value);
+        }
+
+        function workoutInProgress() {
+          const p = window.BasementDB.readJson('basement_active_circuit_progress', null);
+          return Boolean(p && p.date === localIso());
+        }
+
+        function hasAi() {
+          return Boolean(window.BasementAI && window.BasementAI.hasApiKey());
+        }
+
+        // A built-in summary is replaced by the AI's as soon as the AI can be tried again
+        function needsAiRetry(view, key) {
+          return reviews.value[view]?.source === 'local' && hasAi() && triedAi[view] !== key;
+        }
+
+        function weekReviewIsDue() {
+          if (!strengthLogs.value.length && !cardioLogs.value.length) return false;
+          if (workoutInProgress()) return false;
+          return reviews.value.week?.key !== eventKey.value || needsAiRetry('week', eventKey.value);
+        }
+
+        function bigPictureIsDue() {
+          if (!bigPicture.value.ready || workoutInProgress()) return false;
+          const r = reviews.value.big;
+          if (!r || r.key !== goalKey.value || needsAiRetry('big', goalKey.value)) return true;
+          const trainedSince = [...strengthLogs.value, ...cardioLogs.value].some((l) => (l.date || '') > r.date);
+          return trainedSince && r.date <= localIso(-BIG_PICTURE_DAYS);
+        }
+
+        const categoryOf = (() => {
+          const seen = {};
+          return (name) => (seen[name] ??= liftCategory(name));
+          function liftCategory(name) {
+            const hit = window.BasementExercises?.findByName(window.BasementEngine.resolveCanonicalLiftName(name));
+            if (hit) return hit.category;
+            const n = String(name).toLowerCase();
+            if (/squat|lunge|deadlift|rdl|calf|hip|glute|leg|tibialis/.test(n)) return 'Lower';
+            if (/plank|crunch|sit-up|dead bug|core|hollow/.test(n)) return 'Core';
+            return /press|row|raise|curl|triceps|fly|pull|push/.test(n) ? 'Upper' : '';
+          }
+        })();
+
+        const bigPicture = computed(() => window.BasementEngine.summarizeBigPicture({
+          logs: strengthLogs.value, cardio: cardioLogs.value, todayIso: todayIso.value, categoryOf
+        }));
+
+        const bigPictureTiles = computed(() => {
+          const b = bigPicture.value;
+          return [
+            { label: 'Lifting days/wk', value: b.liftDaysPerWeek },
+            { label: 'Cardio/wk', value: b.cardioPerWeek },
+            { label: 'Avg effort', value: b.avgRpe ? `RPE ${b.avgRpe}` : '—' },
+            { label: 'Upper sets', value: b.split.upper },
+            { label: 'Lower sets', value: b.split.lower },
+            { label: 'Core sets', value: b.split.core },
+            { label: 'Lifts up', value: b.up },
+            { label: 'Lifts flat', value: b.flat },
+            { label: 'Lifts down', value: b.down }
+          ];
+        });
+
+        const bigPictureSummary = computed(() => {
+          const b = bigPicture.value;
+          if (!b.ready) {
+            return b.readyOn
+              ? `You have ${b.daysLogged} days of history. This view needs 3 weeks to say anything fair about trends, so it starts on ${prettyDate(b.readyOn)}.`
+              : 'Log your first workout to start this view. It needs 3 weeks of history.';
+          }
+          const best = b.lifts[0];
+          const stuck = b.lifts.filter((x) => !x.lighterPlan && x.pct <= 0).slice(0, 2).map((x) => x.name);
+          const low = Object.entries(b.split).sort((x, y) => x[1] - y[1])[0][0];
+          return [
+            `Over the last ${b.weeks} weeks you lifted ${b.liftDaysPerWeek} days a week.`,
+            b.lifts.length ? `Of the ${b.lifts.length} lifts you repeated, ${b.up} went up, ${b.flat} held steady and ${b.down} went down.${b.lighterPlan ? ` The app planned lighter weights for ${b.lighterPlan}, so those say nothing about your strength.` : ''}` : 'You have not repeated a lift often enough yet to compare it.',
+            best && best.pct > 0 && !best.lighterPlan ? `Best gain: ${best.name}, ${best.then} to ${best.now}.` : '',
+            stuck.length ? `Not moving yet: ${stuck.join(' and ')}.` : '',
+            `Your ${low} body`.replace('core body', 'core') + ' had the fewest sets.'
+          ].filter(Boolean).join(' ');
+        });
+
+        async function generateBigPicture(force = false) {
+          if (bigAiLoading.value || !bigPicture.value.ready) return;
+          const key = goalKey.value;
+          let text = '';
+          if (hasAi()) {
+            triedAi.big = key;
+            bigAiLoading.value = true;
+            try {
+              const { ready, ...facts } = bigPicture.value;
+              const res = await window.BasementAI.generateText({
+                prompt: `You are a sharp, honest personal trainer reviewing your client's longer-term trend. The app calculated the numbers below; do not calculate or invent any others.
+Client goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (week ${coachCtx.value.primaryGoal?.currentWeek || 1} of ${coachCtx.value.primaryGoal?.durationWeeks || 6})
+Calculated trend (up to 90 days; each lift compares the first third of the period with the last third): ${JSON.stringify({ ...facts, lifts: facts.lifts.slice(0, 25) })}
+Injuries: ${JSON.stringify(allHistoricalInjuries.value.map((i) => ({ name: i.name, region: i.region, date: i.createdAt, expires: i.expiresAt })))}
+Write 4-5 plain sentences with no markdown: what is improving, what has stalled, (lifts marked lighterPlan were done with less weight because the app planned it, so never call them a loss of strength), whether the balance of upper, lower and core suits the goal, how consistent they have been, and the one change that matters most for the next month. If the numbers are too thin to support a point, say so. Do not set or suggest an RPE limit; the weekly review does that.`,
+                timeoutMs: 15000
+              });
+              if (res.ok && res.text) text = String(res.text).trim();
+            } catch (_e) {} finally {
+              bigAiLoading.value = false;
+            }
+          }
+          saveReview('big', text || bigPictureSummary.value, key, text ? 'ai' : 'local');
+          if (force) {
+            syncToast.value = text ? '✓ Big Picture refreshed' : 'Used local summary (AI unavailable)';
+            setTimeout(() => { syncToast.value = ''; }, 2400);
+          }
+        }
+
+        const reviewLoading = computed(() => (activeHorizon.value === 'big' ? bigAiLoading.value : trainerAiLoading.value));
+        const shownTake = computed(() => {
+          if (activeHorizon.value !== 'big') return aiCoachingTake.value || trainerSummary.value;
+          const r = reviews.value.big;
+          return bigPicture.value.ready && r?.source === 'ai' ? r.text : bigPictureSummary.value;
+        });
+        const reviewStatus = computed(() => {
+          const big = activeHorizon.value === 'big';
+          const r = reviews.value[big ? 'big' : 'week'];
+          const rule = big ? 'refreshes every 4 weeks or with a new goal' : 'refreshes after each workout';
+          return r ? `Updated ${prettyDate(r.date)} • ${rule}` : rule[0].toUpperCase() + rule.slice(1);
+        });
+
+        watch(activeHorizon, (view) => { if (view === 'big' && bigPictureIsDue()) generateBigPicture(false); });
+
+        // =====================================================================
+        // PROGRESS: 6 MONTHS / 1 YEAR / ALL TIME
+        // =====================================================================
+        const progressRanges = [{ days: 182, label: '6 Months' }, { days: 365, label: '1 Year' }, { days: 0, label: 'All Time' }];
+        const progressDays = ref(182);
+        const showAllProgressLifts = ref(false);
+        const progress = computed(() => window.BasementEngine.summarizeProgress({
+          logs: strengthLogs.value, cardio: cardioLogs.value, todayIso: todayIso.value, days: progressDays.value
+        }));
+        const progressShortfall = computed(() => progressDays.value > 0 && progress.value.daysLogged < progressDays.value - 14);
+        const shownProgressLifts = computed(() => (showAllProgressLifts.value ? progress.value.lifts : progress.value.lifts.slice(0, 6)));
+        const progressHeadline = computed(() => {
+          const all = progress.value.lifts;
+          const lifts = all.filter((x) => !x.lighterPlan);
+          if (all.length && !lifts.length) return 'Your recent plans were lighter than before, so there is no fair strength comparison yet.';
+          if (!lifts.length) return 'No lift was repeated in both periods yet, so there is no strength comparison.';
+          const up = lifts.filter((x) => x.pct > 0).length;
+          return `${up} of ${lifts.length} lifts ${up === 1 ? 'is' : 'are'} stronger than ${progress.value.windowWeeks > 1 ? 'when this period began' : 'before'}.`;
+        });
+        const progressTotals = computed(() => {
+          const t = progress.value.totals;
+          return [
+            { label: 'Lifting days', value: t.liftDays.toLocaleString() },
+            { label: 'Sets', value: t.sets.toLocaleString() },
+            { label: 'Total pounds lifted', value: Math.round(t.pounds).toLocaleString() },
+            t.miles > 0
+              ? { label: 'Miles run or walked', value: t.miles.toLocaleString() }
+              : { label: 'Cardio sessions', value: t.cardioSessions.toLocaleString() }
+          ];
+        });
+
+        function prettyDate(iso) {
+          return iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        }
+
         async function generateProTrainerCoaching(force = false) {
           if (trainerAiLoading.value) return;
-          if (!window.BasementAI || !window.BasementAI.hasApiKey()) {
+          const key = eventKey.value;
+          if (!hasAi()) {
             aiCoachingTake.value = trainerSummary.value;
+            saveReview('week', aiCoachingTake.value, key, 'local');
             publishDirectives(false);
             if (force) {
               syncToast.value = 'Used local summary (no Gemini API key set)';
@@ -836,6 +1087,7 @@
             }
             return;
           }
+          triedAi.week = key;
           trainerAiLoading.value = true;
           try {
             const r7 = rollup7d.value;
@@ -859,7 +1111,7 @@
                 : `${c.duration}m, ${c.distance ?? 0}mi @ ${c.incline ?? 0}% incline, RPE ${c.rpe}`;
               return `${c.date}: ${c.modality}${src} ${detail}${aiRec}`;
             };
-            const recentLifts = strengthLogs.value.slice(0, 15).map(formatLiftWithAudit).join('; ');
+            const recentLifts = strengthLogs.value.filter((l) => (l.date || '') >= localIso(-7)).slice(0, 90).map(formatLiftWithAudit).join('; ');
             const recentCardioAudit = cardioLogs.value.slice(0, 8).map(formatCardioWithAudit).join('; ') || 'None';
             const injuryHistorySummary = allHistoricalInjuries.value.map((inj) => ({
               name: inj.name,
@@ -877,7 +1129,7 @@
 
             const prompt = `You are a sharp, accountable, encouraging personal trainer talking directly to your athlete (do NOT just recite raw stats—interpret what is going well, spot hidden fatigue or imbalances, take honest accountability if a past or active injury was linked to prior workout fatigue/overload, and give 2 concrete coaching adjustments for this week).
 Athlete Anthropometrics & Age Profile: ${athleteBio.descriptor} (${athleteBio.longevityNotes.join('; ') || 'standard longevity & joint-health focus'})
-Horizon selected: ${activeHorizon.value}
+Scope: this is the weekly review. Judge the past 7 days as a whole; one unusually hard or easy session is not a trend.
 Primary Goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (Week ${coachCtx.value.primaryGoal?.currentWeek || 1}/${coachCtx.value.primaryGoal?.durationWeeks || 6}, Phase: ${coachCtx.value.mesocyclePhase || 'Accumulation'})
 7-Day Summary: ${r7.sets} sets, ${r7.tonnage} lb tonnage, Avg RPE ${r7.avgRpe}, ${r7.runMiles} mi run/walk, ${r7.rowMins} min row, ${r7.saunaMins} min sauna.
 42-Day Summary: ${r42.sets} sets, Avg RPE ${r42.avgRpe}, ${r42.runMiles} mi run/walk, ${r42.rowMins} min row.
@@ -923,6 +1175,7 @@ Return ONLY valid JSON with these exact keys:
               aiCardioSwapDirective.value = (parsed && parsed.cardioSwapDirective)
                 ? String(parsed.cardioSwapDirective).trim()
                 : extractCardioDirectiveFromProse(prose);
+              saveReview('week', prose, key, 'ai');
               publishDirectives(true);
               if (force) {
                 syncToast.value = `✓ Coach Refreshed (${res.model})`;
@@ -930,6 +1183,7 @@ Return ONLY valid JSON with these exact keys:
               }
             } else {
               aiCoachingTake.value = trainerSummary.value;
+              saveReview('week', aiCoachingTake.value, key, 'local');
               publishDirectives(false);
               if (force) {
                 syncToast.value = `Used local summary (${res.reason || 'AI unavailable'})`;
@@ -940,6 +1194,7 @@ Return ONLY valid JSON with these exact keys:
             aiCoachingTake.value = trainerSummary.value;
             aiRecommendedMaxRpe.value = Number(rollup7d.value.avgRpe) >= 8.9 ? 7.5 : null;
             aiCardioSwapDirective.value = extractCardioDirectiveFromProse(aiCoachingTake.value);
+            saveReview('week', aiCoachingTake.value, key, 'local');
             publishDirectives();
           } finally {
             trainerAiLoading.value = false;
@@ -947,9 +1202,7 @@ Return ONLY valid JSON with these exact keys:
         }
 
         function computeWindowRollup(days) {
-          const cut = new Date();
-          cut.setDate(cut.getDate() - days);
-          const cutIso = cut.toISOString().slice(0, 10);
+          const cutIso = localIso(-days);
           const s = strengthLogs.value.filter((x) => (x.date || '') >= cutIso);
           const c = cardioLogs.value.filter((x) => (x.date || '') >= cutIso);
           const sa = saunaLogs.value.filter((x) => (x.date || '') >= cutIso);
@@ -1344,16 +1597,18 @@ Sport/Life Load (7d): ${JSON.stringify(compiledModel.value?.sportLifeLoad || {})
           return showAllCorrelations.value ? allCorrelationsList.value : allCorrelationsList.value.slice(0, 2);
         });
 
+        let auditTried = false; // one automatic attempt per page load, so an outage cannot loop
         function shouldRunScheduledMonthlyCorrelationScan() {
           const totalLogs = strengthLogs.value.length + cardioLogs.value.length + saunaLogs.value.length + allHistoricalInjuries.value.length;
           if (totalLogs < 4) return false;
           const cache = correlationCacheState.value;
-          if (!cache || !cache.lastScannedAt || !Array.isArray(cache.findings) || cache.findings.length === 0) {
-            return true;
-          }
+          if (!cache || !cache.lastScannedAt) return !auditTried;
           const daysSinceScan = (Date.now() - new Date(cache.lastScannedAt).getTime()) / 86400000;
-          const newLogsSinceScan = totalLogs - (Number(cache.logCountAtScan) || 0);
-          return daysSinceScan >= 30 || newLogsSinceScan >= 20;
+          // Older saves counted every logged set, so they rely on the 30 days alone
+          const newWorkouts = cache.workoutCountAtScan == null
+            ? 0
+            : window.BasementEngine.countWorkouts(strengthLogs.value, cardioLogs.value) - Number(cache.workoutCountAtScan);
+          return (daysSinceScan >= 30 || newWorkouts >= 20) && !auditTried;
         }
 
         async function runDeepCorrelationAudit(force = false) {
@@ -1369,6 +1624,7 @@ Sport/Life Load (7d): ${JSON.stringify(compiledModel.value?.sportLifeLoad || {})
             return;
           }
 
+          auditTried = true;
           correlationScanLoading.value = true;
           try {
             const strengthDigest = strengthLogs.value.slice(0, 90).map((l) => ({
@@ -1450,6 +1706,7 @@ Return ONLY valid JSON:
                 const payload = {
                   lastScannedAt: new Date().toISOString(),
                   logCountAtScan: totalLogs,
+                  workoutCountAtScan: window.BasementEngine.countWorkouts(strengthLogs.value, cardioLogs.value),
                   findings: parsed.findings.slice(0, 6)
                 };
                 correlationCacheState.value = payload;
@@ -1522,6 +1779,7 @@ Return ONLY valid JSON:
               targetRpeCap: Number(effectiveCap),
               hasActiveRpeCap: Number(effectiveCap) < 8.0,
               coachTakeSummary: activeProse,
+              coachTakeKey: reviews.value.week?.key || '',
               recoveryFocus: aiRecoveryFocus.value || '',
               cardioSwapDirective: effectiveCardioSwap,
               earlyWarningKeywords,
@@ -1546,6 +1804,9 @@ Return ONLY valid JSON:
           strengthLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.LOGS, []);
           cardioLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.CARDIO_LOGS, []);
           saunaLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.SAUNA_LOGS, []);
+          activityLogs.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.ACTIVITY_LOGS, []);
+          reviews.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_REVIEWS, null) || {};
+          todayIso.value = localIso();
           trainerNotes.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_NOTES, []);
           coachCtx.value = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.COACH_CONTEXT, window.BasementDB.DEFAULT_COACH_CONTEXT);
           const cachedCorr = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.CORRELATION_CACHE, null);
@@ -1559,6 +1820,8 @@ Return ONLY valid JSON:
             if (existingDir.coachTakeSummary && !aiCoachingTake.value) {
               aiCoachingTake.value = existingDir.coachTakeSummary;
             }
+            // Another device may have written a newer weekly review
+            if (reviews.value.week?.text && !trainerAiLoading.value) aiCoachingTake.value = reviews.value.week.text;
             if (!hasRecentLocalCoachRefresh) {
               const rawCap = (existingDir.targetRpeCap !== null && existingDir.targetRpeCap !== undefined)
                 ? Number(existingDir.targetRpeCap)
@@ -1581,7 +1844,8 @@ Return ONLY valid JSON:
           publishDirectives(!fromStorageEvent);
           aiNumbersExplanationText.value = '';
           if (showExplainNumbersDrawer.value) generateNumbersExplanationAi(false);
-          if (notify || !aiCoachingTake.value) generateProTrainerCoaching(notify);
+          if (notify || weekReviewIsDue()) generateProTrainerCoaching(notify);
+          if (activeHorizon.value === 'big' && bigPictureIsDue()) generateBigPicture(false);
           if (shouldRunScheduledMonthlyCorrelationScan()) {
             runDeepCorrelationAudit(false);
           }
@@ -1786,36 +2050,6 @@ Trainer Notes: ${recentNotes}`,
           setTimeout(() => { syncToast.value = ''; }, 2400);
         }
 
-        function seedDemoLogs() {
-          if (!window.BasementDB) return;
-          const d = (offset) => {
-            const dt = new Date();
-            dt.setDate(dt.getDate() - offset);
-            return dt.toISOString().slice(0, 10);
-          };
-          const demoStrength = [
-            { id: 'd1', date: d(14), exercise: 'Goblet Squat', weight: 45, reps: 10, rpe: 7.5 },
-            { id: 'd2', date: d(10), exercise: 'Goblet Squat', weight: 50, reps: 10, rpe: 8.0 },
-            { id: 'd3', date: d(5), exercise: 'Goblet Squat', weight: 50, reps: 12, rpe: 8.2 },
-            { id: 'd4', date: d(5), exercise: 'Seated Calf Raise', weight: 50, reps: 15, rpe: 8.0 },
-            { id: 'd5', date: d(2), exercise: 'Flat Dumbbell Bench Press', weight: 45, reps: 10, rpe: 8.0 },
-            { id: 'd6', date: d(2), exercise: 'Banded Clamshell', weight: 0, bandLevel: 'Green (Med)', reps: 15, rpe: 7.5 }
-          ];
-          const demoCardio = [
-            { id: 'c1', date: d(6), modality: 'Rowing', duration: 30, resistance: 15, meters: 6200, rpe: 7.5 },
-            { id: 'c2', date: d(3), modality: 'Treadmill Run', duration: 30, distance: 3.2, incline: 1.0, rpe: 8.0 }
-          ];
-          const demoSauna = [
-            { id: 's1', date: d(6), duration: 20, type: 'Traditional', timing: 'Post-Row' },
-            { id: 's2', date: d(2), duration: 20, type: 'Traditional', timing: 'Post-Lift' }
-          ];
-          window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.LOGS, demoStrength);
-          window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.CARDIO_LOGS, demoCardio);
-          window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.SAUNA_LOGS, demoSauna);
-          window.BasementDB.notifyFrames('storage');
-          refreshData(true);
-        }
-
         onMounted(async () => {
           if (window.BasementAuthGuard) {
             const ok = await window.BasementAuthGuard.requireAuthenticatedModule();
@@ -1831,6 +2065,8 @@ Trainer Notes: ${recentNotes}`,
 
         return {
           activeSubTab, subTabs, activeHorizon, horizons, todayIso,
+          reviews, reviewLoading, reviewStatus, shownTake, bigPicture, bigPictureTiles, bigPictureSummary, generateBigPicture,
+          progressRanges, progressDays, progress, progressHeadline, progressShortfall, progressTotals, shownProgressLifts, showAllProgressLifts, prettyDate,
           targetRpe, aiRecommendedMaxRpe, hasLowerLegArmorFocus, balanceStats, trainerSummary, aiCoachingTake, trainerAiLoading, generateProTrainerCoaching, speakCoachTake,
           strengthLogs, cardioLogs, saunaLogs, coachCtx, allHistoricalInjuries, injuryLeadUpInsights,
           followUpQuestion, followUpAnswer, isListeningQa, submitFollowUp, toggleQaMic,
@@ -1841,7 +2077,7 @@ Trainer Notes: ${recentNotes}`,
           compiledModel, topMuscleLedgerBars, rollup7d, rollup42d, availableE1rmExercises, selectedE1rmExercise,
           e1rmPoints, e1rmStats, e1rmPlateauAdvice, e1rmSvgCoords, e1rmSvgPolyline,
           correlationCacheState, correlationScanLoading, allCorrelationsList, displayedCorrelations, showAllCorrelations, runDeepCorrelationAudit,
-          seedDemoLogs, refreshData, syncToast
+          refreshData, syncToast
         };
       }
     }).mount('#app');

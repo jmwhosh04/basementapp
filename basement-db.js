@@ -23,7 +23,8 @@
     CUSTOM_CATALOG: 'basement_custom_catalog',
     TRAINER_DIRECTIVES: 'basement_trainer_directives',
     TRAINER_NOTES: 'basement_trainer_notes',
-    CORRELATION_CACHE: 'basement_ai_correlations_v1'
+    CORRELATION_CACHE: 'basement_ai_correlations_v1',
+    TRAINER_REVIEWS: 'basement_trainer_reviews_v1'
   };
 
   const TOMBSTONE_KEY = 'basement_deleted_ids_v1';
@@ -582,7 +583,8 @@
       saunaLogs: readJson(STORAGE_KEYS.SAUNA_LOGS, []),
       trainerDirectives: readJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null),
       trainerNotes: readJson(STORAGE_KEYS.TRAINER_NOTES, []),
-      correlationCache: readJson(STORAGE_KEYS.CORRELATION_CACHE, null)
+      correlationCache: readJson(STORAGE_KEYS.CORRELATION_CACHE, null),
+      trainerReviews: readJson(STORAGE_KEYS.TRAINER_REVIEWS, null)
     };
     writeJson(_userSnapshotKey(userId), payload);
   }
@@ -599,14 +601,17 @@
       writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, snap.trainerDirectives || null);
       writeJson(STORAGE_KEYS.TRAINER_NOTES, Array.isArray(snap.trainerNotes) ? snap.trainerNotes : []);
       writeJson(STORAGE_KEYS.CORRELATION_CACHE, snap.correlationCache || null);
+      writeJson(STORAGE_KEYS.TRAINER_REVIEWS, snap.trainerReviews || null);
     } else {
       writeJson(STORAGE_KEYS.COACH_CONTEXT, DEFAULT_COACH_CONTEXT);
       writeJson(STORAGE_KEYS.LOGS, []);
       writeJson(STORAGE_KEYS.CARDIO_LOGS, []);
+      writeJson(STORAGE_KEYS.ACTIVITY_LOGS, []);
       writeJson(STORAGE_KEYS.SAUNA_LOGS, []);
       writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null);
       writeJson(STORAGE_KEYS.TRAINER_NOTES, []);
       writeJson(STORAGE_KEYS.CORRELATION_CACHE, null);
+      writeJson(STORAGE_KEYS.TRAINER_REVIEWS, null);
     }
   }
 
@@ -620,6 +625,7 @@
       STORAGE_KEYS.TRAINER_DIRECTIVES,
       STORAGE_KEYS.TRAINER_NOTES,
       STORAGE_KEYS.CORRELATION_CACHE,
+      STORAGE_KEYS.TRAINER_REVIEWS,
       'basement_active_circuit_progress',
       'basement_active_modified_circuit_v1',
       'basement_active_ai_circuit_v1',
@@ -632,20 +638,30 @@
     });
   }
 
+  const PAGE_SIZE = 1000;
+
   async function _fetchRowsByUserId(client, tableName, userId) {
+    const rows = [];
     try {
-      const { data, error } = await client
-        .from(tableName)
-        .select('*')
-        .eq('user_id', userId);
-      if (error) {
-        console.warn(`${tableName} select error:`, error.message);
-        return [];
+      // Supabase returns at most 1,000 rows per request, so read page by page
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await client
+          .from(tableName)
+          .select('*')
+          .eq('user_id', userId)
+          .order(tableName === 'user_state' ? 'key' : 'id')
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) {
+          console.warn(`${tableName} select error:`, error.message);
+          return rows;
+        }
+        const page = Array.isArray(data) ? data : [];
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) return rows;
       }
-      return Array.isArray(data) ? data : [];
     } catch (e) {
       console.warn(`${tableName} fetch exception:`, e);
-      return [];
+      return rows;
     }
   }
 
@@ -812,6 +828,17 @@
           writeJson(STORAGE_KEYS.CORRELATION_CACHE, corrRow.value);
         }
 
+        const revRow = stateRows.find((r) => r.key === 'trainer_reviews');
+        if (revRow && revRow.value && typeof revRow.value === 'object') {
+          // Newest wins, separately for each view
+          const localRev = readJson(STORAGE_KEYS.TRAINER_REVIEWS, null) || {};
+          const merged = { ...revRow.value };
+          Object.keys(localRev).forEach((k) => {
+            if (String(localRev[k]?.at || '') > String(merged[k]?.at || '')) merged[k] = localRev[k];
+          });
+          writeJson(STORAGE_KEYS.TRAINER_REVIEWS, merged);
+        }
+
         const strengthRows = await _fetchRowsByUserId(client, 'strength_logs', userId);
         const cloudLogs = strengthRows.map(_normalizeStrengthRow).filter(Boolean);
         const localLogs = readJson(STORAGE_KEYS.LOGS, []);
@@ -972,6 +999,23 @@
     );
     if (error) {
       console.warn('user_state (ai_correlations) upsert error:', error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }
+
+  async function syncTrainerReviewsToCloud(reviews) {
+    const user = getCurrentUser();
+    if (!user || !user.id || !reviews) return { ok: false };
+    saveUserCacheSnapshot(user.id);
+    const client = getSupabaseClient();
+    if (!client) return { ok: false };
+    const { error } = await client.from('user_state').upsert(
+      { user_id: user.id, key: 'trainer_reviews', value: reviews, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,key' }
+    );
+    if (error) {
+      console.warn('user_state (trainer_reviews) upsert error:', error.message);
       return { ok: false, error: error.message };
     }
     return { ok: true };
@@ -1250,6 +1294,8 @@
     if (dir) await syncTrainerDirectivesToCloud(dir);
     const corr = readJson(STORAGE_KEYS.CORRELATION_CACHE, null);
     if (corr) await syncCorrelationCacheToCloud(corr);
+    const reviews = readJson(STORAGE_KEYS.TRAINER_REVIEWS, null);
+    if (reviews) await syncTrainerReviewsToCloud(reviews);
     const logs = readJson(STORAGE_KEYS.LOGS, []);
     const cardio = readJson(STORAGE_KEYS.CARDIO_LOGS, []);
     const sauna = readJson(STORAGE_KEYS.SAUNA_LOGS, []);
@@ -1381,6 +1427,7 @@
       if (prevUserId && prevUserId !== nextUserId) {
         saveUserCacheSnapshot(prevUserId);
         _hydratedUserId = null;
+        clearActiveUserLocalState(); // saved circuits and pending deletions belong to the last user too
       }
 
       _session = nextSession;
@@ -1732,7 +1779,9 @@
     if (sleepHrs !== null && sleepHrs > 0 && sleepHrs < 6.5) fatigueScore += 12;
     fatigueScore = Math.max(0, Math.min(100, Math.round(fatigueScore)));
 
-    const shouldAutoDeload = fatigueScore >= 68 || (logs7d.length >= 4 && avgRpe7d >= 8.9);
+    // Hard effort steps down in two stages: a 7-day average of 8.9+ caps the next session
+    // at RPE 7.5 (buildSessionEffortGameplan); keeping it up over 3+ lifting days deloads.
+    const sustainedHardEffort = avgRpe7d >= 8.9 && new Set(logs7d.map((l) => l.date)).size >= 3;
     const deloadReasons = [];
     if (avgRpe7d >= 8.9) deloadReasons.push(`7d avg RPE ${avgRpe7d}`);
     if (acwrStatus !== 'insufficient_history' && peakAcwr >= 1.4) deloadReasons.push(`ACWR spike ${peakAcwr}`);
@@ -1808,7 +1857,7 @@
         deloadReasons.push(`recent sport/life load (${act7d.length} session(s))`);
       }
     }
-    const finalShouldAutoDeload = fatigueScore >= 68 || (logs7d.length >= 4 && avgRpe7d >= 8.9);
+    const finalShouldAutoDeload = fatigueScore >= 68 || sustainedHardEffort;
 
     return {
       todayIso,
@@ -1875,6 +1924,7 @@
     syncSharedGeminiKeyToCloud,
     syncTrainerDirectivesToCloud,
     syncCorrelationCacheToCloud,
+    syncTrainerReviewsToCloud,
     syncLogsToCloud,
     syncCustomCatalogItemToCloud,
     pushAllToCloud,

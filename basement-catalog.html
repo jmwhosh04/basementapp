@@ -271,13 +271,20 @@
           if (!remoteDbList.value.length) return [];
           const q = (photoSearchQuery.value || activeExercise.value?.name || '').trim().toLowerCase();
           if (!q) return remoteDbList.value.slice(0, 16);
-          const words = q.split(/\s+/).filter(w => w.length > 2);
+          // Compare word stems, so "abduction" finds "Thigh Abductor"
+          const stem = (w) => (w.length > 5 ? w.replace(/(ions?|ors?|ing|s)$/, '') : w);
+          const words = q.split(/\s+/).filter(w => w.length > 2).map(stem);
+          const score = (item) => {
+            const nm = String(item.name || '').toLowerCase();
+            const muscles = (item.primaryMuscles || []).join(' ').toLowerCase();
+            return (nm.includes(q) ? 100 : 0) + words.reduce((n, w) => n + (nm.includes(w) ? 10 : (muscles.includes(w) ? 1 : 0)), 0);
+          };
           return remoteDbList.value
-            .filter(item => {
-              const nm = String(item.name || '').toLowerCase();
-              return nm.includes(q) || words.some(w => nm.includes(w));
-            })
-            .slice(0, 20);
+            .map(item => ({ item, s: score(item) }))
+            .filter(x => x.s > 0)
+            .sort((a, b) => b.s - a.s)
+            .slice(0, 20)
+            .map(x => x.item);
         });
 
         const openExerciseDetail = (ex) => {

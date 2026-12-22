@@ -13,7 +13,7 @@ Reference for the Supabase tables, access rules, `localStorage` keys and sync be
 | `public.sauna_logs` | `(user_id, id)` | Owner only | Sauna duration, type and timing |
 | `public.trainer_notes` | `(user_id, id)` | Owner only | Check-ins (`pre_workout`) and debriefs (`post_workout`) |
 | `public.activity_logs` | `(user_id, id)` | Owner only | Dated sport/life load, kept apart from strength set counts |
-| `public.user_state` | `(user_id, key)` | Owner only | JSON state: `coach_context`, `trainer_directives`, `ai_correlations` |
+| `public.user_state` | `(user_id, key)` | Owner only | JSON state: `coach_context`, `trainer_directives`, `ai_correlations`, `trainer_reviews` |
 | `public.custom_catalog` | `(owner_id, id)` | Signed-in users read shared rows; owner writes | Custom and AI-resolved exercises, photos and cues |
 | `public.app_config` | `(key)` | Signed-in users read; insert/update only for `gemini_api_key` | Household Gemini key |
 
@@ -59,6 +59,7 @@ AI exercise photos upload to the `exercise-images` storage bucket under `<user i
 | `basement_coach_context` | `user_state` `coach_context` | Cloud, over local, over `DEFAULT_COACH_CONTEXT`; then `syncGoalBlockWeek()` runs |
 | `basement_trainer_directives` | `user_state` `trainer_directives` | Newest by `updatedAt`; a newer local copy is re-uploaded. Every write must set `updatedAt` |
 | `basement_ai_correlations_v1` | `user_state` `ai_correlations` | Cloud |
+| `basement_trainer_reviews_v1` | `user_state` `trainer_reviews` | Newest by `at`, separately for `week` and `big` |
 | `basement_logs`, `basement_cardio_logs`, `basement_activity_logs`, `basement_sauna_logs`, `basement_trainer_notes` | Matching log table | Merged by `id`: cloud wins for a shared `id`, local-only rows are kept, deleted IDs are skipped |
 | `basement_custom_catalog` | `custom_catalog` (own and shared rows) | Merged by exercise `name`; cloud fields win |
 | `basement_gemini_api_key` | `app_config` `gemini_api_key` | Cloud, when present |
@@ -73,7 +74,6 @@ AI exercise photos upload to the `exercise-images` storage bucket under `<user i
 
 | Gap | Effect |
 | :--- | :--- |
-| Rows load in one request, with no paging or sort order | Supabase returns 1,000 rows per request by default. Past that, a new device can miss sets with no warning. Fix this before any user reaches 1,000 strength sets |
 | Cloud wins for logs with the same `id` | An edit that failed to upload is replaced by the older cloud copy on reload |
 | Sign-out clears deleted IDs | A deletion that has not synced can come back |
 | Sign-out keeps the Gemini key on the device | The next person using that browser can still use the key |

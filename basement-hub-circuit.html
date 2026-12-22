@@ -1024,7 +1024,7 @@
                   @click="adoptDiscoveryExercise(item)"
                   class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px]"
                 >
-                  + Add to Today's Circuit &amp; Save to Catalog
+                  + Add to Today's Circuit<template v-if="!isInCatalog(item.name)"> &amp; Save to Catalog</template>
                 </button>
               </div>
             </div>
@@ -1319,6 +1319,7 @@
               <div>
                 <label class="block text-[9px] font-bold uppercase text-amber-300 mb-1">Incline %</label>
                 <input v-model.number="cardioIncline" type="number" step="0.5" min="0" max="15" placeholder="1.0" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-amber-500/50 text-amber-300 font-mono" />
+                <span v-if="cardioIncline > 1.5" class="block pt-0.5 text-[10px] font-mono text-rose-400 font-bold">⚠️ &gt;1.5% Incline Guard</span>
               </div>
               <div>
                 <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Miles (Opt)</label>
@@ -1590,6 +1591,7 @@
                   <div>
                     <label class="block text-[9px] font-bold uppercase text-amber-300 mb-1">Incline %</label>
                     <input v-model.number="editingLogItem.incline" type="number" min="0" max="15" step="0.5" class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-amber-500/50 text-amber-300 font-mono text-xs" />
+                    <span v-if="editingLogItem.incline > 1.5" class="block pt-0.5 text-[10px] font-mono text-rose-400 font-bold">⚠️ &gt;1.5% Incline Guard</span>
                   </div>
                   <div>
                     <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Miles (Opt)</label>
@@ -2081,9 +2083,9 @@
                 <span class="font-bold uppercase text-slate-400">Actual RPE</span>
                 <span class="font-mono font-black text-indigo-300">RPE {{ postSetRpe }}</span>
               </div>
-              <div class="grid grid-cols-6 gap-1">
+              <div class="grid grid-cols-7 gap-1">
                 <button
-                  v-for="rpeOpt in [6.5, 7.0, 7.5, 8.0, 8.5, 9.5]"
+                  v-for="rpeOpt in [6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5]"
                   :key="rpeOpt"
                   @click="updateLastLoggedRpe(rpeOpt)"
                   class="py-1.5 rounded-xl font-mono text-xs font-black border transition"
@@ -2407,6 +2409,7 @@
         const selectedManualBand = ref(bandLevels[1]);
 
         const workoutLogs = ref([]);
+        const activeCircuitStations = ref([]);
         const cardioLogs = ref([]);
         const saunaLogs = ref([]);
         const activityLogs = ref([]);
@@ -2420,9 +2423,23 @@
           'Weighted Wall Tibialis Raise': 'Wall Tibialis Raise',
           'Dumbbell Romanian Deadlift (RDL)': 'Dumbbell Romanian Deadlift'
         };
+        // Suggested lifts that are not in the catalog until the athlete adds them
+        const BLIND_SPOT_LIFTS = {
+          'Dumbbell External Rotation': {
+            slug: 'External_Rotation', category: 'Shoulders', equipment: 'Dumbbell', weight: 5, reps: 15,
+            primaryMovers: ['rear_delts'], secondaryMovers: ['upper_back'],
+            muscles: 'Rotator Cuff (Infraspinatus & Teres Minor), Rear Delts',
+            quickCue: 'Keep your elbow pinned to your side and rotate slowly; go light.',
+            topCue: 'Lie on your side with your top elbow bent 90° and tucked against your ribs.',
+            bottomCue: 'Rotate the forearm up until it is just past level, without the elbow drifting.',
+            cue: '1. Lie on your side, top elbow bent 90° and tucked to your ribs.\n2. Rotate your forearm toward the ceiling.\n3. Pause for 1 second.\n4. Lower for 3 seconds.',
+            trap: 'The Heavy-Swing Trap: too much weight turns this into a shoulder roll and skips the cuff.',
+            science: 'External rotation strengthens the infraspinatus and teres minor, which keep the arm bone centered during presses.'
+          }
+        };
         const getLiftMeta = (name) => {
           const canonical = LIFT_NAME_ALIASES[name] || name;
-          return LIFT_DB[canonical] || LIFT_DB[name] || LIFT_DB['Goblet Squat'];
+          return LIFT_DB[canonical] || LIFT_DB[name] || BLIND_SPOT_LIFTS[name] || LIFT_DB['Goblet Squat'];
         };
 
         const getExercisePhoto = (name, stage = 'top') => {
@@ -2558,6 +2575,10 @@
           shoulderProtection: window.BasementEngine.resolveShoulderProtection({
             ctx: coachCtx.value,
             todayIso: todayIso.value
+          }),
+          jointProtection: window.BasementEngine.resolveJointProtection({
+            ctx: coachCtx.value,
+            todayIso: todayIso.value
           })
         }));
         const activeQueue = computed(() => window.BasementEngine.getActiveQueue({
@@ -2642,6 +2663,15 @@
         // =====================================================================
         // CONDITIONAL HIGH-VISIBILITY REDLINE & INJURY-TRAJECTORY ALERT
         // =====================================================================
+        // The Trainer tab's weekly note, but only if no workout or injury was logged since it was written
+        const currentCoachNote = () => {
+          const dir = trainerDirectivesState.value || {};
+          const key = window.BasementEngine.trainingEventKey({
+            ctx: coachCtx.value, logs: workoutLogs.value, cardio: cardioLogs.value, activities: activityLogs.value
+          });
+          return dir.coachTakeKey === key ? (dir.coachTakeSummary || '') : '';
+        };
+
         const redlineInjuryRiskAlert = computed(() => {
           if (window.BasementEngine && typeof window.BasementEngine.evaluateRedlineAlert === 'function') {
             return window.BasementEngine.evaluateRedlineAlert({
@@ -2652,21 +2682,15 @@
               avgRpe7: liveTrainerAuditSummary.value.avgRpe7,
               recommendedCardioDurationMins: recommendedCardioDurationMins.value,
               todayCheckInText: todayPreWorkoutNoteObj.value?.transcript || '',
-              todayIso: todayIso.value
+              todayIso: todayIso.value,
+              logs: workoutLogs.value,
+              plannedLifts: activeCircuitStations.value.map(s => s.name)
             });
           }
           return { shouldWarn: false, severity: 'none', headline: '', detail: '' };
         });
 
-        function matchesRegionForTolerance(exName, region) {
-          const n = String(exName || '').toLowerCase();
-          if (region === 'lower_back') return /rdl|deadlift|row|good morning|squat|thrust|bridge|superman|carry/.test(n);
-          if (region === 'ankle') return /calf|tibialis|lunge|squat|step-up/.test(n);
-          if (region === 'knee') return /squat|lunge|step-up/.test(n);
-          if (region === 'hip') return /squat|lunge|rdl|deadlift|bridge|thrust|clam|abduction|lateral walk|copenhagen/.test(n);
-          if (region === 'shoulder') return /press|raise|fly|pullover|pull-apart|face pull|rotation|push-up/.test(n);
-          return false;
-        }
+        const matchesRegionForTolerance = (exName, region) => window.BasementEngine.matchesToleranceRegion(exName, region);
 
         const selectedTodayModality = ref(null);
         Vue.watch(selectedTodayModality, () => {
@@ -2720,7 +2744,7 @@
           const hasSwap = Boolean(trainerDirectivesState.value?.cardioSwapDirective);
 
           // Recovery / redline / flare-up day -> prescribe lower end of profile window (e.g., 25m)
-          if (hasSwap || (trainerCap !== null && trainerCap <= 7.0) || readiness < 72 || redlineInjuryRiskAlert.value.shouldWarn) {
+          if (hasSwap || (trainerCap !== null && trainerCap <= 7.0) || readiness < 72 || (redlineInjuryRiskAlert.value.shouldWarn && redlineInjuryRiskAlert.value.kind !== 'tolerance')) {
             return minM;
           }
           // High readiness & rested -> prescribe upper end of profile window (e.g., 40m aerobic base builder)
@@ -2896,7 +2920,7 @@
             resistance: isRow ? (Number(todayRowResistance.value) || 12) : null,
             meters: isRow ? meters : null,
             distance: loggedMiles,
-            incline: (isRow || isPilates) ? 0 : (Number(todayRunIncline.value) || 1.0),
+            incline: (isRow || isPilates) ? 0 : (todayRunIncline.value === '' || todayRunIncline.value == null ? 1.0 : Number(todayRunIncline.value)), // 0% is a real value
             rpe: Number(todayCardioRpe.value) || 7.5,
             extra: isPilates ? { focusStyle: todayPilatesStyle.value } : {}
           });
@@ -3074,7 +3098,10 @@
           }
 
           // Auto-populate temporary injury with training-fatigue attribution & 7d strain snapshot
-          if (lower.match(/sprain|strain|twist|rolled|tweaked|pulled|hurt|injured|hobbled|limp/)) {
+          // Drop negated words first ("knee didn't hurt"), and only log an injury when a joint is named
+          const injuryText = lower.replace(/(?:\bnot|\bno|n't|n’t|\bnever|\bwithout)\s+(?:\w+\s+){0,2}?(?:sprain|strain|twist|tweak|pull|hurt|injur|limp)\w*/g, ' ');
+          if (/sprain|strain|twist|rolled|tweaked|pulled|hurt|injured|hobbled|limp/.test(injuryText) &&
+              /knee|back|lumbar|shoulder|rotator|hip|groin|hamm|elbow|wrist|ankle|foot|shin|calf/.test(lower)) {
             let region = 'ankle';
             let label = 'Reported Acute Setback';
             if (lower.includes('knee')) { region = 'knee'; label = 'Knee Strain / Setback'; }
@@ -3179,7 +3206,7 @@
         const applyDebriefDirectivesToStorage = async ({ injectLifts = [], weightCaps = {}, avoidLifts = [], commitmentSummary = '' }) => {
           try {
             const rawDir = localStorage.getItem('basement_trainer_directives');
-            const curDir = rawDir ? JSON.parse(rawDir) : {};
+            const curDir = (rawDir && JSON.parse(rawDir)) || {}; // a new account stores the text "null"
             const existingInject = Array.isArray(curDir.autoInjectLifts) ? curDir.autoInjectLifts : [];
             const mergedInject = [...new Set([
               ...existingInject,
@@ -3567,6 +3594,7 @@ Return ONLY valid JSON:
           const candidates = allEntries
             .filter(({ name, meta }) => {
               if (!name || !meta || bannedSet.has(name)) return false;
+              if (window.BasementEngine.getJointRisk(name, circuitSafetyRules.value.jointProtection)) return false;
               const isMobility = meta.category === 'Mobility';
               const isBandOrBodyweight = meta.equipment === 'Band' || meta.equipment === 'Bodyweight';
               const isLightDumbbell = meta.equipment === 'Dumbbell' && (Number(meta.weight) || 0) <= 15;
@@ -3776,10 +3804,28 @@ Return ONLY valid JSON:
           if (circuitSafetyRules.value.shoulderProtection.active && window.BasementEngine.isShoulderRiskLift(liftName)) {
             warnings.push(`Shoulder protection (${circuitSafetyRules.value.shoulderProtection.reason}): choose a lift without rotation, high shear or overhead loading.`);
           }
+          const jointRisk = window.BasementEngine.getJointRisk(liftName, circuitSafetyRules.value.jointProtection);
+          if (jointRisk) {
+            warnings.push(`${jointRisk.joint === 'elbow_wrist' ? 'Elbow / wrist' : jointRisk.joint[0].toUpperCase() + jointRisk.joint.slice(1)} protection (${jointRisk.reason}): this lift loads that joint. Choose a safer one.`);
+          }
           return warnings;
         };
 
         const getSafeAlternativeFor = (liftName) => {
+          const usual = getUsualAlternativeFor(liftName);
+          const jointRisk = window.BasementEngine.getJointRisk(liftName, circuitSafetyRules.value.jointProtection);
+          if (!isLiftBlockedToday(usual) && !jointRisk) return usual;
+          // The usual stand-in is off limits today, so take a safe lift of the same type
+          const inUse = new Set(activeCircuitStations.value.map(s => window.BasementEngine.liftIdentity(s.name)));
+          const safe = allCatalogLiftNames.value.filter(n => !isLiftBlockedToday(n) && !inUse.has(window.BasementEngine.liftIdentity(n)));
+          const meta = getLiftMeta(liftName);
+          const movers = meta.primaryMovers || [];
+          return safe.find(n => getLiftMeta(n).category === meta.category && (getLiftMeta(n).primaryMovers || []).some(m => movers.includes(m)))
+            || safe.find(n => getLiftMeta(n).category === meta.category)
+            || 'Dead Bug';
+        };
+
+        const getUsualAlternativeFor = (liftName) => {
           const map = {
             'Goblet Squat': 'Dumbbell Sumo Squat',
             'Flat Dumbbell Bench Press': 'Incline Dumbbell Bench Press',
@@ -3889,7 +3935,6 @@ Return ONLY valid JSON:
           };
         };
 
-        const activeCircuitStations = ref([]);
         const customCircuitList = ref(['Dumbbell Sumo Squat', 'Incline Dumbbell Bench Press', 'Dumbbell Pullover', 'Banded Clamshell']);
 
         const formatMuscleZoneLabel = (zoneKey) => {
@@ -4133,7 +4178,7 @@ ${modeBlock}
 - Yesterday's Logged Lifts: ${JSON.stringify(yStrength)}
 - Last 48h Cardio & Sauna: ${JSON.stringify([...recent48Cardio, ...recent48Sauna])}
 - Past 21 Days Check-Ins & Post-Workout Debriefs: ${JSON.stringify(recent21dNotes)}
-- Active Trainer Directives: ${JSON.stringify({ targetRpeCap: trainerDir.targetRpeCap ?? null, cardioSwapDirective: trainerDir.cardioSwapDirective || '', coachTakeSummary: trainerDir.coachTakeSummary || '' })}
+- Active Trainer Directives: ${JSON.stringify({ targetRpeCap: trainerDir.targetRpeCap ?? null, cardioSwapDirective: trainerDir.cardioSwapDirective || '', coachTakeSummary: currentCoachNote() || '' })}
 - Today's Soreness Map: ${soreList.length ? soreList.join(', ') : 'None'}
 - Today's Pre-Workout Check-In: "${todayPreWorkoutNoteObj.value?.transcript || 'None'}"
 
@@ -4238,10 +4283,19 @@ ${taskBlock}`;
             return score;
           };
 
-          const pickBestFromPool = (pool, fallbackName, reasonText, isGoalFocus = false, goalBadge = '') => {
-            const filtered = pool.filter(c => !window.BasementEngine.getBlockedLiftReason(c, safetyRules));
+          const taken = new Set();
+          const pickBestFromPool = (pool, fallbackName, reasonText, isGoalFocus = false, goalBadge = '', backupPool = []) => {
+            const usable = (c) => !window.BasementEngine.getBlockedLiftReason(c, safetyRules) && !taken.has(window.BasementEngine.liftIdentity(c));
+            let filtered = pool.filter(usable);
+            if (filtered.length === 0 && !usable(fallbackName)) {
+              // An injury ruled out this whole slot: train something safe instead
+              filtered = backupPool.filter(usable);
+              if (filtered.length === 0) filtered = byCategory('Core').filter(usable);
+              reasonText = 'Safe stand-in while an injury rules out the usual lift here.';
+            }
             const sorted = filtered.sort((a, b) => scoreExerciseForToday(b) - scoreExerciseForToday(a));
             const chosen = sorted[0] || fallbackName;
+            taken.add(window.BasementEngine.liftIdentity(chosen));
             const exHist = window.BasementEngine.findExerciseModel(exModels, chosen);
             const dynamicReason = exHist?.progressionCue ? `${reasonText} (${exHist.progressionCue})` : reasonText;
             return makeStationObj(chosen, dynamicReason, isGoalFocus, goalBadge);
@@ -4257,9 +4311,9 @@ ${taskBlock}`;
             .map(e => e.name);
           const pullPool = byCategory('Upper Pull');
 
-          const s1 = pickBestFromPool(lowerKneePool, 'Goblet Squat', 'Lower-body knee-dominant compound movement.');
+          const s1 = pickBestFromPool(lowerKneePool, 'Goblet Squat', 'Lower-body knee-dominant compound movement.', false, '', byCategory('Calves & Hips'));
           const s2 = pickBestFromPool(byCategory('Upper Push'), 'Incline Dumbbell Bench Press', 'Upper-body horizontal/incline push balance.');
-          const s3 = pickBestFromPool(lowerHingePool, 'Bodyweight Glute Bridge', protectBack ? 'Spine-sparing glute bridge selected to protect lower back.' : 'Posterior-chain hinge/glute strength.');
+          const s3 = pickBestFromPool(lowerHingePool, 'Bodyweight Glute Bridge', protectBack ? 'Spine-sparing glute bridge selected to protect lower back.' : 'Posterior-chain hinge/glute strength.', false, '', byCategory('Calves & Hips'));
           const s4 = pickBestFromPool(pullPool, 'Chest-Supported Incline Row', protectBack ? 'Back-friendly pull with no unsupported bent-over loading.' : 'Upper-back pulling balance.');
           const s5 = pickBestFromPool(byCategory('Shoulders'), 'Dumbbell Lateral Raise', 'Scapular-plane shoulder stability.');
           const s6 = pickBestFromPool(byCategory('Core'), 'Dead Bug', 'Deep core anti-extension & spine stability.', true, '1° GOAL');
@@ -4602,7 +4656,18 @@ Return ONLY valid JSON:
           return discoveryExercises.value.filter(d => d.gapId === selectedGapFilter.value);
         });
 
-        const adoptDiscoveryExercise = (item) => {
+        const isInCatalog = (name) => {
+          const _v = customCatalogVersion.value;
+          const id = window.BasementEngine.liftIdentity(name);
+          return window.BasementExercises.getAllExercises().some(e => window.BasementEngine.liftIdentity(e.name) === id);
+        };
+
+        const adoptDiscoveryExercise = async (item) => {
+          const isNew = !isInCatalog(item.name);
+          if (isNew && !LIFT_DB[item.name] && !BLIND_SPOT_LIFTS[item.name]) {
+            const resolved = await window.BasementExercises.resolveExerciseAsync(item.name, 'Dumbbell');
+            if (resolved) LIFT_DB[item.name] = { ...resolved, isCustom: true };
+          }
           if (!activeCircuitStations.value.some(s => s.name === item.name)) {
             activeCircuitStations.value = [
               ...activeCircuitStations.value,
@@ -4611,7 +4676,8 @@ Return ONLY valid JSON:
             aiCircuitSourceTag.value = '✏️ CUSTOMIZED';
             persistModifiedTodayCircuit();
           }
-          showToast(`Added "${item.name}" to Today's Circuit!`);
+          if (isNew) await persistHubCatalogOverride({ ...getLiftMeta(item.name), name: item.name, isCustom: true });
+          showToast(`Added "${item.name}" to Today's Circuit${isNew ? ' and saved it to your catalog' : ''}!`);
         };
 
         const aiCircuitGenerating = ref(false);
@@ -4702,7 +4768,7 @@ Return ONLY valid JSON:
               .map(x => LIFT_NAME_ALIASES[x] || x)
               .filter(x => !isLiftBlockedToday(x));
             const exerciseWeightCaps = trainerDirectivesState.value?.exerciseWeightCaps || {};
-            const { avoid: avoidNextSession, backProtection, shoulderProtection } = circuitSafetyRules.value;
+            const { avoid: avoidNextSession, backProtection, shoulderProtection, jointProtection } = circuitSafetyRules.value;
             const recent21dTrainerNotes = trainerNotesLogs.value
               .filter((n) => (n.date || '') >= getLocalIsoDate(-21))
               .slice(0, 28)
@@ -4727,9 +4793,10 @@ STRICT CONSTRAINTS:
 - Lifts to Temporarily Avoid Today per Debrief: ${JSON.stringify(avoidNextSession)}.
 - Lower-Back Protection: ${backProtection.active ? `ACTIVE (${backProtection.reason}). Do NOT program deadlift/RDL variations, good mornings, or unsupported bent-over or renegade rows; use bridges, thrusts and chest-supported pulling instead` : 'not active'}.
 - Shoulder Protection: ${shoulderProtection.active ? `ACTIVE (${shoulderProtection.reason}). Do NOT program Arnold presses, upright rows, dips, pike push-ups, or any overhead or shoulder press; use lateral or rear-delt raises, external rotation and flat or floor pressing instead` : 'not active'}.
+- Joint Protection: ${jointProtection.length ? `ACTIVE (${jointProtection.map(p => `${p.joint.replace('_', '/')}: ${p.reason}`).join('; ')}). Do NOT program any lift that loads these joints; the catalog below already leaves them out` : 'not active'}.
 - Past 21 Days Check-In & Post-Workout Debrief History (Honor all coach promises & progression notes): ${JSON.stringify(recent21dTrainerNotes)}.
 - Active Primary Goal: "${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'}" (Target RPE: ${sessionEffortGameplan.value.baseRpe}).
-- Latest Pro Trainer Coaching Note: "${trainerDirectivesState.value?.coachTakeSummary || 'None'}".
+- Latest Pro Trainer Coaching Note: "${currentCoachNote() || 'None'}".
 - Active Chronic Guardrails: ${JSON.stringify(activeGuards)}.
 - Active Daily Real-Life Physical Loads & Signals: ${JSON.stringify(activeLifeSignals)}.
 - Active Temporary Injuries: ${JSON.stringify(activeInjs)}.
@@ -5320,7 +5387,7 @@ Return ONLY valid JSON:
             const rawDir = localStorage.getItem('basement_trainer_directives');
             if (rawDir) {
               const parsedDir = JSON.parse(rawDir);
-              if (Array.isArray(parsedDir.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
+              if (Array.isArray(parsedDir?.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
                 const remaining = parsedDir.autoInjectLifts.filter((item) => window.BasementEngine.liftIdentity(item) !== window.BasementEngine.liftIdentity(st.name));
                 if (remaining.length !== parsedDir.autoInjectLifts.length) {
                   parsedDir.autoInjectLifts = remaining;
@@ -5993,7 +6060,7 @@ Return ONLY valid JSON:
           customCircuitList, openManualBuildPage, toggleCustomBuilderExercise, addSafeAlternativeToCustom, moveCustomStation, launchCustomBuiltCircuit,
           allCatalogLiftNames, filteredBuilderLifts,
           evaluateExerciseConflicts, getSafeAlternativeFor, swapStationWithSafeAlternative, swappingStationIdx, swapReasonMode, swapAlternativesLoading, activeSwapAlternatives, openStationSwapDrawer, requestTrainerSwapAlternatives, applyStationSwapChoice,
-          muscleGapCategories, selectedGapFilter, filteredDiscoveryExercises, adoptDiscoveryExercise,
+          muscleGapCategories, selectedGapFilter, filteredDiscoveryExercises, adoptDiscoveryExercise, isInCatalog,
           aiDiscoveryLoading, generateAiDiscoverySuggestion,
           activeFormModalLift, openFormCardByName, getLiftMeta, getMaxAllowedWeightForLift, getExercisePhoto, getQuickHitReminder,
           photoCdn, showModalPhotoFixer, toggleModalPhotoFixer, modalPhotoSearchQuery, externalDbLoaded, externalExerciseDb,

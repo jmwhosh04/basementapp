@@ -8,6 +8,7 @@
   <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
   <script src="./basement-db.js"></script>
+  <script src="./basement-engine.js"></script>
   <script src="./basement-ai.js"></script>
   <script src="./basement-exercises.js"></script>
   <script src="./module-auth-guard.js"></script>
@@ -80,7 +81,7 @@
     </div>
 
     <!-- 4 SUB-TABS -->
-    <div class="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+    <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
       <button
         v-for="tab in subTabs"
         :key="tab.id"
@@ -803,55 +804,6 @@
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 4: AI SIM                                                         -->
-    <!-- ===================================================================== -->
-    <section v-if="activeSubTab === 'sim'" class="space-y-3">
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm font-black text-white">Holistic AI Conflict &amp; Anti-Overload Simulator</h2>
-          <button
-            type="button"
-            @click="runLiveAiSimulation"
-            :disabled="simAiLoading"
-            class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black shrink-0 disabled:opacity-40"
-          >
-            {{ simAiLoading ? 'Simulating...' : '✨ Live AI Sim' }}
-          </button>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button
-            v-for="sc in simScenarios"
-            :key="sc.id"
-            type="button"
-            @click="activeSimScenario = sc.id; liveSimResult = null"
-            class="py-2 px-2 rounded-xl text-[11px] font-bold border transition"
-            :class="activeSimScenario === sc.id ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'"
-          >
-            {{ sc.label }}
-          </button>
-        </div>
-        <div class="flex gap-1.5">
-          <input
-            v-model="customSimPrompt"
-            @keyup.enter="runLiveAiSimulation"
-            type="text"
-            placeholder="What-if test (e.g., Ran 4 miles yesterday and calves are tight)..."
-            class="flex-1 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
-          />
-        </div>
-        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
-          <div class="font-bold text-emerald-400">{{ (liveSimResult || currentSimDetail).headline }}</div>
-          <p class="text-slate-300 leading-relaxed">{{ (liveSimResult || currentSimDetail).rationale }}</p>
-          <div class="pt-1 space-y-1">
-            <div v-for="(st, idx) in (liveSimResult || currentSimDetail).stations" :key="idx" class="text-[11px] font-mono text-slate-200">
-              {{ idx + 1 }}. {{ st }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- JSON MODAL -->
     <div v-if="showJsonModal" @click.self="showJsonModal = false" class="fixed inset-0 bg-slate-950/85 z-50 flex items-start justify-center p-3 pt-6 overflow-y-auto">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-4 space-y-3">
@@ -895,10 +847,6 @@
         const logs = ref([]);
         const cardioLogs = ref([]);
         const trainerNotes = ref([]);
-        const activeSimScenario = ref('A');
-        const customSimPrompt = ref('');
-        const simAiLoading = ref(false);
-        const liveSimResult = ref(null);
 
         const attributionOptions = [
           { id: 'training_overload', label: '⚡ Overtraining / Fatigue' },
@@ -906,43 +854,13 @@
           { id: 'external_only', label: '🎲 Purely External' }
         ];
 
-        async function runLiveAiSimulation() {
-          if (simAiLoading.value) return;
-          simAiLoading.value = true;
-          const scenarioText = customSimPrompt.value.trim() || simScenarios.find((s) => s.id === activeSimScenario.value)?.label || 'Tomorrow workout';
-          try {
-            if (window.BasementAI && window.BasementAI.hasApiKey()) {
-              const res = await window.BasementAI.generateText({
-                jsonMode: true,
-                timeoutMs: 14000,
-                prompt: `Simulate a home-gym session (dumbbells <=50 lb, bands, bench, rower, treadmill) for goal "${context.value.primaryGoal?.title}", guardrails ${JSON.stringify(normalizedGuardrails.value.filter(g => g.active).map(g => g.label))}, tissue tolerance baselines ${JSON.stringify(activeToleranceBaselinesList.value)}, recent logs count ${logs.value.length}. What-if condition: "${scenarioText}". Return ONLY JSON: {"headline": string, "rationale": string (2 sentences explaining how you adapted load, spacing, and joint protection), "stations": array of 6 concise strings with weight/reps}.`
-              });
-              if (res.ok && res.text) {
-                const parsed = JSON.parse(res.text);
-                if (parsed.headline && Array.isArray(parsed.stations)) {
-                  liveSimResult.value = parsed;
-                }
-              }
-            }
-          } catch (_e) {}
-          if (!liveSimResult.value) {
-            liveSimResult.value = {
-              headline: `Simulated Plan: ${scenarioText}`,
-              rationale: `Applied your "${context.value.primaryGoal?.title}" goal, ${activeGuardrailCount.value} active guardrails, and 50-lb dumbbell ceiling under "${scenarioText}".`,
-              stations: currentSimDetail.value.stations
-            };
-          }
-          simAiLoading.value = false;
-        }
-
         const defaultCtx = () => JSON.parse(JSON.stringify(window.BasementDB.DEFAULT_COACH_CONTEXT));
         const context = ref(defaultCtx());
 
         const subTabs = [
           { id: 'goals', label: '1. Goals' },
           { id: 'injuries', label: '2. Injuries' },
-          { id: 'life', label: '3. Life & Prefs' },
-          { id: 'sim', label: '4. AI Sim' }
+          { id: 'life', label: '3. Life & Prefs' }
         ];
 
         const goalPresets = [
@@ -1080,12 +998,6 @@
           'Seated Calf Raise', 'Banded Clamshell', 'Wall Tibialis Raise'
         ];
 
-        const simScenarios = [
-          { id: 'A', label: 'Scenario A: Upper Yest.' },
-          { id: 'B', label: 'Scenario B: Ran Yest.' },
-          { id: 'C', label: 'Scenario C: 2 Lift Days' }
-        ];
-
         const todayIso = computed(() => {
           const d = new Date();
           return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1140,16 +1052,7 @@
           return Math.min(100, Math.round((completedSetsThisWeek.value / target) * 100));
         });
 
-        function matchesRegionExercise(exName, region) {
-          const n = String(exName || '').toLowerCase();
-          if (region === 'lower_back') return /rdl|deadlift|row|good morning|squat|thrust|bridge|superman|carry/.test(n);
-          if (region === 'ankle') return /calf|tibialis|lunge|squat|step-up/.test(n);
-          if (region === 'knee') return /squat|lunge|step-up/.test(n);
-          if (region === 'hip') return /squat|lunge|rdl|deadlift|bridge|thrust|clam|abduction|lateral walk|copenhagen/.test(n);
-          if (region === 'shoulder') return /press|raise|fly|pullover|pull-apart|face pull|rotation|push-up/.test(n);
-          if (region === 'elbow_wrist') return /curl|extension|skullcrusher|kickback|press|row|carry/.test(n);
-          return true;
-        }
+        const matchesRegionExercise = (exName, region) => window.BasementEngine.matchesToleranceRegion(exName, region);
 
         function computePrior7dStrainSnapshot(region, refIsoDate = todayIso.value) {
           const refDate = new Date(refIsoDate + 'T12:00:00');
@@ -1182,44 +1085,11 @@
         }
 
         function recalculateTissueToleranceBaselines() {
-          const list = Array.isArray(context.value.activeTemporaryInjuries) ? context.value.activeTemporaryInjuries : [];
-          const baselines = {};
-          const today = todayIso.value;
-          list.forEach((inj) => {
-            if (!inj || typeof inj !== 'object') return;
-            if (inj.attribution !== 'training_overload' && inj.attribution !== 'mixed') return;
-            const reg = inj.region || 'lower_back';
-            const snap = inj.prior7dStrainSnapshot || computePrior7dStrainSnapshot(reg, inj.createdAt || today);
-            const baseSets = Math.max(4, Number(snap.regionSets) || 6);
-            const baseRpe = Number(snap.avgRpe) || 8.0;
-            // Adaptive progression: +1 set of monitored tolerance for every 3 injury-free weeks since injury expired
-            let progressionBonusSets = 0;
-            if (inj.expiresAt && inj.expiresAt < today) {
-              const weeksHealthy = Math.max(0, Math.floor((new Date(today) - new Date(inj.expiresAt)) / (7 * 86400000)));
-              progressionBonusSets = Math.min(8, Math.floor(weeksHealthy / 3));
-            }
-            if (!baselines[reg]) {
-              baselines[reg] = {
-                region: reg,
-                baselineSets: baseSets,
-                currentSetTolerance: baseSets + progressionBonusSets,
-                progressionBonusSets,
-                baselineRpe: baseRpe,
-                injuryCount: 1,
-                lastIncidentDate: inj.createdAt || today
-              };
-            } else {
-              baselines[reg].injuryCount += 1;
-              baselines[reg].baselineSets = Math.min(baselines[reg].baselineSets, baseSets);
-              baselines[reg].currentSetTolerance = baselines[reg].baselineSets + progressionBonusSets;
-              baselines[reg].progressionBonusSets = progressionBonusSets;
-              baselines[reg].baselineRpe = Number(((baselines[reg].baselineRpe + baseRpe) / 2).toFixed(1));
-              if ((inj.createdAt || '') > baselines[reg].lastIncidentDate) {
-                baselines[reg].lastIncidentDate = inj.createdAt;
-              }
-            }
+          context.value.tissueToleranceBaselines = window.BasementEngine.computeToleranceBaselines({
+            ctx: context.value,
+            logs: logs.value,
+            todayIso: todayIso.value
           });
-          context.value.tissueToleranceBaselines = baselines;
         }
 
         const activeToleranceBaselinesList = computed(() => Object.values(context.value.tissueToleranceBaselines || {}));
@@ -1289,28 +1159,6 @@
           context.value.exercisePreferences = prefs;
           saveContext();
         }
-
-        const currentSimDetail = computed(() => {
-          if (activeSimScenario.value === 'B') {
-            return {
-              headline: 'Post-Run Lower-Body & Tibialis Protection Circuit',
-              rationale: 'Blocks consecutive-day running (48h tibial clearance) and routes to upper-body + seated calf/hip stabilizers.',
-              stations: ['Incline Dumbbell Bench Press', 'Chest-Supported Incline Row', 'Seated Calf Raise', 'Banded Clamshell', 'Dumbbell Lateral Raise', 'Dead Bug']
-            };
-          }
-          if (activeSimScenario.value === 'C') {
-            return {
-              headline: 'Multi-Day Strength Load → Active Conditioning & Mobility Shift',
-              rationale: 'Evaluates cumulative multi-day strength fatigue and active cadence preferences, rotating to a Rowing session within your configured window.',
-              stations: ['Step 0: Half-Kneeling Hip Flexor Stretch', 'Step 0: Band Pull-Apart', 'Main: Steady Aerobic Row (Resistance 12–16)', 'Post: 15m Traditional Sauna']
-            };
-          }
-          return {
-            headline: 'Lower-Body & Posterior Chain Rotation (Upper Worked Yesterday)',
-            rationale: 'Protects pressed/pulled upper-body muscles from yesterday with a 6-station lower, hip-stability, and core circuit.',
-            stations: ['Goblet Squat', 'Dumbbell Romanian Deadlift', 'Dumbbell Bulgarian Split Squat', 'Seated Calf Raise', 'Band Lateral Walk', 'Suitcase Carry (Single-Arm)']
-          };
-        });
 
         const lifeLoadAdding = ref(false);
 
@@ -2163,7 +2011,6 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
           normalizedPreferences, activePreferenceCount,
           newPreferenceText, addPreferenceRule, togglePreferenceActive, removePreferenceRule,
           editingPreferenceIdx, editingPreferenceDraft, startEditPreference, saveEditPreference,
-          simScenarios, activeSimScenario, currentSimDetail, customSimPrompt, simAiLoading, liveSimResult, runLiveAiSimulation,
           interviewInput, interviewLoading, interviewStatusMsg, isListeningInterview, applyAiProfileInterview, toggleInterviewMic, athleteAge,
           readinessScore, savedBanner, saveContext
         };

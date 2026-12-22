@@ -106,6 +106,63 @@
       : { active: false, reason: '' };
   }
 
+  // Lifts that load an injured joint. Pain-free options (bridges, band rows, floor
+  // press, dead bugs) stay open so a full circuit can still be built.
+  const JOINT_RULES = {
+    knee: {
+      label: 'knee',
+      injury: /squat|lunge|step-up|wall sit|push press|thruster|leg extension|half-kneeling|copenhagen|pistol|skater|\bhops?\b|jump|burpee|sliding|hamstring curl|mountain climber/i,
+      // A lasting knee note limits deep or single-leg bending but keeps two-leg squats
+      chronic: /lunge|split squat|step-up|cyclist|heel-elevated|cossack|pistol|wall sit|jump|burpee/i,
+      text: /knee|patell|meniscus/i
+    },
+    hip: {
+      label: 'hip',
+      injury: /squat|lunge|step-up|wall sit|push press|thruster|kickback|pistol|skater|\bhops?\b|deadlift|\brdls?\b|good morning|thrust|single-leg glute bridge|dumbbell glute bridge|swing|pull-through|clamshell|abduction|adduction|copenhagen|monster walk|lateral walk|hip flexor|psoas|mountain climber|jump|burpee|sliding|hamstring curl/i,
+      text: /\bhips?\b|groin|hamstring/i
+    },
+    ankle: {
+      label: 'ankle or lower leg',
+      injury: /calf|plantarflexion|dorsiflexion|tibialis|squat|lunge|step-up|single-leg (?:romanian|rdl|deadlift)|b-stance|push press|thruster|carry|monster walk|lateral walk|\bmarch\b.*psoas|standing hip flexor|mountain climber|pistol|skater|\bhops?\b|jump|burpee/i,
+      text: /ankle|foot|heel|shin|calf|calves|achilles|plantar/i
+    },
+    elbow_wrist: {
+      label: 'elbow or wrist',
+      injury: /(?:biceps|hammer|concentration|zottman|preacher|incline|supinated|reverse) curl|triceps|skull|push-up|\bdips?\b|renegade|upright row|carry|plank pull|mountain climber|inverted row|^(?!.*(?:floor press|pallof|calf press|band chest press)).*\bpress\b/i,
+      text: /elbow|wrist|forearm/i
+    }
+  };
+  JOINT_RULES.elbow_wrist.chronic = JOINT_RULES.elbow_wrist.injury;
+
+  // Active injuries to the knee, hip, ankle or elbow/wrist, plus lasting knee and
+  // elbow/wrist guardrails. Shin or calf guardrails are left out on purpose: they
+  // call for more lower-leg work, not less. Back and shoulders have their own rules.
+  function resolveJointProtection({ ctx, todayIso = '' }) {
+    const out = [];
+    (ctx?.activeTemporaryInjuries || []).forEach((i) => {
+      if (!i || i.active === false || (i.expiresAt && i.expiresAt < todayIso)) return;
+      const name = typeof i === 'string' ? i : (i.name || '');
+      const where = (typeof i === 'object' && String(i.region || '').replace(/_/g, ' ')) || name;
+      const joint = Object.keys(JOINT_RULES).find((k) => JOINT_RULES[k].text.test(where));
+      if (joint) out.push({ joint, level: 'injury', reason: name || `${JOINT_RULES[joint].label} injury` });
+    });
+    (ctx?.chronicGuardrails || []).forEach((g) => {
+      if (!g || g.active === false) return;
+      const label = typeof g === 'string' ? g : (g.label || '');
+      const text = typeof g === 'string' ? g : `${label} ${g.rawNote || ''}`;
+      Object.keys(JOINT_RULES).forEach((joint) => {
+        if (JOINT_RULES[joint].chronic && JOINT_RULES[joint].text.test(text)) {
+          out.push({ joint, level: 'chronic', reason: label || JOINT_RULES[joint].label });
+        }
+      });
+    });
+    return out;
+  }
+
+  function getJointRisk(name, jointProtection = []) {
+    return (jointProtection || []).find((p) => JOINT_RULES[p.joint]?.[p.level]?.test(String(name || ''))) || null;
+  }
+
   // Queue entries the app added itself (dated in autoInjectAddedOn) lapse after this
   // many days without lifting. Undated entries came from a debrief and are kept.
   const AUTO_QUEUE_EXPIRY_DAYS = 5;
@@ -133,12 +190,14 @@
     });
   }
 
-  function getBlockedLiftReason(name, { banned = [], avoid = [], backProtection = null, shoulderProtection = null } = {}) {
+  function getBlockedLiftReason(name, { banned = [], avoid = [], backProtection = null, shoulderProtection = null, jointProtection = [] } = {}) {
     const id = liftIdentity(name);
     if ([...banned].some((b) => liftIdentity(b) === id)) return 'banned in your preferences';
     if (avoid.some((a) => liftIdentity(a) === id)) return 'on the avoid list from your last debrief';
     if (backProtection?.active && isSpineLoadingLift(name)) return `lower-back protection (${backProtection.reason})`;
     if (shoulderProtection?.active && isShoulderRiskLift(name)) return `shoulder protection (${shoulderProtection.reason})`;
+    const joint = getJointRisk(name, jointProtection);
+    if (joint) return `${JOINT_RULES[joint.joint].label} protection (${joint.reason})`;
     return '';
   }
 
@@ -580,7 +639,112 @@
     };
   }
 
-  function evaluateRedlineAlert({
+  // Lifts counted toward a body region's weekly sets. The injury snapshot and the
+  // warning must use the same list, or the two counts cannot be compared.
+  const TOLERANCE_REGIONS = {
+    lower_back: /rdl|deadlift|row|good morning|squat|thrust|bridge|superman|carry/,
+    ankle: /calf|tibialis|lunge|squat|step-up/,
+    knee: /squat|lunge|step-up/,
+    hip: /squat|lunge|rdl|deadlift|bridge|thrust|clam|abduction|lateral walk|copenhagen/,
+    shoulder: /press|raise|fly|pullover|pull-apart|face pull|rotation|push-up/,
+    elbow_wrist: /curl|extension|skull ?crusher|kickback|press|row|carry/
+  };
+
+  function matchesToleranceRegion(name, region) {
+    const re = TOLERANCE_REGIONS[region];
+    return Boolean(re && re.test(String(name || '').toLowerCase()));
+  }
+
+  function shiftIsoDate(iso, days) {
+    const d = new Date(iso + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getRegionSets(logs, region, refIso) {
+    const cut = shiftIsoDate(refIso, -7);
+    return (logs || []).filter((l) => l && (l.date || '') >= cut && (l.date || '') <= refIso && matchesToleranceRegion(l.exercise, region));
+  }
+
+  const MIN_MEASURED_SETS = 4;
+
+  // Weekly set limits learned from training-related injuries. `warnAtSets` uses only
+  // injuries that followed a real week of loading (4+ sets); with less than that the
+  // displayed limit is a default, not evidence, so it never triggers a warning.
+  function computeToleranceBaselines({ ctx, logs = [], todayIso = '' }) {
+    const out = {};
+    (Array.isArray(ctx?.activeTemporaryInjuries) ? ctx.activeTemporaryInjuries : []).forEach((inj) => {
+      if (!inj || typeof inj !== 'object') return;
+      if (inj.attribution !== 'training_overload' && inj.attribution !== 'mixed') return;
+      const region = inj.region || 'lower_back';
+      const date = inj.createdAt || todayIso;
+      let snap = inj.prior7dStrainSnapshot;
+      if (!snap) {
+        const sets = getRegionSets(logs, region, date);
+        snap = { regionSets: sets.length, avgRpe: sets.length ? sets.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / sets.length : 8.0 };
+      }
+      const sets = Number(snap.regionSets) || 0;
+      const measured = sets >= MIN_MEASURED_SETS ? sets : null;
+      const baseSets = Math.max(MIN_MEASURED_SETS, sets || 6);
+      const rpe = Number(snap.avgRpe) || 8.0;
+      // +1 set for every 3 injury-free weeks since the injury expired, up to 8
+      const bonus = inj.expiresAt && inj.expiresAt < todayIso
+        ? Math.min(8, Math.floor((new Date(todayIso) - new Date(inj.expiresAt)) / (21 * 86400000)))
+        : 0;
+      const b = out[region];
+      if (!b) {
+        out[region] = { region, baselineSets: baseSets, measuredSets: measured, progressionBonusSets: bonus, baselineRpe: Number(rpe.toFixed(1)), injuryCount: 1, lastIncidentDate: date };
+        return;
+      }
+      b.injuryCount += 1;
+      b.baselineSets = Math.min(b.baselineSets, baseSets);
+      if (measured !== null) b.measuredSets = b.measuredSets === null ? measured : Math.min(b.measuredSets, measured);
+      b.baselineRpe = Number(((b.baselineRpe + rpe) / 2).toFixed(1));
+      if (date > b.lastIncidentDate) {
+        b.lastIncidentDate = date;
+        b.progressionBonusSets = bonus;
+      }
+    });
+    Object.values(out).forEach((b) => {
+      b.currentSetTolerance = b.baselineSets + b.progressionBonusSets;
+      b.warnAtSets = b.measuredSets === null ? null : b.measuredSets + b.progressionBonusSets;
+    });
+    return out;
+  }
+
+  // The healed region closest to (85%+) or past the weekly sets that preceded its injury.
+  function findToleranceWarning({ ctx, logs = [], plannedLifts = [], todayIso = '' }) {
+    if (!todayIso) return null;
+    const baselines = { ...(ctx?.tissueToleranceBaselines || {}), ...computeToleranceBaselines({ ctx, logs, todayIso }) };
+    const stillHurt = new Set((ctx?.activeTemporaryInjuries || [])
+      .filter((i) => i && i.active !== false && (!i.expiresAt || i.expiresAt >= todayIso))
+      .map((i) => i.region || 'lower_back'));
+    const hits = Object.entries(baselines).map(([region, b]) => {
+      const limit = Number(b?.warnAtSets !== undefined ? b.warnAtSets : b?.currentSetTolerance) || 0;
+      return { region, limit, sets: limit ? getRegionSets(logs, region, todayIso).length : 0 };
+    }).filter((h) => h.limit > 0 && !stillHurt.has(h.region) && h.sets >= h.limit * 0.85)
+      .sort((a, b) => b.sets / b.limit - a.sets / a.limit);
+    if (!hits.length) return null;
+    const { region, limit, sets } = hits[0];
+    const label = region.replace('_', region === 'elbow_wrist' ? '/' : ' ');
+    const adds = [...new Set(plannedLifts)].filter((n) => matchesToleranceRegion(n, region));
+    return {
+      shouldWarn: true,
+      severity: 'moderate',
+      kind: 'tolerance',
+      headline: `⚠️ ${sets >= limit ? 'At' : 'Close to'} Your Past-Injury Workload (${label})`,
+      detail: `${sets} ${label} sets in the last 7 days. Your limit is ${limit}, based on the week before your last ${label} injury. ${adds.length ? `Today's circuit adds more: ${adds.join(', ')}. Swap one, or do fewer rounds.` : 'Keep extra work for this area light today.'}`
+    };
+  }
+
+  function evaluateRedlineAlert(args) {
+    const alert = evaluateBaseRedlineAlert(args);
+    const tolerance = findToleranceWarning(args);
+    if (!tolerance) return alert;
+    return alert.shouldWarn ? { ...alert, detail: `${alert.detail} Also: ${tolerance.detail}` } : tolerance;
+  }
+
+  function evaluateBaseRedlineAlert({
     ctx,
     directives,
     compiledModel,
@@ -607,15 +771,6 @@
       };
     }
 
-    if (recent7dSetsCount >= 6 && avgRpe7 >= 8.8) {
-      return {
-        shouldWarn: true,
-        severity: 'high',
-        headline: `🛑 High Redline Strain Alert (7-Day Avg RPE ${avgRpe7})`,
-        detail: `You've been pushing near max effort across ${recent7dSetsCount} sets this week. Ease back to RPE 7.5 today so tendons and CNS recover before an overuse strain occurs.`
-      };
-    }
-
     const model = compiledModel || {};
     if (model.fatigue && model.fatigue.shouldAutoDeload) {
       return {
@@ -623,6 +778,15 @@
         severity: 'high',
         headline: `🛑 Auto-Deload Active (Fatigue ${model.fatigue.score}/100 — 2 Rounds & RPE 7.0 Cap)`,
         detail: `${model.fatigue.deloadReasonSummary ? `Triggered by ${model.fatigue.deloadReasonSummary}. ` : ''}Session volume is lightened to 2 rounds and effort capped at RPE 7.0 to restore readiness.`
+      };
+    }
+
+    if (recent7dSetsCount >= 6 && avgRpe7 >= 8.8) {
+      return {
+        shouldWarn: true,
+        severity: 'high',
+        headline: `🛑 High Redline Strain Alert (7-Day Avg RPE ${avgRpe7})`,
+        detail: `You've been pushing near max effort across ${recent7dSetsCount} sets this week. Ease back to RPE 7.5 today so tendons and CNS recover before an overuse strain occurs.`
       };
     }
 
@@ -666,7 +830,160 @@
     return { shouldWarn: false, severity: 'none', headline: '', detail: '' };
   }
 
+  // Changes whenever a workout is added or removed, or an injury is logged. Views use it
+  // to tell whether a saved review is still current. Aging out of a window never changes it.
+  function trainingEventKey({ ctx, logs = [], cardio = [], activities = [] }) {
+    const injuries = (ctx?.activeTemporaryInjuries || []).map((i) => (typeof i === 'string' ? i : i?.id || i?.name || '')).sort().join(',');
+    return [logs.length, cardio.length, activities.length, injuries].join('|');
+  }
+
+  // Lifting days plus cardio sessions. A lifting day has ~20 logged sets, so never count rows.
+  function countWorkouts(logs = [], cardio = []) {
+    return new Set((logs || []).map((l) => l?.date).filter(Boolean)).size + (cardio || []).length;
+  }
+
+  function daysBetween(a, b) {
+    return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+  }
+
+  function isRunOrRow(c) {
+    const m = String(c?.modality || '').toLowerCase();
+    return /row/.test(m) ? 'row' : (/run/.test(m) ? 'run' : '');
+  }
+
+  // Estimated one-rep max (Epley). Reps past 20 add nothing: the formula stops meaning anything.
+  function estimatedMax(l) {
+    return (Number(l.weight) || 0) * (1 + Math.min(20, Number(l.reps) || 0) / 30);
+  }
+
+  function didPlannedSet(l) {
+    const w = l.prescribedWeight;
+    const r = l.prescribedReps;
+    return w != null && Number(l.weight) >= Number(w) && (r == null || Number(l.reps) >= Number(r)) && (Number(l.rpe) || 8) <= 8.5;
+  }
+
+  // Best set of each lift in an early and a late window. Weighted lifts compare estimated
+  // strength; bodyweight and band lifts compare reps, bands only at the same band.
+  function compareLifts(early, late) {
+    const best = (sets) => {
+      const by = {};
+      sets.forEach((l) => {
+        const weighted = Number(l.weight) > 0;
+        const band = l.bandLevel || l.band_level || '';
+        const key = `${liftIdentity(l.exercise)}|${weighted ? 'w' : 'r'}|${weighted ? '' : band}`;
+        const score = weighted ? estimatedMax(l) : (Number(l.reps) || 0);
+        if (score > 0 && (!by[key] || score > by[key].score)) by[key] = { score, weighted, name: resolveCanonicalLiftName(l.exercise), weight: Number(l.weight) || 0, reps: Number(l.reps) || 0, asPlanned: didPlannedSet(l) };
+      });
+      return by;
+    };
+    const a = best(early);
+    const b = best(late);
+    const say = (x) => (x.weighted ? `${x.weight} lb × ${x.reps}` : `${x.reps} reps`);
+    return Object.keys(b).filter((k) => a[k]).map((k) => ({
+      name: b[k].name,
+      then: say(a[k]),
+      now: say(b[k]),
+      pct: Math.round((b[k].score / a[k].score - 1) * 100),
+      // Doing a lighter plan in full is not evidence of lost strength
+      lighterPlan: b[k].score < a[k].score && b[k].asPlanned
+    })).sort((x, y) => x.lighterPlan - y.lighterPlan || y.pct - x.pct || x.name.localeCompare(y.name));
+  }
+
+  const PROGRESS_MIN_DAYS = 56;
+  const BIG_PICTURE_MIN_DAYS = 21;
+
+  function windowRows({ logs, cardio, todayIso, days }) {
+    const from = days ? shiftIsoDate(todayIso, -days + 1) : '';
+    const inside = (x) => x && x.date && x.date >= from && x.date <= todayIso;
+    const l = (logs || []).filter(inside);
+    const c = (cardio || []).filter(inside);
+    const first = [...l, ...c].map((x) => x.date).sort()[0] || '';
+    return { l, c, first, span: first ? daysBetween(first, todayIso) + 1 : 0 };
+  }
+
+  function between(rows, from, to) {
+    return rows.filter((x) => x.date >= from && x.date <= to);
+  }
+
+  function summarizeBigPicture({ logs = [], cardio = [], todayIso, categoryOf = () => '' }) {
+    const { l, c, first, span } = windowRows({ logs, cardio, todayIso, days: 90 });
+    if (span < BIG_PICTURE_MIN_DAYS) {
+      return { ready: false, daysLogged: span, readyOn: first ? shiftIsoDate(first, BIG_PICTURE_MIN_DAYS - 1) : '' };
+    }
+    const third = Math.floor(span / 3);
+    const lifts = compareLifts(between(l, first, shiftIsoDate(first, third - 1)), between(l, shiftIsoDate(todayIso, -third + 1), todayIso));
+    const split = { upper: 0, lower: 0, core: 0 };
+    l.forEach((x) => {
+      const cat = String(categoryOf(x.exercise) || '');
+      if (/upper|shoulder|arm/i.test(cat)) split.upper += 1;
+      else if (/lower|cal(?:f|ves)|hip/i.test(cat)) split.lower += 1;
+      else if (/core/i.test(cat)) split.core += 1;
+    });
+    const weeks = span / 7;
+    return {
+      ready: true,
+      from: first,
+      weeks: Math.round(weeks),
+      liftDaysPerWeek: Number((new Set(l.map((x) => x.date)).size / weeks).toFixed(1)),
+      cardioPerWeek: Number((c.length / weeks).toFixed(1)),
+      split,
+      avgRpe: l.length ? Number((l.reduce((s, x) => s + (Number(x.rpe) || 8), 0) / l.length).toFixed(1)) : null,
+      lifts,
+      up: lifts.filter((x) => x.pct >= 3).length,
+      flat: lifts.filter((x) => !x.lighterPlan && x.pct > -3 && x.pct < 3).length,
+      down: lifts.filter((x) => !x.lighterPlan && x.pct <= -3).length,
+      lighterPlan: lifts.filter((x) => x.lighterPlan).length
+    };
+  }
+
+  // Then-versus-now over a long range. No AI: every number comes straight from the logs.
+  function summarizeProgress({ logs = [], cardio = [], todayIso, days = 0 }) {
+    const { l, c, first, span } = windowRows({ logs, cardio, todayIso, days });
+    const dates = [...new Set(l.map((x) => x.date))].sort();
+    const totals = {
+      liftDays: dates.length,
+      sets: l.length,
+      pounds: l.reduce((s, x) => s + (Number(x.weight) || 0) * (Number(x.reps) || 0), 0),
+      cardioSessions: c.length,
+      miles: Number(c.filter((x) => /run|walk/i.test(x.modality || '')).reduce((s, x) => s + (Number(x.distance) || 0), 0).toFixed(1))
+    };
+    const out = { ready: span >= PROGRESS_MIN_DAYS, from: first, daysLogged: span, totals };
+    if (!out.ready) {
+      out.readyOn = first ? shiftIsoDate(first, PROGRESS_MIN_DAYS - 1) : '';
+      return out;
+    }
+    const w = Math.min(42, Math.floor(span / 3));
+    const thenTo = shiftIsoDate(first, w - 1);
+    const nowFrom = shiftIsoDate(todayIso, -w + 1);
+    const perWeek = (rows) => Number((new Set(rows.map((x) => x.date)).size / (w / 7)).toFixed(1));
+    const speed = (rows, kind) => {
+      const ok = rows.filter((x) => isRunOrRow(x) === kind && Number(x.duration) > 0 && Number(kind === 'row' ? x.meters : x.distance) > 0);
+      if (ok.length < 2) return null;
+      const mins = ok.reduce((s, x) => s + Number(x.duration), 0);
+      return kind === 'row'
+        ? Math.round(ok.reduce((s, x) => s + Number(x.meters), 0) / mins)
+        : mins / ok.reduce((s, x) => s + Number(x.distance), 0);
+    };
+    const mmss = (v) => { const s = Math.round(v * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const lT = between(l, first, thenTo), lN = between(l, nowFrom, todayIso), cT = between(c, first, thenTo), cN = between(c, nowFrom, todayIso);
+    const rT = speed(cT, 'run'), rN = speed(cN, 'run'), oT = speed(cT, 'row'), oN = speed(cN, 'row');
+    return {
+      ...out,
+      windowWeeks: Math.round(w / 7),
+      thenTo,
+      nowFrom,
+      lifts: compareLifts(lT, lN),
+      liftDaysPerWeek: { then: perWeek(lT), now: perWeek(lN) },
+      runPace: rT && rN ? { then: mmss(rT), now: mmss(rN), better: rN < rT } : null,
+      rowSpeed: oT && oN ? { then: oT, now: oN, better: oN > oT } : null
+    };
+  }
+
   global.BasementEngine = {
+    trainingEventKey,
+    countWorkouts,
+    summarizeBigPicture,
+    summarizeProgress,
     LIFT_NAME_ALIASES,
     resolveCanonicalLiftName,
     liftIdentity,
@@ -675,6 +992,8 @@
     resolveBackProtection,
     isShoulderRiskLift,
     resolveShoulderProtection,
+    resolveJointProtection,
+    getJointRisk,
     getActiveQueue,
     getActiveAvoidLifts,
     getBlockedLiftReason,
@@ -691,6 +1010,8 @@
     buildSessionEffortGameplan,
     getStationEffortProfile,
     buildCardioPrescription,
-    evaluateRedlineAlert
+    evaluateRedlineAlert,
+    matchesToleranceRegion,
+    computeToleranceBaselines
   };
 })(window);

@@ -343,9 +343,9 @@
             <span class="font-bold uppercase text-slate-400 text-[10px]">Actual RPE (Effort)</span>
             <span class="font-mono font-black text-lg text-indigo-300">RPE {{ logRpe }}</span>
           </div>
-          <div class="grid grid-cols-6 gap-1.5">
+          <div class="grid grid-cols-7 gap-1">
             <button
-              v-for="rpeOpt in [6.5, 7.0, 7.5, 8.0, 8.5, 9.5]"
+              v-for="rpeOpt in [6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5]"
               :key="rpeOpt"
               type="button"
               @click="logRpe = rpeOpt"
@@ -785,7 +785,7 @@
             const rawDir = localStorage.getItem('basement_trainer_directives');
             if (rawDir) {
               const parsedDir = JSON.parse(rawDir);
-              if (Array.isArray(parsedDir.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
+              if (Array.isArray(parsedDir?.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
                 const remaining = parsedDir.autoInjectLifts.filter(
                   (item) => window.BasementEngine.liftIdentity(item) !== window.BasementEngine.liftIdentity(st.name)
                 );
