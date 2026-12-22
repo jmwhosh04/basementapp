@@ -1498,8 +1498,16 @@ Return ONLY valid JSON:
             )];
 
             const prevDir = window.BasementDB.readJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, {}) || {};
-            const prevInject = Array.isArray(prevDir.autoInjectLifts) ? prevDir.autoInjectLifts : [];
-            const mergedInjectLifts = [...new Set([...prevInject, ...autoInjectLifts])];
+            const { getActiveQueue, liftIdentity } = window.BasementEngine;
+            const prevInject = getActiveQueue({ directives: prevDir, logs: strengthLogs.value, todayIso: todayIso.value });
+            const newInject = autoInjectLifts.filter((n) => !prevInject.some((p) => liftIdentity(p) === liftIdentity(n)));
+            const mergedInjectLifts = [...prevInject, ...newInject];
+            // Date the app's own additions so they can lapse; debrief requests stay undated
+            const autoInjectAddedOn = {};
+            mergedInjectLifts.forEach((n) => {
+              const added = newInject.includes(n) ? todayIso.value : prevDir.autoInjectAddedOn?.[n];
+              if (added) autoInjectAddedOn[n] = added;
+            });
 
             const dirPayload = {
               ...prevDir,
@@ -1518,7 +1526,8 @@ Return ONLY valid JSON:
               cardioSwapDirective: effectiveCardioSwap,
               earlyWarningKeywords,
               injuryLeadUpSummary: injuryLeadUpInsights.value[0]?.detail || '',
-              autoInjectLifts: mergedInjectLifts
+              autoInjectLifts: mergedInjectLifts,
+              autoInjectAddedOn
             };
             window.BasementDB.writeJson(window.BasementDB.STORAGE_KEYS.TRAINER_DIRECTIVES, dirPayload);
             if (typeof window.BasementDB.syncTrainerDirectivesToCloud === 'function') {

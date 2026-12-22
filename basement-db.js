@@ -621,6 +621,8 @@
       STORAGE_KEYS.TRAINER_NOTES,
       STORAGE_KEYS.CORRELATION_CACHE,
       'basement_active_circuit_progress',
+      'basement_active_modified_circuit_v1',
+      'basement_active_ai_circuit_v1',
       'basement_temp_injuries',
       TOMBSTONE_KEY
     ].forEach((k) => {
@@ -798,7 +800,12 @@
         }
         const dirRow = stateRows.find((r) => r.key === 'trainer_directives');
         if (dirRow && dirRow.value && typeof dirRow.value === 'object') {
-          writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, dirRow.value);
+          // Newest wins: a failed or unfinished upload must not be undone by the older cloud copy
+          const localDir = readJson(STORAGE_KEYS.TRAINER_DIRECTIVES, null);
+          const localTs = Date.parse(localDir?.updatedAt || '') || 0;
+          const cloudTs = Date.parse(dirRow.value.updatedAt || dirRow.updated_at || '') || 0;
+          if (localTs > cloudTs) syncTrainerDirectivesToCloud(localDir).catch(() => {});
+          else writeJson(STORAGE_KEYS.TRAINER_DIRECTIVES, dirRow.value);
         }
         const corrRow = stateRows.find((r) => r.key === 'ai_correlations');
         if (corrRow && corrRow.value && typeof corrRow.value === 'object') {
@@ -929,6 +936,7 @@
   async function syncTrainerDirectivesToCloud(directivesObj) {
     const user = getCurrentUser();
     if (!user || !user.id || !directivesObj) return { ok: false };
+    saveUserCacheSnapshot(user.id); // sign-in restores this snapshot, so keep it current
     const client = getSupabaseClient();
     if (!client) return { ok: false };
     const { error } = await client.from('user_state').upsert(
@@ -1391,7 +1399,8 @@
   // =========================================================================
   function _getExerciseMovers(exName) {
     const clean = String(exName || '').trim();
-    const low = clean.toLowerCase();
+    // Resolve alternate names first, so 'Pike Push-Up' gets its real muscles and equipment
+    const low = global.BasementEngine?.liftIdentity ? global.BasementEngine.liftIdentity(clean) : clean.toLowerCase();
     if (global.BasementExercises) {
       const baseList = Array.isArray(global.BasementExercises.BASE_EXERCISES) ? global.BasementExercises.BASE_EXERCISES : [];
       const found = baseList.find((e) => e && e.name && e.name.toLowerCase() === low);
@@ -1406,7 +1415,8 @@
       }
       if (typeof global.BasementExercises.inferMoversFromText === 'function') {
         const inf = global.BasementExercises.inferMoversFromText(clean);
-        return { primaryMovers: inf.primaryMovers, secondaryMovers: inf.secondaryMovers, equipment: 'Dumbbell', defaultWeight: 25, defaultReps: 12 };
+        const isBand = /\bband(ed)?\b/i.test(clean);
+        return { primaryMovers: inf.primaryMovers, secondaryMovers: inf.secondaryMovers, equipment: isBand ? 'Band' : 'Dumbbell', defaultWeight: isBand ? 0 : 25, defaultReps: 12 };
       }
     }
     return { primaryMovers: ['core'], secondaryMovers: [], equipment: 'Dumbbell', defaultWeight: 25, defaultReps: 12 };
@@ -1591,17 +1601,22 @@
     wLogs.forEach((l) => {
       const name = String(l.exercise || '').trim();
       if (!name) return;
-      if (!byExercise[name]) byExercise[name] = [];
-      byExercise[name].push(l);
+      const key = global.BasementEngine?.liftIdentity ? global.BasementEngine.liftIdentity(name) : name;
+      if (!byExercise[key]) byExercise[key] = [];
+      byExercise[key].push(l);
     });
 
     const exerciseModels = {};
     let rpeDriftCount = 0;
     let velocityDecayCount = 0;
 
-    Object.entries(byExercise).forEach(([exName, rawList]) => {
-      const sorted = rawList.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const byLogOrder = global.BasementEngine?.compareLogOrder
+      || ((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    Object.values(byExercise).forEach((rawList) => {
+      const sorted = rawList.slice().sort(byLogOrder);
+      // Last set of the last session = the working weight after any mid-session drop
       const latest = sorted[sorted.length - 1];
+      const exName = String(latest.exercise).trim();
       const movers = _getExerciseMovers(exName);
       const lastDate = latest?.date || '';
       const daysSinceLast = lastDate
@@ -1614,16 +1629,20 @@
       const lastR = Number(latest?.reps) || movers.defaultReps || 10;
       const lastRpe = Number(latest?.rpe) || 8.0;
       const targetCeiling = Math.max(12, movers.defaultReps + 2);
+      // Add load only when every set at the working weight cleared the target, not just one
+      const clearedAllSets = sorted
+        .filter((x) => (x.date || '') === lastDate && (Number(x.weight) || 0) === (Number(latest.weight) || 0))
+        .every((x) => (Number(x.reps) || 0) >= targetCeiling && (Number(x.rpe) || 8.0) <= 8.0);
       let nextWeight = lastW;
       let nextReps = lastR;
       let progressionCue = '';
 
       if (movers.equipment === 'Dumbbell' && lastW > 0) {
-        if (lastW >= 50 && lastR >= targetCeiling && lastRpe <= 8.0) {
+        if (lastW >= 50 && clearedAllSets) {
           nextWeight = 50;
           nextReps = lastR;
           progressionCue = `At 50-lb DB cap (${lastW}lb × ${lastR} @ RPE ${lastRpe}): hold 50 lb, slow lowering to 4s + 2s pause or switch to unilateral variant.`;
-        } else if (lastR >= targetCeiling && lastRpe <= 8.0 && lastW < 50) {
+        } else if (clearedAllSets && lastW < 50) {
           nextWeight = Math.min(50, lastW + 2.5);
           nextReps = Math.max(8, movers.defaultReps - 2);
           progressionCue = `Double-progression bump: cleared ${lastW}lb × ${lastR} @ RPE ${lastRpe} → step up to ${nextWeight} lb × ${nextReps}.`;
@@ -1636,13 +1655,25 @@
           nextReps = Math.min(targetCeiling, lastR + 1);
           progressionCue = `Build reps at ${lastW} lb: aim for ${nextReps} reps (up from ${lastR}) before adding load.`;
         }
+      } else if (lastR < 3) {
+        // A 1-2 rep band/bodyweight entry is a placeholder or typo, not a working set
+        nextReps = movers.defaultReps;
+        progressionCue = `Last entry shows only ${lastR} rep(s) → restart at ${nextReps} controlled reps.`;
       } else {
         nextReps = lastRpe <= 7.5 ? lastR + 2 : lastR;
         progressionCue = `Last logged ${lastR} reps @ RPE ${lastRpe} → target ${nextReps} controlled reps.`;
       }
 
       // RPE drift & Rep-Velocity (secPerRep) decay within +/- 2.5 lb tolerance band & 3-point smoothing
-      const nearLoadLogs = sorted.filter((x) => Math.abs((Number(x.weight) || 0) - lastW) <= 2.5);
+      // One averaged point per session, so normal tiring across sets is not read as drift
+      const nearByDate = {};
+      sorted.filter((x) => Math.abs((Number(x.weight) || 0) - lastW) <= 2.5)
+        .forEach((x) => { (nearByDate[x.date] = nearByDate[x.date] || []).push(x); });
+      const avg = (vals) => (vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null);
+      const nearLoadLogs = Object.values(nearByDate).map((sets) => ({
+        rpe: avg(sets.map((x) => Number(x.rpe) || 8.0)),
+        secPerRep: avg(sets.map((x) => Number(x.secPerRep)).filter((v) => v > 0 && v <= 12))
+      }));
       let rpeDriftDelta = 0;
       let velocitySlowdownPct = 0;
       if (nearLoadLogs.length >= 3) {

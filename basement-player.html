@@ -362,9 +362,14 @@
         <button
           type="button"
           @click="saveLogAndAdvance"
-          class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-lg shadow-xl shadow-emerald-500/25 transition"
+          class="w-full py-4 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 shadow-xl shadow-emerald-500/25 transition flex flex-col items-center justify-center"
         >
-          {{ hasNextSet ? '✓ Save & Next Exercise →' : '✓ Save & Finish Workout' }}
+          <span class="font-black text-xl tracking-tight">
+            {{ hasNextSet ? '✓ Save & Next Exercise →' : '✓ Save & Finish Workout' }}
+          </span>
+          <span class="text-[11px] font-mono font-bold opacity-90 mt-0.5">
+            Saving: {{ currentStation.equipment === 'Dumbbell' && logWeight > 0 ? logWeight + ' lb' : currentStation.equipment }} × {{ logReps }} reps • RPE {{ logRpe }}
+          </span>
         </button>
       </div>
     </main>
@@ -749,7 +754,7 @@
             id: 'log-' + Date.now(),
             date: todayIso.value,
             exercise: st.name,
-            selectionSource: st.selectionSource || 'ai_circuit',
+            selectionSource: st.selectionSource || 'legacy',
             prescribedWeight: st.equipment === 'Band' ? 0 : Number(st.prescribedWeight ?? st.plannedWeight ?? 0),
             prescribedReps: Number(st.prescribedReps ?? st.plannedReps ?? 10),
             prescribedRpe: Number(st.prescribedRpe ?? targetRpe.value ?? 8.0),
@@ -781,13 +786,12 @@
             if (rawDir) {
               const parsedDir = JSON.parse(rawDir);
               if (Array.isArray(parsedDir.autoInjectLifts) && parsedDir.autoInjectLifts.length > 0) {
-                const aliasMap = window.BasementEngine?.LIFT_NAME_ALIASES || {};
-                const loggedCanon = (aliasMap[st.name] || st.name).toLowerCase();
                 const remaining = parsedDir.autoInjectLifts.filter(
-                  (item) => (aliasMap[item] || item).toLowerCase() !== loggedCanon
+                  (item) => window.BasementEngine.liftIdentity(item) !== window.BasementEngine.liftIdentity(st.name)
                 );
                 if (remaining.length !== parsedDir.autoInjectLifts.length) {
                   parsedDir.autoInjectLifts = remaining;
+                  parsedDir.updatedAt = new Date().toISOString();
                   localStorage.setItem('basement_trainer_directives', JSON.stringify(parsedDir));
                   trainerDirectives.value = window.BasementEngine?.parseTrainerDirectives
                     ? window.BasementEngine.parseTrainerDirectives(parsedDir)

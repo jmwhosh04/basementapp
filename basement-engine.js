@@ -14,6 +14,219 @@
     return LIFT_NAME_ALIASES[clean] || clean;
   }
 
+  // ---------------------------------------------------------------------------
+  // Circuit safety: lift identity, back protection & next-session avoid list
+  // ---------------------------------------------------------------------------
+  const BACK_FLAG_DAYS = 5;
+
+  // Same physical lift under any catalog/legacy name -> one comparison key.
+  const EXTRA_IDENTITY_ALIASES = {
+    'Single-Leg Dumbbell RDL': 'Dumbbell Single-Leg Romanian Deadlift',
+    'Dumbbell Lateral Raise': 'Dumbbell Standing Lateral Raise',
+    'Squeeze Press (Crush Press)': 'Dumbbell Squeeze Press',
+    'Close-Grip Dumbbell Press': 'Dumbbell Close-Grip Press',
+    'Lean-Away DB Lateral Raise': 'Dumbbell Lean-Away Lateral Raise',
+    'Side-Lying Hip Abduction (Straight-Leg Raise)': 'Bodyweight Side-Lying Hip Abduction',
+    'Weighted Crunch (DB)': 'Dumbbell Weighted Crunch (Vertical Reach)',
+    'Diamond Push-Up': 'Bodyweight Diamond Push-Up',
+    'Pike Push-Up': 'Bodyweight Pike Push-Up',
+    'Wall Sit': 'Bodyweight Wall Sit (90-Degree Isometric)',
+    'Bird Dog': 'Bodyweight Bird-Dog (3-Second Hold)',
+    'Hollow Body Hold': 'Bodyweight Hollow-Body Hold',
+    'Band Face Pull': 'Band Face Pull (with External Rotation)',
+    'Band Chest Press': 'Band Chest Press (Anchored Behind)',
+    'Banded Glute Bridge': 'Band Glute Bridge (Mini-Band Above Knees)',
+    'Band Pallof Press': 'Band Pallof Press (Anti-Rotation)'
+  };
+  function liftIdentity(name) {
+    let clean = String(name || '').trim();
+    const maps = [EXTRA_IDENTITY_ALIASES, LIFT_NAME_ALIASES, global.BasementExercises?.NAME_ALIASES || {}];
+    for (let hop = 0; hop < 4; hop++) {
+      const next = maps.map((m) => m[clean]).find(Boolean);
+      if (!next || next === clean) break;
+      clean = next;
+    }
+    return clean.toLowerCase();
+  }
+
+  // Unsupported hinges and rows that load the lower back.
+  function isSpineLoadingLift(name) {
+    return /deadlift|\brdls?\b|good morning|bent-over|renegade|deadstop|swing|meadows|band pull-through/i.test(String(name || ''));
+  }
+
+  // True when the athlete's own words describe lower-back discomfort.
+  function detectBackFlag(text) {
+    const low = String(text || '').toLowerCase().replace(/[\u2018\u2019]/g, "'")
+      .replace(/upper back|back squats?|back[- ]to[- ]back|(?:get|got|getting|go|going|come|coming|came|be|been|am|i'm|welcome) back/g, ' ');
+    const area = "(?:\\bback(?:'s)?\\b|lumbar|\\bspine\\b|buttock)";
+    const feel = '(?:tight|stiff|sore|pain|ache|aching|hurt|strain|tweak|spasm|fatigue|tired|brutal|worked out|compensat|injur|too much|too heavy)';
+    // Drop negated feelings ("wasn't too tight", "no pain") before matching.
+    const cleaned = low.replace(new RegExp("(?:\\bnot|\\bno|n't|\\bwithout)\\s+(?:\\w+\\s+){0,2}?" + feel + "\\w*", 'g'), ' ');
+    return cleaned.split(/[.!?;\n]/).some((s) =>
+      new RegExp(area + '.{0,120}' + feel).test(s) || new RegExp(feel + '.{0,60}' + area).test(s));
+  }
+
+  function resolveBackProtection({ ctx, notes = [], todayIso = '' }) {
+    const injury = (ctx?.activeTemporaryInjuries || []).find((i) =>
+      i && i.region === 'lower_back' && (!i.expiresAt || i.expiresAt >= todayIso));
+    if (injury) return { active: true, reason: `active injury: ${injury.name || 'lower back'}` };
+    if (getZoneSorenessLevel(ctx, 'posterior') >= 2) {
+      return { active: true, reason: 'hamstrings & glutes marked sore today' };
+    }
+    const cut = new Date(todayIso + 'T12:00:00');
+    cut.setDate(cut.getDate() - BACK_FLAG_DAYS);
+    const cutIso = `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, '0')}-${String(cut.getDate()).padStart(2, '0')}`;
+    const flagged = (notes || [])
+      .filter((n) => n && (n.date || '') >= cutIso && (n.date || '') <= todayIso && detectBackFlag(n.transcript))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    return flagged
+      ? { active: true, reason: `you mentioned back discomfort on ${flagged.date}` }
+      : { active: false, reason: '' };
+  }
+
+  // Rotating, high-shear or loaded overhead shoulder paths that aggravate bone spurs and impingement.
+  function isShoulderRiskLift(name) {
+    return /arnold|upright row|\bdips?\b|pike push|handstand|overhead.*press\b|(?:shoulder|push|military|\bz)[- ]press\b|thruster|\blu raise/i.test(String(name || ''));
+  }
+
+  function resolveShoulderProtection({ ctx, todayIso = '' }) {
+    const signals = [
+      ...(ctx?.chronicGuardrails || []).filter((g) => g && g.active !== false),
+      ...(ctx?.activeTemporaryInjuries || []).filter((i) =>
+        i && i.active !== false && (!i.expiresAt || i.expiresAt >= todayIso))
+    ];
+    const hit = signals.find((s) => {
+      const text = (typeof s === 'string' ? s : `${s.label || s.name || ''} ${s.rawNote || ''} ${s.region || ''}`).toLowerCase();
+      return s.coachingRule === 'shoulder_capsule_protection'
+        || /shoulder|rotator|\bac joint/.test(text)
+        || (/impingement/.test(text) && !/hip|ankle/.test(text));
+    });
+    return hit
+      ? { active: true, reason: typeof hit === 'string' ? hit : (hit.label || hit.name || 'shoulder issue') }
+      : { active: false, reason: '' };
+  }
+
+  // Queue entries the app added itself (dated in autoInjectAddedOn) lapse after this
+  // many days without lifting. Undated entries came from a debrief and are kept.
+  const AUTO_QUEUE_EXPIRY_DAYS = 5;
+  function getActiveQueue({ directives, logs = [], todayIso = '' }) {
+    const queue = Array.isArray(directives?.autoInjectLifts) ? directives.autoInjectLifts : [];
+    const addedOn = directives?.autoInjectAddedOn || {};
+    const liftDates = [...new Set((logs || []).map((l) => l?.date).filter((d) => d && d < todayIso))].sort();
+    return queue.filter((name) => {
+      const added = addedOn[name];
+      if (!added) return true;
+      // Any long break since it was added expires it for good, even after lifting resumes
+      const days = [added, ...liftDates.filter((d) => d > added), todayIso];
+      return days.every((d, i) => !i || (new Date(d) - new Date(days[i - 1])) / 86400000 < AUTO_QUEUE_EXPIRY_DAYS);
+    });
+  }
+
+  // "Avoid next session" entries lapse once a lifting session after the date they
+  // were added is done. Undated (pre-v27) entries stay in force until re-dated.
+  function getActiveAvoidLifts({ directives, logs = [], todayIso = '' }) {
+    const list = Array.isArray(directives?.avoidLiftsNextSession) ? directives.avoidLiftsNextSession : [];
+    const dates = directives?.avoidLiftDates || {};
+    return list.filter((name) => {
+      const added = dates[name];
+      return !added || !(logs || []).some((l) => l && l.date > added && l.date < todayIso);
+    });
+  }
+
+  function getBlockedLiftReason(name, { banned = [], avoid = [], backProtection = null, shoulderProtection = null } = {}) {
+    const id = liftIdentity(name);
+    if ([...banned].some((b) => liftIdentity(b) === id)) return 'banned in your preferences';
+    if (avoid.some((a) => liftIdentity(a) === id)) return 'on the avoid list from your last debrief';
+    if (backProtection?.active && isSpineLoadingLift(name)) return `lower-back protection (${backProtection.reason})`;
+    if (shoulderProtection?.active && isShoulderRiskLift(name)) return `shoulder protection (${shoulderProtection.reason})`;
+    return '';
+  }
+
+  function getLiftWeightCap(caps, name) {
+    const id = liftIdentity(name);
+    const vals = Object.entries(caps || {})
+      .filter(([k, v]) => liftIdentity(k) === id && Number(v) > 0)
+      .map(([, v]) => Number(v));
+    return vals.length ? Math.min(...vals) : null;
+  }
+
+  // Most recent history for a lift, whichever of its names it was logged under.
+  function findExerciseModel(exerciseModels, name) {
+    const id = liftIdentity(name);
+    return Object.values(exerciseModels || {})
+      .filter((m) => m && liftIdentity(m.exercise) === id)
+      .sort((a, b) => String(b.lastDate || '').localeCompare(String(a.lastDate || '')))[0];
+  }
+
+  // Oldest-to-newest order for strength logs. Ids carry the save time
+  // ('log-<ms>' or 'm-<ms>-<n>'), which orders sets within one day.
+  function compareLogOrder(a, b) {
+    const byDate = String(a.date || '').localeCompare(String(b.date || ''));
+    if (byDate) return byDate;
+    const [, msA = 0, nA = 0] = /-(\d{13})(?:-(\d+))?/.exec(a.id || '') || [];
+    const [, msB = 0, nB = 0] = /-(\d{13})(?:-(\d+))?/.exec(b.id || '') || [];
+    return msA - msB || nA - nB;
+  }
+
+  const MAX_QUEUED_PER_CIRCUIT = 3;
+  const MAX_STATIONS = 7;
+
+  function circuitSlot(name, category) {
+    if (category !== 'Lower') return category;
+    if (/squat|lunge|step-up/i.test(name)) return 'Lower knee';
+    if (/rdl|deadlift|bridge|thrust/i.test(name)) return 'Lower hinge';
+    return 'Lower accessory';
+  }
+
+  // Works queued lifts (oldest first) into a circuit: each takes over the station
+  // that trains the same slot, or fills the 7th station. The rest stay queued.
+  function placeQueuedLifts(stations, { queue = [], makeStation, isHeld = () => false }) {
+    const out = (stations || []).slice();
+    const queuedIds = new Set(queue.map(liftIdentity));
+    let placed = out.filter((s) => queuedIds.has(liftIdentity(s.name))).length;
+    queue.forEach((name) => {
+      if (placed >= MAX_QUEUED_PER_CIRCUIT || isHeld(name)) return;
+      if (out.some((s) => liftIdentity(s.name) === liftIdentity(name))) return;
+      const station = makeStation(name);
+      const slot = circuitSlot(station.name, station.category);
+      const at = out.findIndex((s) => !queuedIds.has(liftIdentity(s.name)) && circuitSlot(s.name, s.category) === slot);
+      if (at >= 0) out[at] = station;
+      else if (out.length < MAX_STATIONS) out.push(station);
+      else return;
+      placed += 1;
+    });
+    return out;
+  }
+
+  // Final gate for any generated circuit: swap blocked lifts for safe stand-ins,
+  // drop duplicates of the same lift, and clamp to debrief weight caps.
+  function applyCircuitSafety(stations, { rules, caps = {}, substitutes = [] }) {
+    const used = new Set();
+    const out = [];
+    const swaps = [];
+    const usable = (s) => s && !getBlockedLiftReason(s.name, rules) && !used.has(liftIdentity(s.name));
+    const requested = new Set((stations || []).map((s) => liftIdentity(s.name)));
+    (stations || []).forEach((st) => {
+      const why = getBlockedLiftReason(st.name, rules);
+      let pick = st;
+      if (why) {
+        const spare = substitutes.filter((s) => usable(s) && !requested.has(liftIdentity(s.name)));
+        const alt = spare.find((s) => s.category === st.category) || spare[0];
+        swaps.push({ from: st.name, to: alt ? alt.name : null, why });
+        if (!alt) return;
+        pick = { ...alt, reason: `Replaced ${st.name}: ${why}.` };
+      } else if (!usable(st)) {
+        return;
+      }
+      used.add(liftIdentity(pick.name));
+      const cap = getLiftWeightCap(caps, pick.name);
+      out.push(cap !== null && Number(pick.plannedWeight) > cap
+        ? { ...pick, prescribedWeight: cap, plannedWeight: cap, weight: cap }
+        : pick);
+    });
+    return { stations: out, swaps };
+  }
+
   function computeAthleteBiometricsFromCtx(ctx, todayIso = '') {
     if (global.BasementDB && typeof global.BasementDB.computeAthleteBiometrics === 'function') {
       return global.BasementDB.computeAthleteBiometrics(ctx, todayIso);
@@ -136,7 +349,8 @@
       coachTakeSummary: prose,
       recoveryFocus: parsed.recoveryFocus || '',
       cardioSwapDirective: parsed.cardioSwapDirective || '',
-      autoInjectLifts: Array.isArray(parsed.autoInjectLifts) ? parsed.autoInjectLifts : []
+      autoInjectLifts: (Array.isArray(parsed.autoInjectLifts) ? parsed.autoInjectLifts : [])
+        .filter((n, i, all) => n && all.findIndex((x) => liftIdentity(x) === liftIdentity(n)) === i)
     };
   }
 
@@ -455,6 +669,20 @@
   global.BasementEngine = {
     LIFT_NAME_ALIASES,
     resolveCanonicalLiftName,
+    liftIdentity,
+    isSpineLoadingLift,
+    detectBackFlag,
+    resolveBackProtection,
+    isShoulderRiskLift,
+    resolveShoulderProtection,
+    getActiveQueue,
+    getActiveAvoidLifts,
+    getBlockedLiftReason,
+    getLiftWeightCap,
+    findExerciseModel,
+    applyCircuitSafety,
+    compareLogOrder,
+    placeQueuedLifts,
     computeAthleteBiometricsFromCtx,
     computeColdStartPrescription,
     normalizeMesocyclePhase,

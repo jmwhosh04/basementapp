@@ -1622,8 +1622,10 @@ Return ONLY valid JSON:
           const injText = activeInjs.map((i) => `${i.name || ''} ${i.region || ''}`.toLowerCase()).join(' | ');
           const lifeText = normalizeLifeLoadList(ctx.externalLifeLoads).map((x) => `${x.label} ${x.signalSummary || ''} ${x.coachingRule || ''}`).join(' | ').toLowerCase();
           const soreness = ctx.sorenessMap || {};
+          // The hub saves soreness by zone key with 0/1/2; older data used labels
+          const isZoneSore = (key, label) => [1, 2, 'Tight', 'Sore ⊘'].includes(soreness[key] ?? soreness[label]);
 
-          if (/calf|shin|tibialis|achilles|plantar|ankle|heel|running/.test(`${goalLow} ${guardText} ${injText}`) || soreness['Calves & Shins']) {
+          if (/calf|shin|tibialis|achilles|plantar|ankle|heel|running/.test(`${goalLow} ${guardText} ${injText}`) || isZoneSore('calves', 'Calves & Shins')) {
             primers.push({
               title: 'Wall Tibialis Raises & Slow Eccentric Calf Pumps (15 reps)',
               reason: 'Activates anterior tibialis and soleus blood flow based on your active lower-leg profile focus.',
@@ -1637,14 +1639,14 @@ Return ONLY valid JSON:
               triggerBadge: 'ANKLE / FOOT GUARD'
             });
           }
-          if (/hip|glute|sit|desk|commute|drive|travel/.test(`${goalLow} ${guardText} ${injText} ${lifeText}`) || soreness['Quads'] || soreness['Hamstrings & Glutes']) {
+          if (/hip|glute|sit|desk|commute|drive|travel/.test(`${goalLow} ${guardText} ${injText} ${lifeText}`) || isZoneSore('quads', 'Quads') || isZoneSore('posterior', 'Hamstrings & Glutes')) {
             primers.push({
               title: 'Half-Kneeling Hip Flexor & Psoas Opener (30s/side)',
               reason: 'Opens hip flexors and wakes up glutes based on your active soreness or life load.',
               triggerBadge: 'HIP & PELVIS PREP'
             });
           }
-          if (/shoulder|pull|posture|v-taper|upper|back|rotator/.test(`${goalLow} ${guardText} ${injText}`) || soreness['Lats & Upper Back'] || soreness['Chest & Front Delts'] || soreness['Side Delts & Arms']) {
+          if (/shoulder|pull|posture|v-taper|upper|back|rotator/.test(`${goalLow} ${guardText} ${injText}`) || isZoneSore('back', 'Lats & Upper Back') || isZoneSore('chest', 'Chest & Front Delts') || isZoneSore('shoulders_arms', 'Side Delts & Arms')) {
             primers.push({
               title: 'Kneeling Thoracic & Lat Opener (10 slow breaths)',
               reason: 'Mobilizes thoracic extension and shoulder capsule before upper-body work.',
@@ -2099,7 +2101,7 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
 
           const lowText = text.toLowerCase();
           if (updatedFields.length === 0) {
-            if (lowText.match(/\b(pain|injury|sprain|strain|tendon|joint|impingement|sciatica|hernia|flare|hurt|ache)\b/)) {
+            if (lowText.match(/\b(pain|injury|sprain|strain|tendon|joint|impingement|bone spurs?|spurs?|sciatica|hernia|flare|hurt|ache)\b/)) {
               if (appendChronicGuardrailLine(text)) {
                 updatedFields.push('Chronic Guardrail');
               }
