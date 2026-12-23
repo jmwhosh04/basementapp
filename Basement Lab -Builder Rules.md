@@ -76,7 +76,7 @@ Basement Lab is a **mobile-first, 4-module AI personal training and home-gym coa
    - **Centered `28rem` (`max-w-md`) Layout Across Mobile & Desktop:** `index.html` `.shell-frame` must stay capped at `max-width: 28rem` on both mobile and desktop (`@media (min-width: 640px)`) so the header, bottom dock, scrollbar, and all four `max-w-md` module iframes stay centered and flush with zero dead side margin.
    - **Single-Source AI & Expressive Voice Routing (`BasementAI`):** All Gemini text/JSON/image/TTS calls across every module must route through `window.BasementAI` (`generateText`, `generateImage`, `speakText`, `startDictation`) so model fallbacks (live `/v1beta/models` auto-discovery with 24h cache and `404`/`400` self-healing refresh across Text, TTS, and Image families with `speechMetadata.style` verbatim transcript and `22000ms` timeout), gesture-unlocked Web Audio `AudioContext` (`unlockAudio()`) playback for `audio/wav` and 24 kHz PCM, `_speechToken` immediate interruption, gym shorthand normalization (`RPE` -> `R.P.E.`, `DB` -> `dumbbell`, `lbs` -> `pounds`), and clause-by-clause prosody-paced fallback are enforced everywhere—never hardcode direct `generativelanguage.googleapis.com` `fetch()` URLs or duplicate OS `speechSynthesis` blocks inside module HTML files.
    - **Shared Household Gemini Key Hydration (`app_config`):** `BasementDB.hydrateUserFromCloud()` automatically fetches `gemini_api_key` from Supabase `public.app_config` (protected by `authenticated` RLS) into `localStorage['basement_gemini_api_key']` on sign-in, and `index.html` (`saveGeminiKey`) upserts updates via `BasementDB.syncSharedGeminiKeyToCloud()` so household devices share the key without committing secrets to GitHub.
-   - **QA Companion Alignment:** All verification tests live in `QA_TEST_SUITE.md` (`Tests 14.01 – 14.169`). A behavior change must update this file, `AI_COACHING_BLUEPRINT.md` and the QA suite in the same build.
+   - **QA Companion Alignment:** All verification tests live in `QA_TEST_SUITE.md` (`Tests 14.01 – 14.172`). A behavior change must update this file, `AI_COACHING_BLUEPRINT.md` and the QA suite in the same build.
 
 ---
 
@@ -127,6 +127,22 @@ Start new work from the v27 files. Patches written against v26 or earlier replac
 | Label something as synced, saved or fed to the circuit when no code does it | Trainer answers claimed `Auto-Fed to Next Circuit`, but were never saved |
 | Save bans or stars any way except `BasementDB.setLiftPreference()` | An open page could write one person's list into another's account. Bans belong in `coach_context`, never in `custom_catalog` |
 | Show a fixed list of lifts as the user's preferences | Profile showed 12 hardcoded lifts and hid the real ban |
+| Fall back to `Goblet Squat` (or any other lift) when a name is not found | A first-time lateral raise came out at 45 lb and a bodyweight bridge as a 50 lb lift. Use `BasementExercises.getLiftDetails()` |
+| Start small shoulder and arm lifts from the catalog's 25 lb | Too heavy for a first set. `getSmallLiftStartWeight()` sets 10 or 15 lb before body-size scaling, and also limits AI first-time weights |
+| Have the voice read only the card's quick cue in round 1 | The user needs the full steps. Build spoken instructions with `BasementExercises.getSpokenHowTo()` |
+| Send a long script to `speakText()` as one string | It delays the first word. Pass an array: short intro first, then the how-to |
 | Write `basement_trainer_directives` without `updatedAt`, or skip the snapshot refresh | A reload restored older instructions over a new debrief |
 
-**Planned, not built:** decision tags in `strength_logs.extra` (`decisionBasis`, `basisDetail`, `loadBasis`, `appVersion`), set by code and not by the AI, with no new table. `syncLogsToCloud` uploads only listed `extra` fields, so add them there too. To be added only after v27 has been used for real workouts.
+**Decision tags (added 2026-12-23, after the first real v27 workout):** every new set carries these in `strength_logs.extra`. Code sets them, never the AI.
+
+| Field | Values |
+| :---- | :---- |
+| `decisionBasis` | `ai_pick`, `lagging_muscle`, `best_fit`, `favorite`, `fallback`, `trainer_queue`, `safety_swap`, `user_swap`, `user_built`, `user_added`, `user_logged` |
+| `basisDetail` | The specific trigger, such as `Replaced X: avoid list` |
+| `loadBasis` | Compared with the last working set: `added_weight`, `built_reps`, `held`, `reduced`, `capped`, `first_time` |
+| `appVersion` | `BasementEngine.APP_VERSION` |
+
+- Any new way of putting a lift in a circuit must pass a `decisionBasis` to `makeStationObj`.
+- `lagging_muscle` and `favorite` are used only when the pick would have been different without that factor.
+- Bump `APP_VERSION` in each build that changes coaching rules.
+- `syncLogsToCloud` uploads only listed `extra` fields, so add new ones there too.

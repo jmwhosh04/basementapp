@@ -18,6 +18,10 @@ Some photos show a close relative of the lift, because the library has no exact 
 
 **Test list cleanup, same day.** 14.108 and 14.127 were retired because they contradicted the current design. Twelve duplicates were retired: 14.61, 14.71, 14.73, 14.74, 14.84, 14.88, 14.89, 14.98, 14.99, 14.100, 14.101 and 14.107. Outdated wording was corrected in 14.14, 14.21, 14.47, 14.78, 14.109, 14.110, 14.111, 14.115, 14.116 and 14.132. No test was retired for failing: 14.73 and 14.101 fail for problems still covered by 14.49 and 14.19. The Trainer label `Auto-Fed to Next Circuit` was removed from the app because it was not true.
 
+**Voice update, 2026-12-23: problem 11 is fixed.** The player read only the one-line reminder. It now reads the full catalog instructions and warning in the warm-up and round 1, and 14.142 passes. The cardio warm-up also skipped its first drill (14.170).
+
+**v27.1, 2026-12-23:** each new set now records why its lift and load were chosen (14.171). Some lift names were missing from the catalog lookup and took on a 50 lb squat's details, so first-time weights could be far too heavy (14.172). Both are fixed.
+
 The rest of this report describes v27 before those fixes.
 
 ## How it was tested

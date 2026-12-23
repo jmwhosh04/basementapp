@@ -1798,7 +1798,6 @@
                   {{ isCardioWarmupMode ? (activeTodayModality === 'row' ? 'Done → Go Row & Log' : 'Done → Go Run / Walk & Log') : 'Skip to Round 1 →' }}
                 </button>
                 <button
-                  v-if="!isCardioWarmupMode"
                   type="button"
                   @click="toggleGuidedVoiceTrainer"
                   class="px-2 py-0.5 rounded-lg border text-[10px] font-mono font-black transition"
@@ -2342,9 +2341,9 @@
 
     const LIFT_DB = {
       'Goblet Squat': {
-        slug: 'Goblet_Squat', category: 'Lower', equipment: 'Dumbbell', weight: 50, reps: 10,
+        slug: 'Goblet_Squat', category: 'Lower', equipment: 'Dumbbell', weight: 25, reps: 10,
         muscles: 'Quadriceps, Glutes & Anterior Core',
-        topCue: 'Hold vertical 50 lb DB snug against sternum; feet shoulder-width.',
+        topCue: 'Hold one DB vertical and snug against sternum; feet shoulder-width.',
         bottomCue: 'Sit hips down between knees keeping chest tall and elbows inside knees.',
         quickCue: 'Remember to keep the DB glued against your breastbone, sit your hips straight down between your heels (don’t fold forward like a lawnchair), and push your knees out over your toes.',
         cue: '1. Cup the top head of a vertical dumbbell tightly against your breastbone with both palms.\n2. Stand shoulder-width apart with toes turned out 15–20 degrees.\n3. Inhale and sit your hips straight down like sitting between two curbs, letting your elbows brush the inside of your knees.\n4. Drive through your whole foot to stand tall.',
@@ -2452,7 +2451,7 @@
         };
         const getLiftMeta = (name) => {
           const canonical = LIFT_NAME_ALIASES[name] || name;
-          return LIFT_DB[canonical] || LIFT_DB[name] || BLIND_SPOT_LIFTS[name] || LIFT_DB['Goblet Squat'];
+          return LIFT_DB[canonical] || LIFT_DB[name] || BLIND_SPOT_LIFTS[name] || window.BasementExercises.getLiftDetails(canonical, LIFT_DB);
         };
 
         const getExercisePhoto = (name, stage = 'top') => {
@@ -2990,8 +2989,9 @@
         };
 
         const speakTextOutLoud = async (textToSpeak, sourceId = 'coach', opts = {}) => {
-          const clean = (textToSpeak || '').replace(/[*#`_~]/g, '').trim();
-          if (!clean) return;
+          const clean = (Array.isArray(textToSpeak) ? textToSpeak : [textToSpeak || ''])
+            .map((part) => part.replace(/[*#`_~]/g, '').trim()).filter(Boolean);
+          if (!clean.length) return;
           stopCurrentAudioPlayback();
           activeTtsSourceId.value = sourceId;
           if (window.BasementAI && typeof window.BasementAI.speakText === 'function') {
@@ -3842,8 +3842,8 @@ Return ONLY valid JSON:
           const map = {
             'Goblet Squat': 'Dumbbell Sumo Squat',
             'Flat Dumbbell Bench Press': 'Incline Dumbbell Bench Press',
-            'Dumbbell Romanian Deadlift': 'Bodyweight Glute Bridge',
-            'Dumbbell Romanian Deadlift (RDL)': 'Bodyweight Glute Bridge',
+            'Dumbbell Romanian Deadlift': 'Bodyweight Glute Bridge March',
+            'Dumbbell Romanian Deadlift (RDL)': 'Bodyweight Glute Bridge March',
             'Bent-Over Dumbbell Row': 'Chest-Supported Incline Row',
             'Single-Arm Dumbbell Row': 'Chest-Supported Incline Row',
             'Dumbbell Lateral Raise': 'Dumbbell Rear Delt Reverse Fly',
@@ -3852,7 +3852,7 @@ Return ONLY valid JSON:
           };
           if (map[liftName]) return map[liftName];
           if (window.BasementEngine.isSpineLoadingLift(liftName)) {
-            return /row/i.test(liftName) ? 'Chest-Supported Incline Row' : 'Bodyweight Glute Bridge';
+            return /row/i.test(liftName) ? 'Chest-Supported Incline Row' : 'Bodyweight Glute Bridge March';
           }
           if (window.BasementEngine.isShoulderRiskLift(liftName)) {
             return /dip|pike/i.test(liftName) ? 'Dumbbell Neutral-Grip Floor Press' : 'Dumbbell Rear Delt Reverse Fly';
@@ -3915,14 +3915,14 @@ Return ONLY valid JSON:
 
           const dirCaps = trainerDirectivesState.value?.exerciseWeightCaps || {};
           const specificCap = window.BasementEngine.getLiftWeightCap(dirCaps, liftName);
-          if (specificCap !== null && specificCap > 0 && meta.equipment === 'Dumbbell' && suggestedWeight > specificCap) {
-            suggestedWeight = specificCap;
-          }
+          const capped = specificCap !== null && specificCap > 0 && meta.equipment === 'Dumbbell' && suggestedWeight > specificCap;
+          if (capped) suggestedWeight = specificCap;
 
-          return { suggestedWeight, suggestedReps, restSeconds };
+          const loadBasis = window.BasementEngine.describeLoadBasis({ weight: suggestedWeight, reps: suggestedReps, last: exModel, capped });
+          return { suggestedWeight, suggestedReps, restSeconds, loadBasis };
         };
 
-        const makeStationObj = (name, reason, isGoalFocus = false, goalBadge = '', selectionSource = 'ai_circuit') => {
+        const makeStationObj = (name, reason, isGoalFocus = false, goalBadge = '', selectionSource = 'ai_circuit', decisionBasis = '', basisDetail = '') => {
           const meta = getLiftMeta(name);
           const isBand = meta.equipment === 'Band';
           const rx = computeDynamicPrescription(name);
@@ -3932,6 +3932,9 @@ Return ONLY valid JSON:
             category: meta.category,
             equipment: meta.equipment,
             selectionSource,
+            decisionBasis,
+            basisDetail,
+            loadBasis: rx.loadBasis,
             prescribedWeight: isBand ? 0 : rx.suggestedWeight,
             prescribedReps: rx.suggestedReps,
             prescribedRpe: targetRpeNum,
@@ -4233,7 +4236,9 @@ ${taskBlock}`;
               true,
               'TRAINER AUTO-ADD'
             ),
-            selectionSource: 'trainer_queue'
+            selectionSource: 'trainer_queue',
+            decisionBasis: 'trainer_queue',
+            basisDetail: 'Queued by a debrief or balance check'
           })
         });
         const queuedLiftStatus = computed(() => {
@@ -4259,7 +4264,7 @@ ${taskBlock}`;
           const exModels = model.exerciseModels || {};
 
           const sportNudgeMap = model.sportLifeLoad?.regionNudge || {};
-          const scoreExerciseForToday = (candName) => {
+          const scoreExerciseForToday = (candName, { ignoreLagging = false, ignoreFavorites = false } = {}) => {
             const meta = getLiftMeta(candName);
             const pMovers = Array.isArray(meta.primaryMovers) ? meta.primaryMovers : [];
             const sMovers = Array.isArray(meta.secondaryMovers) ? meta.secondaryMovers : [];
@@ -4270,14 +4275,14 @@ ${taskBlock}`;
             pMovers.forEach((m) => {
               if (soreAvoid.has(m)) score -= 80;
               else {
-                if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 4.5;
+                if (!ignoreLagging && ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 4.5;
                 if (sportNudgeMap[m] > 0) score -= sportNudgeMap[m] * 14;
               }
             });
             sMovers.forEach((m) => {
               if (soreAvoid.has(m)) score -= 35;
               else {
-                if (ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 2.0;
+                if (!ignoreLagging && ledger[m] && ledger[m].remaining > 0) score += ledger[m].remaining * 2.0;
                 if (sportNudgeMap[m] > 0) score -= sportNudgeMap[m] * 6;
               }
             });
@@ -4292,7 +4297,7 @@ ${taskBlock}`;
               score += 8; // Fresh movement variation bonus
             }
 
-            if (favSet.has(candName)) score += 14;
+            if (!ignoreFavorites && favSet.has(candName)) score += 14;
             return score;
           };
 
@@ -4300,18 +4305,29 @@ ${taskBlock}`;
           const pickBestFromPool = (pool, fallbackName, reasonText, isGoalFocus = false, goalBadge = '', backupPool = []) => {
             const usable = (c) => !window.BasementEngine.getBlockedLiftReason(c, safetyRules) && !taken.has(window.BasementEngine.liftIdentity(c));
             let filtered = pool.filter(usable);
+            let isStandIn = false;
             if (filtered.length === 0 && !usable(fallbackName)) {
               // An injury ruled out this whole slot: train something safe instead
               filtered = backupPool.filter(usable);
               if (filtered.length === 0) filtered = byCategory('Core').filter(usable);
+              isStandIn = true;
               reasonText = 'Safe stand-in while an injury rules out the usual lift here.';
             }
-            const sorted = filtered.sort((a, b) => scoreExerciseForToday(b) - scoreExerciseForToday(a));
-            const chosen = sorted[0] || fallbackName;
+            const best = (opts) => filtered.slice().sort((a, b) => scoreExerciseForToday(b, opts) - scoreExerciseForToday(a, opts))[0];
+            const chosen = best() || fallbackName;
+            // Credit a factor only if the pick would have been different without it
+            let basis = ['best_fit', 'Best score for this slot'];
+            if (isStandIn) basis = ['safety_swap', 'Injury ruled out the usual lifts for this slot'];
+            else if (!filtered.length) basis = ['fallback', 'No other lift was available for this slot'];
+            else if (best({ ignoreLagging: true }) !== chosen) {
+              const behind = (getLiftMeta(chosen).primaryMovers || []).filter((m) => ledger[m]?.remaining > 0)
+                .map((m) => `${m} ${Math.round(ledger[m].remaining * 10) / 10} sets short`);
+              basis = ['lagging_muscle', behind.join(', ') || 'Supporting muscles below weekly target'];
+            } else if (best({ ignoreFavorites: true }) !== chosen) basis = ['favorite', 'Starred lift won this slot'];
             taken.add(window.BasementEngine.liftIdentity(chosen));
             const exHist = window.BasementEngine.findExerciseModel(exModels, chosen);
             const dynamicReason = exHist?.progressionCue ? `${reasonText} (${exHist.progressionCue})` : reasonText;
-            return makeStationObj(chosen, dynamicReason, isGoalFocus, goalBadge);
+            return makeStationObj(chosen, dynamicReason, isGoalFocus, goalBadge, 'rules_circuit', ...basis);
           };
 
           const catalogEntries = allCatalogLiftNames.value.map(name => ({ name, meta: getLiftMeta(name) }));
@@ -4326,7 +4342,7 @@ ${taskBlock}`;
 
           const s1 = pickBestFromPool(lowerKneePool, 'Goblet Squat', 'Lower-body knee-dominant compound movement.', false, '', byCategory('Calves & Hips'));
           const s2 = pickBestFromPool(byCategory('Upper Push'), 'Incline Dumbbell Bench Press', 'Upper-body horizontal/incline push balance.');
-          const s3 = pickBestFromPool(lowerHingePool, 'Bodyweight Glute Bridge', protectBack ? 'Spine-sparing glute bridge selected to protect lower back.' : 'Posterior-chain hinge/glute strength.', false, '', byCategory('Calves & Hips'));
+          const s3 = pickBestFromPool(lowerHingePool, 'Bodyweight Glute Bridge March', protectBack ? 'Spine-sparing glute bridge selected to protect lower back.' : 'Posterior-chain hinge/glute strength.', false, '', byCategory('Calves & Hips'));
           const s4 = pickBestFromPool(pullPool, 'Chest-Supported Incline Row', protectBack ? 'Back-friendly pull with no unsupported bent-over loading.' : 'Upper-back pulling balance.');
           const s5 = pickBestFromPool(byCategory('Shoulders'), 'Dumbbell Lateral Raise', 'Scapular-plane shoulder stability.');
           const s6 = pickBestFromPool(byCategory('Core'), 'Dead Bug', 'Deep core anti-extension & spine stability.', true, '1° GOAL');
@@ -4392,7 +4408,7 @@ ${taskBlock}`;
             const reason = conflicts.length > 0
               ? `Custom selection (⚠️ Advisory: ${conflicts[0]})`
               : 'Hand-picked in Build Your Own Circuit.';
-            return makeStationObj(name, reason, false, 'CUSTOM', 'manual_build');
+            return makeStationObj(name, reason, false, 'CUSTOM', 'manual_build', 'user_built', 'Build Your Own Circuit');
           });
           persistModifiedTodayCircuit();
           showToast('Loaded your custom circuit into Guided Player!');
@@ -4590,14 +4606,16 @@ Return ONLY valid JSON:
           } catch (_e) {}
         };
 
-        const applyStationSwapChoice = (idx, oldName, altObj) => {
+        const applyStationSwapChoice = (idx, oldName, altObj, banned = false) => {
           const oldSt = activeCircuitStations.value[idx];
           const newSt = makeStationObj(
             altObj.name,
             `Pro Trainer Swap from ${oldName}: ${altObj.whyFit}`,
             Boolean(oldSt?.isGoalFocus),
             oldSt?.goalBadge || '',
-            'ai_swap'
+            'ai_swap',
+            'user_swap',
+            `Replaced ${oldName}${banned ? ': banned by user' : ''}`
           );
           const nextStations = [...activeCircuitStations.value];
           nextStations[idx] = newSt;
@@ -4616,7 +4634,7 @@ Return ONLY valid JSON:
           if (!alt) return;
           const wasFavorite = window.BasementDB.getLiftPreferences().favorites
             .some((n) => window.BasementEngine.liftIdentity(n) === window.BasementEngine.liftIdentity(st.name));
-          applyStationSwapChoice(idx, st.name, alt);
+          applyStationSwapChoice(idx, st.name, alt, true);
           window.BasementDB.setLiftPreference(st.name, 'banned');
           lastBan.value = {
             name: st.name, idx, station: { ...st }, replacement: alt.name, wasFavorite,
@@ -4641,7 +4659,7 @@ Return ONLY valid JSON:
           const safeName = getSafeAlternativeFor(oldName);
           if (!safeName) return;
           const nextStations = [...activeCircuitStations.value];
-          nextStations[idx] = makeStationObj(safeName, `Auto-Fixed from ${oldName} to protect active guardrails.`, true, 'SAFE SWAP', 'ai_swap');
+          nextStations[idx] = makeStationObj(safeName, `Auto-Fixed from ${oldName} to protect active guardrails.`, true, 'SAFE SWAP', 'ai_swap', 'safety_swap', `Replaced ${oldName}: user tapped the safer option`);
           activeCircuitStations.value = nextStations;
           aiCircuitSourceTag.value = '✏️ SWAPPED';
           persistModifiedTodayCircuit();
@@ -4712,7 +4730,7 @@ Return ONLY valid JSON:
           if (!activeCircuitStations.value.some(s => s.name === item.name)) {
             activeCircuitStations.value = [
               ...activeCircuitStations.value,
-              makeStationObj(item.name, `AI Discovery (${item.gapBadge}): ${item.gapReason}`, true, item.gapBadge, 'user_discovery_add')
+              makeStationObj(item.name, `AI Discovery (${item.gapBadge}): ${item.gapReason}`, true, item.gapBadge, 'user_discovery_add', 'user_added', item.gapBadge)
             ];
             aiCircuitSourceTag.value = '✏️ CUSTOMIZED';
             persistModifiedTodayCircuit();
@@ -4826,7 +4844,7 @@ ATHLETE ANTHROPOMETRICS & LONGEVITY PROFILE (CRITICAL — CALIBRATE ALL WEIGHTS,
 - Age & Sex Physiology Considerations: ${bio.longevityNotes.length ? bio.longevityNotes.join(' | ') : 'Calibrate starting dumbbell weights conservatively to body size and sex if no prior log exists for an exercise.'}
 STRICT CONSTRAINTS:
 - Equipment available: Dumbbells (MAX 50 lb), Resistance Bands, Adjustable Weight Bench, Bodyweight.
-- IMPORTANT COLD-START RULE: If an exercise has NO entry in Past 7 Days Strength Logs or Per-Lift Double-Progression Next Targets below, NEVER default to heavy 35–50 lb weights for a lighter or female athlete—calibrate starting dumbbell weight to their exact sex, age, and bodyweight (e.g., 8–20 lb for a 120 lb 43yo female vs. 25–50 lb for a 220 lb 46yo male).
+- IMPORTANT COLD-START RULE: If an exercise has NO entry in Past 7 Days Strength Logs or Per-Lift Double-Progression Next Targets below, NEVER default to heavy 35–50 lb weights for a lighter or female athlete—calibrate starting dumbbell weight to their exact sex, age, and bodyweight (e.g., 8–20 lb for a 120 lb 43yo female vs. 25–50 lb for a 220 lb 46yo male). Small shoulder and arm lifts (raises, rear delt flys, curls, kickbacks, skull crushers, triceps extensions) start at 15 lb or less for anyone.
 - Never include banned lifts: ${JSON.stringify([...bannedSet])}.
 - Favorites to favor when appropriate: ${JSON.stringify(favList)}.
 - Pro Trainer Queued Directives (oldest first; include up to 3 in today's circuit if safe, each replacing a station that trains the same area): ${JSON.stringify(queuedDirectives)}.
@@ -4904,9 +4922,15 @@ Return ONLY valid JSON:
                   const maxCap = getMaxAllowedWeightForLift(cleanName);
                   const specificCap = window.BasementEngine.getLiftWeightCap(trainerDirectivesState.value?.exerciseWeightCaps, cleanName);
                   const effectiveCap = Math.min(maxCap, specificCap ?? maxCap);
-                  const clampedWeight = meta.equipment === 'Dumbbell'
-                    ? Math.max(0, Math.min(effectiveCap, Math.round((Number(rawSt.plannedWeight) || meta.weight || 25) / 2.5) * 2.5))
+                  const askedWeight = meta.equipment === 'Dumbbell'
+                    ? Math.round((Number(rawSt.plannedWeight) || meta.weight || 25) / 2.5) * 2.5
                     : 0;
+                  const lastModel = window.BasementEngine.findExerciseModel(compiledAthleteModel.value?.exerciseModels, cleanName);
+                  // The AI may not start a small shoulder or arm lift heavier than the rules engine would
+                  const firstTimeMax = !lastModel && window.BasementEngine.getSmallLiftStartWeight(cleanName) !== null
+                    ? window.BasementEngine.computeColdStartPrescription({ liftName: cleanName, meta, ctx: coachCtx.value, todayIso: todayIso.value }).weight
+                    : maxCap;
+                  const clampedWeight = Math.max(0, Math.min(effectiveCap, firstTimeMax, askedWeight));
                   const clampedReps = Math.max(5, Math.min(30, Math.round(Number(rawSt.plannedReps) || meta.reps || 10)));
                   const clampedRest = Math.max(25, Math.min(90, Math.round(Number(rawSt.restSeconds) || 45)));
                   const capVal = activeTrainerRpeCap.value;
@@ -4918,6 +4942,14 @@ Return ONLY valid JSON:
                     category: meta.category,
                     equipment: meta.equipment,
                     selectionSource: 'ai_circuit',
+                    decisionBasis: 'ai_pick',
+                    basisDetail: aiRes.model || '',
+                    loadBasis: window.BasementEngine.describeLoadBasis({
+                      weight: clampedWeight,
+                      reps: clampedReps,
+                      last: lastModel,
+                      capped: Math.min(askedWeight, firstTimeMax) > effectiveCap
+                    }),
                     prescribedWeight: clampedWeight,
                     prescribedReps: clampedReps,
                     prescribedRpe: targetRpeNum,
@@ -5241,9 +5273,7 @@ Return ONLY valid JSON:
             if (!primer) return;
             const meta = getLiftMeta(primer.catalogName);
             const cleanTitle = String(primer.title || '').replace(/\s*\([^)]*\)/g, '').trim();
-            const explanation = (meta.quickCue || meta.topCue || primer.reason || '').replace(/[.]+$/, '');
-            const caution = formatCautionForSpeech(meta.trap).replace(/[.]+$/, '');
-            const script = `Warm-up drill ${currentPrimerIndex.value + 1}: ${cleanTitle}. ${explanation}.${caution ? ` Watch out for: ${caution}.` : ''}`;
+            const script = [`Warm-up drill ${currentPrimerIndex.value + 1}: ${cleanTitle}.`, window.BasementExercises.getSpokenHowTo(meta)];
             speakTextOutLoud(script, 'guided-circuit', { rateHint: 'upbeat, brisk warm-up coach' });
             return;
           }
@@ -5342,6 +5372,8 @@ Return ONLY valid JSON:
           guidedState.value = 'ready';
           showGuidedFormDetails.value = false;
           setDurationSeconds.value = 0;
+          window.BasementAI?.unlockAudio?.();
+          speakGuidedBriefingForCurrentStep();
         };
 
         const completeCurrentPrimerDrill = () => {
@@ -5421,7 +5453,8 @@ Return ONLY valid JSON:
             reps: lastCompletedReps.value,
             rpe: postSetRpe.value,
             durationSec: validDurationSec,
-            secPerRep: derivedSecPerRep
+            secPerRep: derivedSecPerRep,
+            ...window.BasementEngine.getDecisionTags(st)
           });
           // Clear completed lift from autoInjectLifts queue once logged
           try {
@@ -5601,7 +5634,8 @@ Return ONLY valid JSON:
                 reps: repsVal,
                 setNumber: sIdx,
                 totalSets: setCount,
-                rpe: rpeVal
+                rpe: rpeVal,
+                ...window.BasementEngine.getDecisionTags({ decisionBasis: 'user_logged' })
               });
             }
             workoutLogs.value.unshift(...newEntries);
@@ -5787,6 +5821,8 @@ Return ONLY valid JSON:
                 const meta = getLiftMeta(draft.exercise);
                 const isBand = meta.equipment === 'Band';
                 target.date = cleanDate;
+                // The recorded reasons belong to the original lift
+                if (target.exercise !== draft.exercise) Object.assign(target, { decisionBasis: 'user_logged', basisDetail: null, loadBasis: null });
                 target.exercise = draft.exercise;
                 target.weight = isBand ? 0 : Math.min(50, Math.max(0, Number(draft.weight) || 0));
                 target.bandLevel = isBand ? (draft.bandLevel || selectedManualBand.value.label) : null;

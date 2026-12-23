@@ -121,7 +121,10 @@
         </div>
 
         <div class="p-3 rounded-xl bg-teal-950/30 border border-teal-500/40">
-          <span class="text-[10px] font-black uppercase tracking-wider text-teal-300 block mb-1">⚡ Warm-Up Cue</span>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] font-black uppercase tracking-wider text-teal-300">⚡ Warm-Up Cue</span>
+            <button type="button" @click="speakHowTo(currentPrimer.catalogName)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/50 text-[11px] font-bold text-emerald-200">🔊 How-To</button>
+          </div>
           <p class="text-sm font-bold text-teal-100 leading-snug">{{ getQuickCue(currentPrimer.catalogName) }}</p>
         </div>
       </div>
@@ -186,13 +189,16 @@
         <div class="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/45 space-y-1">
           <div class="flex items-center justify-between">
             <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">⚡ Reminder</span>
-            <button
-              type="button"
-              @click="openFormModal(currentStation.name)"
-              class="text-[10px] font-mono font-bold text-slate-300 underline"
-            >
-              Full Form &amp; Traps
-            </button>
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                @click="openFormModal(currentStation.name)"
+                class="text-[10px] font-mono font-bold text-slate-300 underline"
+              >
+                Full Form &amp; Traps
+              </button>
+              <button type="button" @click="speakHowTo(currentStation.name)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/50 text-[11px] font-bold text-emerald-200">🔊 How-To</button>
+            </div>
           </div>
           <p class="text-[13px] font-bold text-emerald-100 leading-snug">
             {{ getLiveReminder(currentStation) }}
@@ -520,11 +526,7 @@
 
         const getMeta = (name) => {
           const alias = window.BasementEngine?.LIFT_NAME_ALIASES?.[name] || name;
-          return LIFT_DB[alias] || LIFT_DB[name] || {
-            name, category: 'Lower', equipment: 'Dumbbell', slug: 'Goblet_Squat',
-            quickCue: 'Control tempo and keep core braced.', topCue: 'Set posture.', bottomCue: 'Control peak.',
-            cue: 'Move smoothly with strict form.', trap: 'Avoid rushing reps.'
-          };
+          return LIFT_DB[alias] || LIFT_DB[name] || window.BasementExercises.getLiftDetails(alias, LIFT_DB);
         };
 
         const getPhoto = (name, stageKey = 'top') => {
@@ -538,6 +540,8 @@
           const m = getMeta(name);
           return m.quickCue || m.topCue || '';
         };
+
+        const getSpokenHowTo = (name) => window.BasementExercises.getSpokenHowTo(getMeta(name));
 
         const getLiveReminder = (st) => {
           if (!st) return '';
@@ -610,15 +614,27 @@
           stopSpeech();
           let script = '';
           if (stage.value === 'step0' && currentPrimer.value) {
-            script = `Warm-up drill ${currentPrimerIndex.value + 1}: ${currentPrimer.value.title}. ${getQuickCue(currentPrimer.value.catalogName)}`;
+            const title = String(currentPrimer.value.title || '').replace(/\s*\([^)]*\)/g, '').trim();
+            script = [`Warm-up drill ${currentPrimerIndex.value + 1}: ${title}.`, getSpokenHowTo(currentPrimer.value.catalogName)];
           } else if (stage.value === 'circuit' && viewMode.value === 'active' && currentStation.value) {
             const st = currentStation.value;
             const load = st.equipment === 'Band' ? `${selectedBand.value.shortLabel} band` : (st.plannedWeight > 0 ? `${st.plannedWeight} pounds` : 'bodyweight');
-            script = `Round ${currentRound.value}, station ${currentStationIndex.value + 1}: ${st.name}. ${load} for ${st.plannedReps} reps, target RPE ${targetRpe.value}. ${getLiveReminder(st)}`;
+            const intro = `Round ${currentRound.value}, station ${currentStationIndex.value + 1}: ${st.name}. ${load} for ${st.plannedReps} reps, target RPE ${targetRpe.value}.`;
+            // Full instructions the first time through; just the reminder in later rounds
+            script = currentRound.value === 1 ? [intro, getSpokenHowTo(st.name)] : `${intro} ${getLiveReminder(st)}`;
           }
           if (!script) return;
           activeTts.value = true;
           window.BasementAI.speakText(script, { onEnd: () => { activeTts.value = false; } });
+        };
+
+        // On request, in any round, even with the automatic voice off
+        const speakHowTo = (name) => {
+          if (!window.BasementAI?.speakText) return;
+          window.BasementAI.unlockAudio?.();
+          stopSpeech();
+          activeTts.value = true;
+          window.BasementAI.speakText(getSpokenHowTo(name), { onEnd: () => { activeTts.value = false; } });
         };
 
         const toggleVoice = () => {
@@ -764,7 +780,8 @@
             reps: Number(logReps.value || 10),
             rpe: Number(logRpe.value || 8.0),
             durationSec: lastDurationSec.value || null,
-            secPerRep: lastSecPerRep.value
+            secPerRep: lastSecPerRep.value,
+            ...window.BasementEngine.getDecisionTags(st)
           };
 
           workoutLogs.value.unshift(entry);
@@ -910,7 +927,7 @@
           totalRoundsCount, totalCircuitSetsCount, currentOverallSetNumber, hasNextSet,
           isWorking, elapsedSeconds, restRemainingSeconds, lastDurationSec, lastSecPerRep,
           logWeight, logReps, logRpe, bandLevels, selectedBand,
-          voiceEnabled, activeTts, formModalLift, saunaDuration, saunaLogged,
+          voiceEnabled, activeTts, speakHowTo, formModalLift, saunaDuration, saunaLogged,
           currentStationEffort, targetRpe, targetRirLabel,
           getPhoto, getQuickCue, getLiveReminder, formatSeconds,
           startTimer, skipRestAndStart, nextPrimer, skipToMainCircuit,

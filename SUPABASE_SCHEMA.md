@@ -34,7 +34,7 @@ The log tables have `created_at`, **not** `updated_at`. The app neither sends no
 
 ### Fields saved in `extra`
 
-`syncLogsToCloud()` uploads only the fields below. **A new field is silently dropped from the cloud unless it is added there.** That includes the planned decision tags (`decisionBasis`, `basisDetail`, `loadBasis`, `appVersion`).
+`syncLogsToCloud()` uploads only the fields below. **A new field is silently dropped from the cloud unless it is added there.** `strength_logs` also saves the decision tags `decisionBasis`, `basisDetail`, `loadBasis` and `appVersion` (from v27.1; older sets have none).
 
 - `strength_logs`: `setNumber`, `totalSets`, `selectionSource`, `prescribedWeight`, `prescribedReps`, `prescribedRpe`, `prescribedRestSec`
 - `cardio_logs`: `selectionSource`, `aiRecommendedModality`, `prescribedModality`, `prescribedDuration`, `prescribedDistance`, `prescribedIncline`, `prescribedResistance`, `prescribedRpe`

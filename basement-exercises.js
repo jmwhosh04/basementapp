@@ -3357,6 +3357,36 @@
            null;
   }
 
+  function inferEquipment(name) {
+    const text = String(name || '');
+    if (/\bband(ed)?\b/i.test(text)) return 'Band';
+    if (/dumbbell|\bdb\b|weighted|goblet/i.test(text)) return 'Dumbbell';
+    if (/bodyweight|push-?up|plank|dead bug|bird[- ]dog|hollow|wall sit/i.test(text)) return 'Bodyweight';
+    return 'Dumbbell';
+  }
+
+  // Details for any lift name: exact, alternate name, close catalog match, then a light generic.
+  // Never borrow another lift's details: a glute bridge once came out as a 50 lb squat.
+  function getLiftDetails(name, db = {}) {
+    if (db[name]) return db[name];
+    const identity = global.BasementEngine?.liftIdentity;
+    const key = identity && Object.keys(db).find((k) => identity(k) === identity(name));
+    if (key) return db[key];
+    const close = findByName(name);
+    if (close) return { ...close, slug: normalizeSlug(close.slug, close.name) };
+    const equipment = inferEquipment(name);
+    const movers = inferMoversFromText(name);
+    return {
+      name: String(name || 'Exercise'), category: 'Core', equipment, slug: normalizeSlug('', name), ...movers,
+      muscles: movers.primaryMovers.map((m) => MUSCLE_TAXONOMY_LABELS[m] || m).join(', '),
+      weight: equipment === 'Dumbbell' ? 10 : 0, reps: 12,
+      quickCue: 'Control the lowering phase and stay in a pain-free range.',
+      topCue: 'Set a steady, balanced position.', bottomCue: 'Pause under control.',
+      cue: '1. Set a balanced stance and brace your midsection.\n2. Lower slowly for about 3 seconds.\n3. Pause, then return smoothly without momentum.',
+      trap: 'Do not rush the reps or push through sharp pain.', science: ''
+    };
+  }
+
   async function fetchRemoteExerciseDb() {
     if (Array.isArray(cachedRemoteDb) && cachedRemoteDb.length) return cachedRemoteDb;
     try {
@@ -3448,7 +3478,20 @@
     }, true);
   }
 
+  // The full "How to Perform" steps and "What to Watch Out For", worded for the voice coach.
+  function getSpokenHowTo(meta) {
+    if (!meta) return '';
+    const sentence = (s) => (/[.!?]$/.test(s) ? s : s + '.');
+    const readable = (s) => String(s || '').replace(/(\d+)\/(\d+)/g, '$1 $2').replace(/([a-z])\/([a-z])/gi, '$1 or $2').replace(/\s*&\s*/g, ' and ').trim();
+    const steps = String(meta.cue || '').split('\n').map((l) => readable(l.replace(/^\s*(?:\d+\.|•)\s*/, ''))).filter(Boolean);
+    const lines = steps.length ? steps.map((s, i) => (steps.length > 1 ? `Step ${i + 1}: ${sentence(s)}` : sentence(s))) : [readable(meta.quickCue || meta.topCue)].filter(Boolean).map(sentence);
+    const trap = readable(String(meta.trap || '').replace(/^\s*•?\s*(?:The\s+['"][^'"]+['"]\s+Trap:\s*)?/i, ''));
+    if (trap) lines.push(`Watch out: ${sentence(trap)}`);
+    return lines.join(' ');
+  }
+
   global.BasementExercises = {
+    getSpokenHowTo,
     IMG_BASE,
     DB_INDEX_URL,
     MUSCLE_TAXONOMY_LABELS,
@@ -3466,6 +3509,8 @@
     mergeIntoLiftDb,
     findByName,
     fetchRemoteExerciseDb,
-    resolveExerciseAsync
+    resolveExerciseAsync,
+    inferEquipment,
+    getLiftDetails
   };
 })(typeof window !== 'undefined' ? window : globalThis);

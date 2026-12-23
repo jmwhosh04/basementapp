@@ -468,7 +468,11 @@
   function _normalizeTextForSpeech(rawText) {
     return String(rawText || '')
       .replace(/[*#`_~]/g, '')
-      .replace(/\bRPE\b/g, 'R.P.E.')
+      // No periods or decimals: the browser voice would pause at each one
+      .replace(/\bR\.P\.E\.|\bRPE\b/g, 'R P E')
+      .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
+      .replace(/(\d+)\.0\b/g, '$1')
+      .replace(/(\d+)\.(\d+)\b/g, '$1 point $2')
       .replace(/\bDB\b/g, 'dumbbell')
       .replace(/\bDBs\b/g, 'dumbbells')
       .replace(/\blbs?\b/gi, 'pounds')
@@ -664,31 +668,26 @@
     return pool[Math.abs(epochDays) % pool.length];
   }
 
-  async function speakText(text, { onEnd = null, voiceName = null, rateHint = 'grounded, confident athletic strength coach' } = {}) {
-    const resolvedVoice = resolvePreferredCoachVoice(voiceName);
-    const clean = _normalizeTextForSpeech(text);
-    if (!clean) return;
-    stopSpeech();
-    const myToken = _speechToken;
+  // Gemini audio already generated this session, so repeats are instant and free
+  const _speechAudioCache = new Map();
+  const SPEECH_CACHE_MAX = 24;
 
-    const fallbackSpeak = () => {
-      if (myToken !== _speechToken) return;
-      _speakChunkedWithBrowserTts(clean, myToken, onEnd);
-    };
-
+  // One Gemini request for one stretch of text. Returns an inlineData part, or null to use the browser voice.
+  async function _fetchGeminiSpeech(clean, voiceName, rateHint, isCurrent) {
+    const cacheKey = `${voiceName}|${rateHint}|${clean}`;
+    if (_speechAudioCache.has(cacheKey)) return _speechAudioCache.get(cacheKey);
     const apiKey = getApiKey();
-    if (!apiKey) {
-      fallbackSpeak();
-      return;
-    }
+    if (!apiKey) return null;
 
     const discovered = await discoverLiveModels(false);
     const ttsModels = discovered.tts || [DEFAULT_MODELS.TTS, DEFAULT_MODELS.TTS_FALLBACK, DEFAULT_MODELS.TTS_LEGACY];
+    // Longer scripts take longer to generate
+    const timeoutMs = Math.min(40000, 22000 + Math.max(0, clean.length - 200) * 45);
 
     for (const modelId of ttsModels) {
-      if (myToken !== _speechToken) return;
+      if (!isCurrent()) return null;
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 22000);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const isLegacy25 = modelId.startsWith('gemini-2.5');
@@ -705,7 +704,7 @@
               }],
               generationConfig: {
                 responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: resolvedVoice } } }
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
               }
             }
           : {
@@ -716,7 +715,7 @@
               }],
               generationConfig: {
                 responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: resolvedVoice } } }
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
               }
             };
 
@@ -726,35 +725,59 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        clearTimeout(timer);
-        if (myToken !== _speechToken) return;
-
         if (res.ok) {
           const data = await res.json();
           const audioPart = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData && p.inlineData.data);
           if (audioPart) {
-            const played = await _playAudioPartViaWebAudioOrHtml(
-              audioPart.inlineData.data,
-              audioPart.inlineData.mimeType,
-              myToken,
-              onEnd
-            );
-            if (played) return;
+            if (_speechAudioCache.size >= SPEECH_CACHE_MAX) _speechAudioCache.delete(_speechAudioCache.keys().next().value);
+            _speechAudioCache.set(cacheKey, audioPart.inlineData);
+            return audioPart.inlineData;
           }
         } else {
           console.warn(`Gemini TTS (${modelId}) HTTP ${res.status}`);
-          if (res.status !== 400 && res.status !== 404) {
-            break;
-          }
+          if (res.status !== 400 && res.status !== 404) break;
         }
       } catch (err) {
-        clearTimeout(timer);
-        if (myToken !== _speechToken) return;
+        if (!isCurrent()) return null;
         console.warn(`Gemini TTS (${modelId}) fetch error:`, err && err.name ? err.name : err);
+      } finally {
+        clearTimeout(timer);
       }
     }
+    return null;
+  }
 
-    fallbackSpeak();
+  // text: a string, or an array of parts spoken in order. Later parts are requested while the
+  // first one plays, so a long script starts as quickly as a short one.
+  async function speakText(text, { onEnd = null, voiceName = null, rateHint = 'grounded, confident athletic strength coach' } = {}) {
+    const resolvedVoice = resolvePreferredCoachVoice(voiceName);
+    const parts = (Array.isArray(text) ? text : [text]).map(_normalizeTextForSpeech).filter(Boolean);
+    if (!parts.length) return;
+    stopSpeech();
+    const myToken = _speechToken;
+    const isCurrent = () => myToken === _speechToken;
+    const audio = getApiKey() ? parts.map((p) => _fetchGeminiSpeech(p, resolvedVoice, rateHint, isCurrent).catch(() => null)) : [];
+
+    const speakFrom = async (i) => {
+      if (!isCurrent()) return;
+      if (i >= parts.length) {
+        if (onEnd) onEnd();
+        return;
+      }
+      const clip = await audio[i];
+      if (!isCurrent()) return;
+      if (clip) {
+        try {
+          const played = await _playAudioPartViaWebAudioOrHtml(clip.data, clip.mimeType, myToken, () => speakFrom(i + 1));
+          if (played) return;
+        } catch (err) {
+          console.warn('Coach audio playback failed:', err && err.name ? err.name : err);
+        }
+        if (!isCurrent()) return;
+      }
+      _speakChunkedWithBrowserTts(parts.slice(i).join(' '), myToken, onEnd);
+    };
+    await speakFrom(0);
   }
 
   function stopDictation(triggerFinish = false) {

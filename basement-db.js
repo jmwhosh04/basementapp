@@ -1119,6 +1119,9 @@
           if (item.prescribedReps != null) extra.prescribedReps = Number(item.prescribedReps);
           if (item.prescribedRpe != null) extra.prescribedRpe = Number(item.prescribedRpe);
           if (item.prescribedRestSec != null) extra.prescribedRestSec = Number(item.prescribedRestSec);
+          ['decisionBasis', 'basisDetail', 'loadBasis', 'appVersion'].forEach((key) => {
+            if (item[key]) extra[key] = String(item[key]).slice(0, 200);
+          });
           return {
             id: String(item.id || ('m-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
             user_id: user.id,
@@ -1497,8 +1500,8 @@
       }
       if (typeof global.BasementExercises.inferMoversFromText === 'function') {
         const inf = global.BasementExercises.inferMoversFromText(clean);
-        const isBand = /\bband(ed)?\b/i.test(clean);
-        return { primaryMovers: inf.primaryMovers, secondaryMovers: inf.secondaryMovers, equipment: isBand ? 'Band' : 'Dumbbell', defaultWeight: isBand ? 0 : 25, defaultReps: 12 };
+        const equipment = global.BasementExercises.inferEquipment(clean);
+        return { primaryMovers: inf.primaryMovers, secondaryMovers: inf.secondaryMovers, equipment, defaultWeight: equipment === 'Dumbbell' ? 25 : 0, defaultReps: 12 };
       }
     }
     return { primaryMovers: ['core'], secondaryMovers: [], equipment: 'Dumbbell', defaultWeight: 25, defaultReps: 12 };

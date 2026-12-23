@@ -227,6 +227,29 @@
     return msA - msB || nA - nB;
   }
 
+  // Stamped on every logged set. Bump it with each build that changes coaching rules.
+  const APP_VERSION = 'v27.1';
+
+  // How a prescription compares with the last working set of the same lift.
+  function describeLoadBasis({ weight, reps, last, capped = false }) {
+    if (capped) return 'capped';
+    if (!last) return 'first_time';
+    const diff = (Number(weight) || 0) - (Number(last.lastWeight) || 0);
+    if (diff > 0) return 'added_weight';
+    if (diff < 0) return 'reduced';
+    return Number(reps) > Number(last.lastReps) ? 'built_reps' : 'held';
+  }
+
+  // Why a lift and its load were prescribed, copied from the station onto a logged set.
+  function getDecisionTags(st) {
+    return {
+      decisionBasis: st?.decisionBasis || null,
+      basisDetail: st?.basisDetail || null,
+      loadBasis: st?.loadBasis || null,
+      appVersion: APP_VERSION
+    };
+  }
+
   const MAX_QUEUED_PER_CIRCUIT = 3;
   const MAX_STATIONS = 7;
 
@@ -273,14 +296,14 @@
         const alt = spare.find((s) => s.category === st.category) || spare[0];
         swaps.push({ from: st.name, to: alt ? alt.name : null, why });
         if (!alt) return;
-        pick = { ...alt, reason: `Replaced ${st.name}: ${why}.` };
+        pick = { ...alt, reason: `Replaced ${st.name}: ${why}.`, decisionBasis: 'safety_swap', basisDetail: `Replaced ${st.name}: ${why}` };
       } else if (!usable(st)) {
         return;
       }
       used.add(liftIdentity(pick.name));
       const cap = getLiftWeightCap(caps, pick.name);
       out.push(cap !== null && Number(pick.plannedWeight) > cap
-        ? { ...pick, prescribedWeight: cap, plannedWeight: cap, weight: cap }
+        ? { ...pick, prescribedWeight: cap, plannedWeight: cap, weight: cap, loadBasis: 'capped' }
         : pick);
     });
     return { stations: out, swaps };
@@ -323,6 +346,14 @@
     };
   }
 
+  // First-time reference weight (185 lb man) for small shoulder and arm lifts, else null.
+  function getSmallLiftStartWeight(liftName) {
+    const name = String(liftName || '').toLowerCase();
+    if (/lateral raise|front raise|lu raise|y-raise|trap-3|rear delt|external rotation|internal rotation|kickback|wrist/.test(name) && !/glute/.test(name)) return 10;
+    if (/(?<!leg |hamstring )curl(?!-)|skull ?crusher|triceps extension/.test(name)) return 15;
+    return null;
+  }
+
   function computeColdStartPrescription({ liftName, meta, ctx, todayIso = '' }) {
     const bio = computeAthleteBiometricsFromCtx(ctx, todayIso);
     const equip = meta?.equipment || 'Dumbbell';
@@ -344,7 +375,8 @@
     const bw = bio.weightLbs || (bio.sex === 'female' ? 135 : 185);
     const bwRatio = Math.max(0.55, Math.min(1.35, bw / refWeight));
 
-    const isUpperIso = /lateral raise|rear delt|front raise|external rotation|curl|kickback|skullcrusher|wrist/.test(nameLow);
+    const smallStart = getSmallLiftStartWeight(liftName);
+    const isUpperIso = smallStart !== null;
     const isUpperCompound = !isUpperIso && (cat.includes('upper') || cat.includes('shoulder') || /bench|press|row|fly|pullover/.test(nameLow));
     const isLowerHeavy = /squat|rdl|deadlift|lunge|split squat|step-up|thrust|calf/.test(nameLow) || cat.includes('lower') || cat.includes('calves');
 
@@ -361,7 +393,7 @@
     // Age 40+ conservative starting ramp (start ~10% lighter on Day 1 to protect tendons before RPE feedback)
     const ageFactor = (bio.age != null && bio.age >= 60) ? 0.82 : ((bio.age != null && bio.age >= 40) ? 0.90 : 1.0);
 
-    const catalogRef = Math.min(50, Math.max(5, Number(meta?.weight) || 25));
+    const catalogRef = Math.min(smallStart ?? 50, Math.max(5, Number(meta?.weight) || 25));
     const rawScaled = catalogRef * bwRatio * sexFactor * ageFactor;
 
     // Snap to clean home-gym dumbbell increments (2.5 lb up to 15 lb, 5 lb above 15 lb)
@@ -370,7 +402,7 @@
       : Math.round(rawScaled / 5) * 5;
 
     const minFloor = isUpperIso ? 5 : (isLowerHeavy ? 10 : 8);
-    snapped = Math.max(minFloor, Math.min(50, snapped));
+    snapped = Math.max(minFloor, Math.min(smallStart === null ? 50 : 15, snapped));
 
     // Masters 40+ favors controlled 10-12 rep hypertrophy/tendon-friendly range over low-rep heavy grinding
     const targetReps = (bio.age != null && bio.age >= 40 && baseReps < 10) ? 10 : baseReps;
@@ -1002,7 +1034,11 @@
     applyCircuitSafety,
     compareLogOrder,
     placeQueuedLifts,
+    APP_VERSION,
+    describeLoadBasis,
+    getDecisionTags,
     computeAthleteBiometricsFromCtx,
+    getSmallLiftStartWeight,
     computeColdStartPrescription,
     normalizeMesocyclePhase,
     parseTrainerDirectives,
