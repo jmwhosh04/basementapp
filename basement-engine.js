@@ -682,9 +682,16 @@
     elbow_wrist: /curl|extension|skull ?crusher|kickback|press|row|carry/
   };
 
+  // Lifts whose names match above but barely load that area: the bench holds the torso,
+  // the weight stays light and close, or there is no weight beyond a band.
+  const TOLERANCE_EXEMPT = {
+    lower_back: /chest-supported|seal row|upright row|inverted row|seated row|band high row|^(?:band|banded|bodyweight)\b.*glute bridge|^(?:single-leg )?glute bridge/
+  };
+
   function matchesToleranceRegion(name, region) {
     const re = TOLERANCE_REGIONS[region];
-    return Boolean(re && re.test(String(name || '').toLowerCase()));
+    const low = String(name || '').toLowerCase();
+    return Boolean(re && re.test(low) && !TOLERANCE_EXEMPT[region]?.test(low));
   }
 
   function shiftIsoDate(iso, days) {
@@ -698,6 +705,33 @@
     return (logs || []).filter((l) => l && (l.date || '') >= cut && (l.date || '') <= refIso && matchesToleranceRegion(l.exercise, region));
   }
 
+  const isIsoDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+
+  // The day an injury happened, which can be days before it was logged (`createdAt`).
+  function getInjuryDate(inj, todayIso = '') {
+    const happened = inj?.occurredOn;
+    if (isIsoDate(happened) && (!todayIso || happened <= todayIso)) return happened;
+    return inj?.createdAt || todayIso;
+  }
+
+  // Reads "yesterday", "3 days ago", "last week" or "on Monday" out of a check-in.
+  function parseInjuryDate(text, todayIso) {
+    const low = String(text || '').toLowerCase();
+    if (/\btoday\b|this morning|just now/.test(low)) return todayIso;
+    if (/\byesterday\b|last night/.test(low)) return shiftIsoDate(todayIso, -1);
+    const words = { a: 1, one: 1, two: 2, 'a couple': 2, 'a couple of': 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+    const ago = low.match(/\b(\d{1,2}|a couple of|a couple|a|one|two|three|four|five|six|seven)\s+(day|week)s?\s+ago/);
+    if (ago) return shiftIsoDate(todayIso, -(Number(ago[1]) || words[ago[1]]) * (ago[2] === 'week' ? 7 : 1));
+    if (/\blast week\b/.test(low)) return shiftIsoDate(todayIso, -7);
+    const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const named = low.match(new RegExp(`\\b(?:on|last|since|this past)\\s+(${days.join('|')})\\b`));
+    if (named) {
+      const back = (new Date(todayIso + 'T12:00:00').getDay() - days.indexOf(named[1]) + 7) % 7;
+      return shiftIsoDate(todayIso, -(back || 7));
+    }
+    return todayIso;
+  }
+
   const MIN_MEASURED_SETS = 4;
 
   // Weekly set limits learned from training-related injuries. `warnAtSets` uses only
@@ -709,9 +743,13 @@
       if (!inj || typeof inj !== 'object') return;
       if (inj.attribution !== 'training_overload' && inj.attribution !== 'mixed') return;
       const region = inj.region || 'lower_back';
-      const date = inj.createdAt || todayIso;
+      const date = getInjuryDate(inj, todayIso);
+      // Count from the logs so the limit and this week's total use the same lifts. The saved
+      // snapshot is only for logs that are gone, and only if it was taken for this date.
+      const windowStart = shiftIsoDate(date, -7);
+      const hasLogs = (logs || []).some((l) => l && (l.date || '') >= windowStart && (l.date || '') <= date);
       let snap = inj.prior7dStrainSnapshot;
-      if (!snap) {
+      if (!snap || hasLogs || (snap.capturedAt || inj.createdAt || date) !== date) {
         const sets = getRegionSets(logs, region, date);
         snap = { regionSets: sets.length, avgRpe: sets.length ? sets.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / sets.length : 8.0 };
       }
@@ -744,8 +782,15 @@
     return out;
   }
 
+  // Regions a cardio session still works. Used for wording on days without lifting.
+  const CARDIO_REGIONS = {
+    run: ['ankle', 'knee', 'hip'],
+    row: ['lower_back', 'elbow_wrist']
+  };
+  const CARDIO_NAMES = { run: 'Running and walking use', row: 'Rowing uses', pilates_yoga: 'Pilates and yoga use' };
+
   // The healed region closest to (85%+) or past the weekly sets that preceded its injury.
-  function findToleranceWarning({ ctx, logs = [], plannedLifts = [], todayIso = '' }) {
+  function findToleranceWarning({ ctx, logs = [], plannedLifts = [], todayIso = '', todayMode = 'lift' }) {
     if (!todayIso) return null;
     const baselines = { ...(ctx?.tissueToleranceBaselines || {}), ...computeToleranceBaselines({ ctx, logs, todayIso }) };
     const stillHurt = new Set((ctx?.activeTemporaryInjuries || [])
@@ -753,22 +798,35 @@
       .map((i) => i.region || 'lower_back'));
     const hits = Object.entries(baselines).map(([region, b]) => {
       const limit = Number(b?.warnAtSets !== undefined ? b.warnAtSets : b?.currentSetTolerance) || 0;
-      return { region, limit, sets: limit ? getRegionSets(logs, region, todayIso).length : 0 };
+      return { region, limit, date: b?.lastIncidentDate, sets: limit ? getRegionSets(logs, region, todayIso).length : 0 };
     }).filter((h) => h.limit > 0 && !stillHurt.has(h.region) && h.sets >= h.limit * 0.85)
       .sort((a, b) => b.sets / b.limit - a.sets / a.limit);
     if (!hits.length) return null;
-    const { region, limit, sets } = hits[0];
+    const { region, limit, sets, date } = hits[0];
+    const when = isIsoDate(date) ? ` on ${new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
     const label = region.replace('_', region === 'elbow_wrist' ? '/' : ' ');
     const adds = [...new Set(plannedLifts)].filter((n) => matchesToleranceRegion(n, region));
+    let advice;
+    if (todayMode === 'lift') {
+      advice = adds.length ? `Today's circuit adds more: ${adds.join(', ')}. Swap one, or do fewer rounds.` : 'Keep extra work for this area light today.';
+    } else if (todayMode === 'done') {
+      advice = 'Keep extra work for this area light until your next workout.';
+    } else if ((CARDIO_REGIONS[todayMode] || []).includes(region)) {
+      advice = `There are no lifts today, but ${CARDIO_NAMES[todayMode].toLowerCase()} this area too, so keep the effort easy.`;
+    } else {
+      advice = 'There are no lifts today, so this area gets a break.';
+    }
     return {
       shouldWarn: true,
       severity: 'moderate',
       kind: 'tolerance',
       headline: `⚠️ ${sets >= limit ? 'At' : 'Close to'} Your Past-Injury Workload (${label})`,
-      detail: `${sets} ${label} sets in the last 7 days. Your limit is ${limit}, based on the week before your last ${label} injury. ${adds.length ? `Today's circuit adds more: ${adds.join(', ')}. Swap one, or do fewer rounds.` : 'Keep extra work for this area light today.'}`
+      detail: `${sets} ${label} sets in the last 7 days. Your limit is ${limit}, based on the week before your last ${label} injury${when}. ${advice}`
     };
   }
 
+  // `todayMode` ('lift', 'run', 'row', 'pilates_yoga' or 'done') changes only the wording,
+  // never whether a warning shows: the day type is itself chosen using this warning.
   function evaluateRedlineAlert(args) {
     const alert = evaluateBaseRedlineAlert(args);
     const tolerance = findToleranceWarning(args);
@@ -784,8 +842,10 @@
     avgRpe7 = 8.0,
     recommendedCardioDurationMins = 30,
     todayCheckInText = '',
-    todayIso = ''
+    todayIso = '',
+    todayMode = 'lift'
   }) {
+    const lifting = todayMode === 'lift';
     const trainerCap = directives?.targetRpeCap != null && Number(directives.targetRpeCap) < 8.0
       ? Number(directives.targetRpeCap)
       : null;
@@ -799,7 +859,7 @@
         shouldWarn: true,
         severity: 'high',
         headline: `🛑 Redline & Injury-Trajectory Guard Active (Capped at RPE ${trainerCap.toFixed(1)})`,
-        detail: `${directives?.recoveryFocus ? `Protecting ${directives.recoveryFocus}. ` : ''}Your Pro Trainer flagged elevated strain—all lifts today are capped at RPE ${trainerCap.toFixed(1)} with controlled 3s tempo, or switch to a ${recommendedCardioDurationMins}m recovery walk/row.`
+        detail: `${directives?.recoveryFocus ? `Protecting ${directives.recoveryFocus}. ` : ''}Your Pro Trainer flagged elevated strain—${lifting ? `all lifts today are capped at RPE ${trainerCap.toFixed(1)} with controlled 3s tempo, or switch to a ${recommendedCardioDurationMins}m recovery walk/row.` : `keep any training today at or below RPE ${trainerCap.toFixed(1)}.`}`
       };
     }
 
@@ -808,8 +868,8 @@
       return {
         shouldWarn: true,
         severity: 'high',
-        headline: `🛑 Auto-Deload Active (Fatigue ${model.fatigue.score}/100 — 2 Rounds & RPE 7.0 Cap)`,
-        detail: `${model.fatigue.deloadReasonSummary ? `Triggered by ${model.fatigue.deloadReasonSummary}. ` : ''}Session volume is lightened to 2 rounds and effort capped at RPE 7.0 to restore readiness.`
+        headline: `🛑 Auto-Deload Active (Fatigue ${model.fatigue.score}/100 — ${lifting ? '2 Rounds & ' : ''}RPE 7.0 Cap)`,
+        detail: `${model.fatigue.deloadReasonSummary ? `Triggered by ${model.fatigue.deloadReasonSummary}. ` : ''}${lifting ? 'Session volume is lightened to 2 rounds and effort capped at RPE 7.0 to restore readiness.' : 'Keep any training today at or below RPE 7.0. Lift days stay lighter until your fatigue drops.'}`
       };
     }
 
@@ -836,7 +896,7 @@
         shouldWarn: true,
         severity: 'moderate',
         headline: '⚠️ Neuromuscular Fatigue Detected (Rep Speed Slowing / RPE Drift)',
-        detail: `Rep speed or effort at matched weights has drifted across ${Math.max(model.fatigue.velocityDecayCount, model.fatigue.rpeDriftCount)} lifts—prioritizing fresh muscle groups and controlled tempo today.`
+        detail: `Rep speed or effort at matched weights has drifted across ${Math.max(model.fatigue.velocityDecayCount, model.fatigue.rpeDriftCount)} lifts—${lifting ? 'prioritizing fresh muscle groups and controlled tempo today.' : 'time away from lifting today helps you recover.'}`
       };
     }
 
@@ -845,7 +905,7 @@
         shouldWarn: true,
         severity: 'moderate',
         headline: `⚠️ Early Warning Signal Detected ("${matchedEarlyWarn.join(', ')}")`,
-        detail: "Similar check-in cues preceded a past setback—today's circuit has been adjusted to protect joint load."
+        detail: `Similar check-in cues preceded a past setback—${lifting ? "today's circuit has been adjusted to protect joint load." : 'keep any training today easy, and stop if it gets worse.'}`
       };
     }
 
@@ -1048,6 +1108,9 @@
     buildCardioPrescription,
     evaluateRedlineAlert,
     matchesToleranceRegion,
+    getInjuryDate,
+    parseInjuryDate,
+    shiftIsoDate,
     computeToleranceBaselines
   };
 })(window);

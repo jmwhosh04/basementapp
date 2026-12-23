@@ -22,6 +22,10 @@ Some photos show a close relative of the lift, because the library has no exact 
 
 **v27.1, 2026-12-23:** each new set now records why its lift and load were chosen (14.171). Some lift names were missing from the catalog lookup and took on a 50 lb squat's details, so first-time weights could be far too heavy (14.172). Both are fixed.
 
+**v27.1, later the same day:** on a cardio day, the warning banner and the receipt still described the hidden lift circuit. Both now follow the day type (14.173).
+
+**v27.1, injury limits:** the lower back limit was counted back from the day the injury was logged, and light lifts counted as back sets. Both are fixed (14.174).
+
 The rest of this report describes v27 before those fixes.
 
 ## How it was tested

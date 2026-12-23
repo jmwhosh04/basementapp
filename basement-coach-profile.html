@@ -351,6 +351,11 @@
             </div>
           </div>
 
+          <label class="text-[10px] font-bold uppercase text-slate-400 block">
+            Day It Happened
+            <input v-model="newInjuryDate" type="date" :max="todayIso" style="color-scheme: dark" class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          </label>
+
           <input
             v-model="newInjuryContext"
             type="text"
@@ -422,6 +427,11 @@
               Lead-up 7d: {{ inj.prior7dStrainSnapshot.regionSets }} {{ inj.region.replace('_', ' ') }} sets ({{ inj.prior7dStrainSnapshot.totalSets }} total) @ RPE {{ inj.prior7dStrainSnapshot.avgRpe }}
             </span>
           </div>
+
+          <label class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+            <span>Day it happened <span class="text-slate-500">(sets your weekly limit)</span></span>
+            <input :value="inj.occurredOn || inj.createdAt" @change="setInjuryDate(i, $event.target.value)" type="date" :max="todayIso" style="color-scheme: dark" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white shrink-0" />
+          </label>
 
           <p v-if="inj.contributingContext" class="text-[11px] text-slate-300 italic">
             "{{ inj.contributingContext }}"
@@ -826,6 +836,7 @@
         const newInjuryDays = ref(14);
         const newInjuryAttribution = ref('mixed');
         const newInjuryContext = ref('');
+        const newInjuryDate = ref('');
         const newGuardrailText = ref('');
         const newLifeLoadText = ref('');
         const editingGuardrailIdx = ref(-1);
@@ -1645,7 +1656,10 @@ Return ONLY valid JSON:
           const exp = new Date();
           exp.setDate(exp.getDate() + Number(newInjuryDays.value || 14));
           if (!Array.isArray(context.value.activeTemporaryInjuries)) context.value.activeTemporaryInjuries = [];
-          const snapshot = computePrior7dStrainSnapshot(newInjuryRegion.value, todayIso.value);
+          const occurredOn = newInjuryDate.value && newInjuryDate.value <= todayIso.value
+            ? newInjuryDate.value
+            : window.BasementEngine.parseInjuryDate(`${name} ${newInjuryContext.value}`, todayIso.value);
+          const snapshot = computePrior7dStrainSnapshot(newInjuryRegion.value, occurredOn);
           context.value.activeTemporaryInjuries.push({
             id: `inj-${Date.now()}`,
             name,
@@ -1653,12 +1667,23 @@ Return ONLY valid JSON:
             attribution: newInjuryAttribution.value || 'mixed',
             contributingContext: newInjuryContext.value.trim() || '',
             createdAt: todayIso.value,
+            occurredOn,
             expiresAt: exp.toISOString().slice(0, 10),
             prior7dStrainSnapshot: snapshot,
             active: true
           });
           newInjuryName.value = '';
           newInjuryContext.value = '';
+          newInjuryDate.value = '';
+          saveContext(true);
+        }
+
+        // Moving the date recounts the lead-up week and the limit learned from it.
+        function setInjuryDate(idx, iso) {
+          const inj = context.value.activeTemporaryInjuries[idx];
+          if (!inj || typeof inj !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso > todayIso.value) return;
+          inj.occurredOn = iso;
+          inj.prior7dStrainSnapshot = computePrior7dStrainSnapshot(inj.region || 'lower_back', iso);
           saveContext(true);
         }
 
@@ -1827,7 +1852,7 @@ Distill verbose descriptions into concise 3-6 word pill labels AND a 1-line dyna
 - Joint, anatomical, or chronic injury boundaries -> chronicGuardrails: [{ "label": "Short title", "signalSummary": "Evaluated dynamically with soreness, recent load, and check-ins", "regions": [...], "coachingRule": "dynamic_context" }]
 - Workout modality preferences, cardio preferences, or consecutive-day spacing preferences -> trainingPreferences: [{ "label": "Short title", "signalSummary": "Evaluated dynamically against recovery, soreness, and recent schedule", "regions": [...], "coachingRule": "dynamic_context" }]
 - Non-gym physical stressors (e.g. on feet all day with kids/errands, desk job, yard work, travel, long shifts) -> externalLifeLoads: [{ "label": "Short title", "signalSummary": "Evaluated dynamically with daily check-ins, soreness, and recent activity", "regions": [...], "loadLevel": "low"|"moderate"|"high", "fatigueWeight": 1-5, "coachingRule": "dynamic_context" }]
-- Acute short-term injuries -> temporaryInjury ({name, region, days, attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
+- Acute short-term injuries -> temporaryInjury ({name, region, days, occurredOn: "YYYY-MM-DD" the day it happened (today is ${todayIso.value}), attribution: "training_overload" | "mixed" | "external_only", contributingContext: string}). Use "mixed" if an external activity like football/sports triggered an injury on tissue already weakened/fatigued by lifting; use "training_overload" if caused directly by workouts; use "external_only" if purely accidental.
 Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM-DD), weightLbs (number), heightFeet (number), heightInches (number), primaryGoalTitle (string), secondaryGoalTitle (string), targetDaysPerWeek (number), targetDurationMin (number), targetDurationMax (number), enablePilatesYoga (boolean), chronicGuardrails, trainingPreferences, externalLifeLoads, temporaryInjury.`
               });
               if (res.ok && res.text) {
@@ -1902,6 +1927,10 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
                   exp.setDate(exp.getDate() + Number(parsed.temporaryInjury.days || 14));
                   const reg = parsed.temporaryInjury.region || 'lower_back';
                   const attr = parsed.temporaryInjury.attribution || 'mixed';
+                  const aiDate = String(parsed.temporaryInjury.occurredOn || '');
+                  const occurredOn = /^\d{4}-\d{2}-\d{2}$/.test(aiDate) && aiDate <= todayIso.value && aiDate >= window.BasementEngine.shiftIsoDate(todayIso.value, -365)
+                    ? aiDate
+                    : window.BasementEngine.parseInjuryDate(text, todayIso.value);
                   if (!Array.isArray(context.value.activeTemporaryInjuries)) context.value.activeTemporaryInjuries = [];
                   context.value.activeTemporaryInjuries.push({
                     id: `inj-${Date.now()}`,
@@ -1910,8 +1939,9 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
                     attribution: attr,
                     contributingContext: parsed.temporaryInjury.contributingContext || text,
                     createdAt: todayIso.value,
+                    occurredOn,
                     expiresAt: exp.toISOString().slice(0, 10),
-                    prior7dStrainSnapshot: computePrior7dStrainSnapshot(reg, todayIso.value),
+                    prior7dStrainSnapshot: computePrior7dStrainSnapshot(reg, occurredOn),
                     active: true
                   });
                   updatedFields.push(`Injury (${parsed.temporaryInjury.name} • ${attr})`);
@@ -1973,7 +2003,7 @@ Return ONLY JSON with optional keys: sex ("male" | "female"), birthDate (YYYY-MM
           customGoalPrompt, selectGoalPreset, stepGoalBlockWeek, buildCustomGoalWithAi,
           showNewSecondaryForm, customSecondaryTitle, createCustomSecondaryGoal,
           bannedLifts, banSearch, banSearchResults, banWarning, setLiftBan,
-          newInjuryName, newInjuryRegion, newInjuryDays, newInjuryAttribution, newInjuryContext, attributionOptions,
+          newInjuryName, newInjuryRegion, newInjuryDays, newInjuryAttribution, newInjuryContext, newInjuryDate, setInjuryDate, attributionOptions,
           normalizedInjuries, activeInjuryCount, activeToleranceBaselinesList, addInjury, removeInjury,
           domsZones,
           newLifeLoadText, lifeLoadAdding, normalizedLifeLoads, addCustomLifeLoad, removeLifeLoad, normalizedGuardrails, activeGuardrailCount,

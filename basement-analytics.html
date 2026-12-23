@@ -1008,7 +1008,7 @@
                 prompt: `You are a sharp, honest personal trainer reviewing your client's longer-term trend. The app calculated the numbers below; do not calculate or invent any others.
 Client goal: ${coachCtx.value.primaryGoal?.title || 'Strength & Conditioning'} (week ${coachCtx.value.primaryGoal?.currentWeek || 1} of ${coachCtx.value.primaryGoal?.durationWeeks || 6})
 Calculated trend (up to 90 days; each lift compares the first third of the period with the last third): ${JSON.stringify({ ...facts, lifts: facts.lifts.slice(0, 25) })}
-Injuries: ${JSON.stringify(allHistoricalInjuries.value.map((i) => ({ name: i.name, region: i.region, date: i.createdAt, expires: i.expiresAt })))}
+Injuries: ${JSON.stringify(allHistoricalInjuries.value.map((i) => ({ name: i.name, region: i.region, date: i.occurredOn || i.createdAt, expires: i.expiresAt })))}
 Write 4-5 plain sentences with no markdown: what is improving, what has stalled, (lifts marked lighterPlan were done with less weight because the app planned it, so never call them a loss of strength), whether the balance of upper, lower and core suits the goal, how consistent they have been, and the one change that matters most for the next month. If the numbers are too thin to support a point, say so. Do not set or suggest an RPE limit; the weekly review does that.`,
                 timeoutMs: 15000
               });
@@ -1118,7 +1118,7 @@ Write 4-5 plain sentences with no markdown: what is improving, what has stalled,
               region: inj.region,
               attribution: inj.attribution || 'external_only',
               context: inj.contributingContext || '',
-              date: inj.createdAt || '',
+              date: inj.occurredOn || inj.createdAt || '',
               expiresAt: inj.expiresAt || '',
               leadUp7d: inj.prior7dStrainSnapshot || null
             }));
@@ -1466,7 +1466,7 @@ Sport/Life Load (7d): ${JSON.stringify(compiledModel.value?.sportLifeLoad || {})
             const leadUpNotes = [];
 
             list.forEach((inj) => {
-              const injDate = inj.createdAt || todayIso.value;
+              const injDate = inj.occurredOn || inj.createdAt || todayIso.value;
               const cut = new Date(injDate + 'T12:00:00');
               cut.setDate(cut.getDate() - 10);
               const cutIso = cut.toISOString().slice(0, 10);
@@ -1655,7 +1655,7 @@ Sport/Life Load (7d): ${JSON.stringify(compiledModel.value?.sportLifeLoad || {})
               region: inj.region,
               attribution: inj.attribution || 'external_only',
               context: inj.contributingContext || '',
-              date: inj.createdAt || '',
+              date: inj.occurredOn || inj.createdAt || '',
               leadUp7d: inj.prior7dStrainSnapshot || null
             }));
 

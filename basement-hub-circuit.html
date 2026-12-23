@@ -2684,7 +2684,7 @@
           return dir.coachTakeKey === key ? (dir.coachTakeSummary || '') : '';
         };
 
-        const redlineInjuryRiskAlert = computed(() => {
+        const evaluateTodayRiskAlert = (wording = {}) => {
           if (window.BasementEngine && typeof window.BasementEngine.evaluateRedlineAlert === 'function') {
             return window.BasementEngine.evaluateRedlineAlert({
               ctx: coachCtx.value,
@@ -2692,14 +2692,25 @@
               compiledModel: compiledAthleteModel.value,
               recent7dSetsCount: liveTrainerAuditSummary.value.recentSetCount7d,
               avgRpe7: liveTrainerAuditSummary.value.avgRpe7,
-              recommendedCardioDurationMins: recommendedCardioDurationMins.value,
               todayCheckInText: todayPreWorkoutNoteObj.value?.transcript || '',
               todayIso: todayIso.value,
               logs: workoutLogs.value,
-              plannedLifts: activeCircuitStations.value.map(s => s.name)
+              ...wording
             });
           }
           return { shouldWarn: false, severity: 'none', headline: '', detail: '' };
+        };
+        // Is there a warning at all? Cardio minutes, and so the day type, depend on this,
+        // so it must never read either of them.
+        const todayRiskSignal = computed(() => evaluateTodayRiskAlert());
+        // The banner: the same warning, worded for what today actually is.
+        const redlineInjuryRiskAlert = computed(() => {
+          const mode = hasCompletedSessionToday.value && !allowAdditionalWorkoutToday.value ? 'done' : activeTodayModality.value;
+          return evaluateTodayRiskAlert({
+            todayMode: mode,
+            recommendedCardioDurationMins: recommendedCardioDurationMins.value,
+            plannedLifts: mode === 'lift' ? activeCircuitStations.value.map(s => s.name) : []
+          });
         });
 
         const matchesRegionForTolerance = (exName, region) => window.BasementEngine.matchesToleranceRegion(exName, region);
@@ -2756,7 +2767,7 @@
           const hasSwap = Boolean(trainerDirectivesState.value?.cardioSwapDirective);
 
           // Recovery / redline / flare-up day -> prescribe lower end of profile window (e.g., 25m)
-          if (hasSwap || (trainerCap !== null && trainerCap <= 7.0) || readiness < 72 || (redlineInjuryRiskAlert.value.shouldWarn && redlineInjuryRiskAlert.value.kind !== 'tolerance')) {
+          if (hasSwap || (trainerCap !== null && trainerCap <= 7.0) || readiness < 72 || (todayRiskSignal.value.shouldWarn && todayRiskSignal.value.kind !== 'tolerance')) {
             return minM;
           }
           // High readiness & rested -> prescribe upper end of profile window (e.g., 40m aerobic base builder)
@@ -3065,15 +3076,15 @@
           saveLogsToStorage();
         };
 
-        const capture7dStrainSnapshotForRegion = (region) => {
-          const cutIso = getLocalIsoDate(-7);
-          const windowLogs = workoutLogs.value.filter(l => l.date >= cutIso);
+        const capture7dStrainSnapshotForRegion = (region, refIso = todayIso.value) => {
+          const cutIso = window.BasementEngine.shiftIsoDate(refIso, -7);
+          const windowLogs = workoutLogs.value.filter(l => l.date >= cutIso && l.date <= refIso);
           const regionLogs = windowLogs.filter(l => matchesRegionForTolerance(l.exercise, region));
           const avgRpe = regionLogs.length
             ? Number((regionLogs.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / regionLogs.length).toFixed(1))
             : (windowLogs.length ? Number((windowLogs.reduce((s, l) => s + (Number(l.rpe) || 8.0), 0) / windowLogs.length).toFixed(1)) : 8.0);
           return {
-            capturedAt: todayIso.value,
+            capturedAt: refIso,
             totalSets: windowLogs.length,
             regionSets: regionLogs.length,
             avgRpe
@@ -3133,8 +3144,11 @@
             }
 
             let days = 14;
-            const weekMatch = lower.match(/(\d+)\s*weeks?/);
-            const dayMatch = lower.match(/(\d+)\s*days?/);
+            // "3 days ago" is when it happened, not how long it needs
+            const healText = lower.replace(/\d+\s*(?:days?|weeks?)\s+ago/g, ' ');
+            const weekMatch = healText.match(/(\d+)\s*weeks?/);
+            const dayMatch = healText.match(/(\d+)\s*days?/);
+            const occurredOn = window.BasementEngine.parseInjuryDate(text, todayIso.value);
             if (weekMatch) days = Math.max(1, Number(weekMatch[1]) * 7);
             else if (dayMatch) days = Math.max(1, Number(dayMatch[1]));
 
@@ -3146,8 +3160,9 @@
               attribution,
               contributingContext: text,
               createdAt: todayIso.value,
+              occurredOn,
               expiresAt,
-              prior7dStrainSnapshot: capture7dStrainSnapshotForRegion(region),
+              prior7dStrainSnapshot: capture7dStrainSnapshotForRegion(region, occurredOn),
               active: true
             };
 
@@ -4037,8 +4052,12 @@ Return ONLY valid JSON:
           if (queuedLifts.length || capKeys.length || recentDebriefs.length) {
             const memParts = [];
             const { inToday, waiting } = queuedLiftStatus.value;
-            if (inToday.length) memParts.push(`Queued lifts in today's circuit: ${inToday.join(', ')}`);
-            if (waiting.length) memParts.push(`Still waiting: ${waiting.join(', ')}`);
+            if (activeTodayModality.value !== 'lift') {
+              if (queuedLifts.length) memParts.push(`Queued for your next lift day: ${queuedLifts.join(', ')}`);
+            } else {
+              if (inToday.length) memParts.push(`Queued lifts in today's circuit: ${inToday.join(', ')}`);
+              if (waiting.length) memParts.push(`Still waiting: ${waiting.join(', ')}`);
+            }
             if (capKeys.length) memParts.push(`Load cap: ${capKeys.map(k => `${k} ≤${weightCaps[k]}lb`).join(', ')}`);
             if (recentDebriefs[0]) {
               memParts.push(`Last note (${recentDebriefs[0].date}): "${recentDebriefs[0].transcript.slice(0, 60)}${recentDebriefs[0].transcript.length > 60 ? '...' : ''}"`);
@@ -4071,7 +4090,9 @@ Return ONLY valid JSON:
           const soreList = getActiveSorenessSummaryList();
           const guardNote = activeTrainerRpeCap.value !== null
             ? `RPE ${activeTrainerRpeCap.value.toFixed(1)} recovery cap active`
-            : `${sessionEffortGameplan.value.headlineRpe} (${totalRoundsCount.value} rds)`;
+            : (activeTodayModality.value === 'lift'
+              ? `${sessionEffortGameplan.value.headlineRpe} (${totalRoundsCount.value} rds)`
+              : `Target ${activeCardioPrescription.value.targetRpe}`);
           receipts.push({
             icon: '🛡️',
             label: 'Load & Recovery Guard',
